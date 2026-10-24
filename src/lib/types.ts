@@ -31,6 +31,7 @@ export interface Question {
   totalAttempts?: number;
   correctAttempts?: number;
   calibratedDifficulty?: Difficulty;
+  difficultySource?: 'heuristic' | 'calibrated';
 }
 
 export interface Chapter {

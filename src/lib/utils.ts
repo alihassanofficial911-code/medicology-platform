@@ -56,21 +56,38 @@ export function getScoreLabel(score: number, lang: 'ar' | 'en' = 'ar'): string {
   return 'محتاج مذاكرة 📚';
 }
 
-export function getDifficultyLabel(difficulty: string, lang: 'ar' | 'en' = 'ar'): string {
+export function getDifficultyLabel(
+  difficulty: string,
+  lang: 'ar' | 'en' = 'ar',
+  difficultySource: 'heuristic' | 'calibrated' = 'heuristic'
+): string {
+  const isEstimated = difficultySource === 'heuristic';
   if (lang === 'en') {
+    let base = difficulty;
     switch (difficulty) {
-      case 'easy': return 'Easy';
-      case 'medium': return 'Medium';
-      case 'hard': return 'Hard';
-      default: return difficulty;
+      case 'easy': base = 'Easy'; break;
+      case 'medium': base = 'Medium'; break;
+      case 'hard': base = 'Hard'; break;
     }
+    return isEstimated ? `${base} (Estimated)` : base;
   }
+  let base = difficulty;
   switch (difficulty) {
-    case 'easy': return 'سهل';
-    case 'medium': return 'متوسط';
-    case 'hard': return 'صعب';
-    default: return difficulty;
+    case 'easy': base = 'سهل'; break;
+    case 'medium': base = 'متوسط'; break;
+    case 'hard': base = 'صعب'; break;
   }
+  return isEstimated ? `${base} (تقديري)` : base;
+}
+
+export function getDifficultySourceLabel(
+  source: 'heuristic' | 'calibrated' = 'heuristic',
+  lang: 'ar' | 'en' = 'ar'
+): string {
+  if (lang === 'en') {
+    return source === 'calibrated' ? 'Calibrated by Student Attempts' : 'Estimated (Pending Student Calibration)';
+  }
+  return source === 'calibrated' ? 'معاير من أداء الطلاب' : 'تقديري (قيد المعايرة من إجابات الطلاب)';
 }
 
 export function getDifficultyColor(difficulty: string): string {

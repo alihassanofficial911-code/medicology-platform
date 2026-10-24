@@ -1371,7 +1371,7 @@ export default function AdminPage() {
                             </span>
                             <span className="text-[11px] font-bold text-primary-600">{sub?.icon} {sub?.nameAr}</span>
                             <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${getDifficultyColor(q.difficulty)}`}>
-                              {getDifficultyLabel(q.difficulty)}
+                              {getDifficultyLabel(q.difficulty, 'ar', q.difficultySource || 'heuristic')}
                             </span>
                           </div>
                           <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
@@ -1974,7 +1974,7 @@ export default function AdminPage() {
                             </span>
                             <span className="text-xs font-bold text-primary-600">{sub?.icon} {sub?.nameAr}</span>
                             <span className={`text-[10px] px-2 py-0.5 rounded-full ${getDifficultyColor(q.difficulty)}`}>
-                              {getDifficultyLabel(q.difficulty)}
+                              {getDifficultyLabel(q.difficulty, 'ar', q.difficultySource || 'heuristic')}
                             </span>
                             {q.reviewedBy ? (
                               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold">

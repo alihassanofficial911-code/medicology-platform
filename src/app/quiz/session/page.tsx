@@ -198,8 +198,11 @@ export default function QuizSessionPage() {
         <div className="card p-6 mb-4 question-enter">
           {/* Badges */}
           <div className="flex flex-wrap gap-2 mb-4">
-            <span className={`text-xs px-2 py-1 rounded-full ${getDifficultyColor(currentQuestion.difficulty)}`}>
-              {getDifficultyLabel(currentQuestion.difficulty, language)}
+            <span
+              title="صعوبة تقديرية أولية، تتم معايرتها تدريجياً عبر نسب إجابات الطلاب الحقيقية"
+              className={`text-xs px-2.5 py-1 rounded-full font-medium ${getDifficultyColor(currentQuestion.difficulty)}`}
+            >
+              {getDifficultyLabel(currentQuestion.difficulty, language, currentQuestion.difficultySource || 'heuristic')}
             </span>
             <span className="text-xs px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400">
               {getQuestionTypeLabel(currentQuestion.type, language)}

@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS public.questions (
     correct_answer INTEGER NOT NULL,
     explanation TEXT NOT NULL,
     difficulty TEXT NOT NULL DEFAULT 'medium' CHECK (difficulty IN ('easy', 'medium', 'hard')),
+    difficulty_source TEXT NOT NULL DEFAULT 'heuristic' CHECK (difficulty_source IN ('heuristic', 'calibrated')),
     reference TEXT,
     university TEXT DEFAULT 'cairo',
     year INTEGER DEFAULT 2024,
