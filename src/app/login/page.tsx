@@ -1,0 +1,379 @@
+'use client';
+
+import { useState, useEffect, Suspense, FormEvent } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { Mail, Lock, LogIn, UserCircle, Chrome, Smartphone, ShieldCheck, Clock, AlertTriangle } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { DeviceSession } from '@/lib/types';
+
+function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectPath = searchParams.get('redirect') || '/';
+  const urlError = searchParams.get('error');
+
+  const { isLoggedIn, login, loginAsGuest, rateLimitState } = useAuth();
+  const { language } = useLanguage();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState(urlError ? decodeURIComponent(urlError) : '');
+  const [loading, setLoading] = useState(false);
+
+  // Single Device Replacement Modal State (Phase C2)
+  const [showReplacementModal, setShowReplacementModal] = useState(false);
+  const [currentActiveDevice, setCurrentActiveDevice] = useState<DeviceSession | null>(null);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      router.push(redirectPath);
+    }
+  }, [isLoggedIn, router, redirectPath]);
+
+  const handleSubmit = async (e?: FormEvent, overrideDevice = false) => {
+    if (e) e.preventDefault();
+    setError('');
+
+    if (rateLimitState.isBlocked) {
+      setError(
+        language === 'ar'
+          ? `تم حظر محاولات الدخول مؤقتاً لكثرة المحاولات الخاطئة. يرجى الانتظار ${Math.ceil(
+              rateLimitState.remainingSeconds / 60
+            )} دقيقة.`
+          : `Too many failed login attempts. Please wait ${Math.ceil(
+              rateLimitState.remainingSeconds / 60
+            )} minutes.`
+      );
+      return;
+    }
+
+    if (!email.trim()) {
+      setError(language === 'ar' ? 'يرجى إدخال البريد الإلكتروني' : 'Please enter your email address');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setError(language === 'ar' ? 'يرجى إدخال بريد إلكتروني صحيح' : 'Please enter a valid email address');
+      return;
+    }
+
+    if (password.length < 6) {
+      setError(
+        language === 'ar'
+          ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل'
+          : 'Password must be at least 6 characters'
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await login(email, password, overrideDevice);
+      if (res.success) {
+        setShowReplacementModal(false);
+        router.push(redirectPath);
+      } else if (res.requiresReplacement) {
+        // Active session on another device detected (Phase C2)
+        setCurrentActiveDevice(res.currentActiveDevice || null);
+        setShowReplacementModal(true);
+      } else if (res.switchLimitExceeded) {
+        // Exceeded 3 switches / 30 days (Phase C3)
+        setShowReplacementModal(false);
+        setError(
+          language === 'ar'
+            ? 'تجاوزت الحد المسموح لتبديل الأجهزة هذا الشهر (3 مرات خلال 30 يوماً). يرجى التواصل مع الدعم الفني لإعادة التعيين.'
+            : 'You have reached the maximum allowed device switches for this month. Contact support to reset.'
+        );
+      } else if (res.error?.startsWith('rate_limited:')) {
+        const sec = parseInt(res.error.split(':')[1]) || 900;
+        setError(
+          language === 'ar'
+            ? `تم حظر محاولات الدخول مؤقتاً لكثرة المحاولات الخاطئة. يرجى الانتظار ${Math.ceil(sec / 60)} دقيقة.`
+            : `Too many failed attempts. Account locked for ${Math.ceil(sec / 60)} minutes.`
+        );
+      } else {
+        setError(
+          language === 'ar'
+            ? 'حدث خطأ في تسجيل الدخول. يرجى التأكد من صحة البريد وكلمة المرور.'
+            : 'Login failed. Please check your credentials.'
+        );
+      }
+    } catch {
+      setError(
+        language === 'ar' ? 'حدث خطأ غير متوقع' : 'An unexpected error occurred. Please try again.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGuestLogin = () => {
+    loginAsGuest();
+    router.push('/');
+  };
+
+  if (isLoggedIn) {
+    return null;
+  }
+
+  return (
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 py-12 relative overflow-hidden">
+      {/* Background decoration */}
+      <div className="absolute inset-0 -z-10">
+        <div className="absolute top-0 left-1/4 w-72 h-72 bg-primary-200/30 dark:bg-primary-800/20 rounded-full blur-3xl" />
+        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-teal-200/20 dark:bg-teal-800/10 rounded-full blur-3xl" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-primary-100/20 dark:bg-primary-900/10 rounded-full blur-3xl" />
+      </div>
+
+      <div className="w-full max-w-md animate-fade-in-up">
+        {/* Card */}
+        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-700 p-8">
+          {/* Header */}
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary-50 dark:bg-primary-900/30 mb-4">
+              <span className="text-3xl">🩺</span>
+            </div>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
+              {language === 'ar' ? 'تسجيل الدخول' : 'Sign In'}
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {language === 'ar'
+                ? 'سجّل دخولك للوصول إلى بنك الأسئلة والاشتراكات'
+                : 'Sign in to access your questions and active passes'}
+            </p>
+          </div>
+
+          {/* Rate Limit Alert */}
+          {rateLimitState.isBlocked && (
+            <div className="mb-6 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm flex items-center gap-3">
+              <Clock className="w-5 h-5 text-amber-600 flex-shrink-0 animate-pulse" />
+              <div>
+                <p className="font-bold">
+                  {language === 'ar' ? 'تم قفل المحاولات مؤقتاً' : 'Temporarily Locked'}
+                </p>
+                <p className="text-xs mt-0.5">
+                  {language === 'ar'
+                    ? `يرجى الانتظار ${rateLimitState.remainingSeconds} ثانية قبل إعادة المحاولة.`
+                    : `Please wait ${rateLimitState.remainingSeconds}s before trying again.`}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Error Message */}
+          {error && !rateLimitState.isBlocked && (
+            <div className="mb-6 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 text-sm text-center">
+              {error}
+            </div>
+          )}
+
+          {/* Form */}
+          <form onSubmit={(e) => handleSubmit(e, false)} className="space-y-4">
+            {/* Email */}
+            <div>
+              <label
+                htmlFor="email"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+              >
+                {language === 'ar' ? 'البريد الإلكتروني' : 'Email Address'}
+              </label>
+              <div className="relative">
+                <div
+                  className={`absolute inset-y-0 ${
+                    language === 'ar' ? 'right-0 pr-3' : 'left-0 pl-3'
+                  } flex items-center pointer-events-none`}
+                >
+                  <Mail className="w-5 h-5 text-slate-400" />
+                </div>
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setError('');
+                  }}
+                  placeholder="name@example.com"
+                  disabled={rateLimitState.isBlocked}
+                  className={`w-full ${
+                    language === 'ar' ? 'pr-10 pl-4' : 'pl-10 pr-4'
+                  } py-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all text-sm disabled:opacity-50`}
+                  dir="ltr"
+                  autoComplete="email"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="password"
+                  className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                >
+                  {language === 'ar' ? 'كلمة المرور' : 'Password'}
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs text-primary-600 hover:text-primary-700 hover:underline"
+                >
+                  {language === 'ar' ? 'نسيت كلمة المرور؟' : 'Forgot Password?'}
+                </Link>
+              </div>
+              <div className="relative">
+                <div
+                  className={`absolute inset-y-0 ${
+                    language === 'ar' ? 'right-0 pr-3' : 'left-0 pl-3'
+                  } flex items-center pointer-events-none`}
+                >
+                  <Lock className="w-5 h-5 text-slate-400" />
+                </div>
+                <input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError('');
+                  }}
+                  placeholder="••••••••"
+                  disabled={rateLimitState.isBlocked}
+                  className={`w-full ${
+                    language === 'ar' ? 'pr-10 pl-4' : 'pl-10 pr-4'
+                  } py-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all text-sm disabled:opacity-50`}
+                  dir="ltr"
+                  autoComplete="current-password"
+                />
+              </div>
+            </div>
+
+            {/* Login Button */}
+            <button
+              type="submit"
+              disabled={loading || rateLimitState.isBlocked}
+              className="btn-primary w-full py-3 text-base font-semibold flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              ) : (
+                <>
+                  <LogIn className="w-5 h-5" />
+                  {language === 'ar' ? 'تسجيل الدخول' : 'Sign In'}
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 my-5">
+            <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
+            <span className="text-xs text-slate-400 dark:text-slate-500">
+              {language === 'ar' ? 'أو' : 'OR'}
+            </span>
+            <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
+          </div>
+
+          {/* Alternative login buttons */}
+          <div className="space-y-3">
+            {/* Google Login (Active OAuth) */}
+            <a
+              href="/api/auth/google"
+              className="w-full py-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/60 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-sm"
+            >
+              <Chrome className="w-5 h-5 text-blue-500" />
+              {language === 'ar' ? 'المتابعة بحساب Google' : 'Continue with Google'}
+            </a>
+
+            {/* Guest Login */}
+            <button
+              onClick={handleGuestLogin}
+              className="btn-secondary w-full py-2.5 text-xs font-semibold flex items-center justify-center gap-2"
+            >
+              <UserCircle className="w-4 h-4" />
+              {language === 'ar' ? 'الدخول كزائر (تجربة مجانية)' : 'Continue as Guest (Free Trial)'}
+            </button>
+          </div>
+
+          {/* Link to Register */}
+          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 text-center">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {language === 'ar' ? 'ليس لديك حساب بعد؟' : "Don't have an account yet?"}{' '}
+              <Link href="/register" className="text-primary-600 font-bold hover:underline">
+                {language === 'ar' ? 'إنشاء حساب جديد' : 'Sign Up'}
+              </Link>
+            </p>
+          </div>
+        </div>
+
+        {/* Bottom text */}
+        <p className="text-center text-xs text-slate-500 dark:text-slate-400 mt-6">
+          {language === 'ar'
+            ? 'بتسجيل الدخول، أنت توافق على شروط الاستخدام وسياسة الخصوصية'
+            : 'By signing in, you agree to the Terms of Service and Privacy Policy'}
+        </p>
+      </div>
+
+      {/* Single Device Replacement Confirmation Modal (Phase C2) */}
+      {showReplacementModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+            <div className="text-center mb-5">
+              <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 flex items-center justify-center mx-auto mb-3">
+                <Smartphone className="w-8 h-8" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                {language === 'ar' ? 'جلسة نشطة على جهاز آخر' : 'Active Session on Another Device'}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
+                {language === 'ar'
+                  ? `لديك جلسة نشطة حالياً على ${
+                      currentActiveDevice?.deviceName || 'جهاز آخر'
+                    }. هل تريد تسجيل الخروج منه والمتابعة من هذا الجهاز؟`
+                  : `You have an active session on ${
+                      currentActiveDevice?.deviceName || 'another device'
+                    }. Do you want to sign out from it and continue on this device?`}
+              </p>
+            </div>
+
+            <div className="space-y-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => handleSubmit(undefined, true)}
+                className="btn-primary w-full py-3 text-xs font-bold flex items-center justify-center gap-2"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {language === 'ar'
+                  ? 'نعم، سجّل الخروج منه وتابع من هذا الجهاز'
+                  : 'Yes, Sign Out & Continue Here'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowReplacementModal(false)}
+                className="btn-ghost w-full py-2.5 text-xs text-slate-500"
+              >
+                {language === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
+  );
+}

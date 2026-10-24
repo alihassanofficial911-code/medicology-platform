@@ -1,0 +1,297 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { QuizSession, QuizResult, QuestionResult, QuizMode, Difficulty, Question } from '@/lib/types';
+import { allQuestions as fallbackQuestions, getQuestionsBySubject as fallbackGetBySubject, getQuestionsByChapter as fallbackGetByChapter } from '@/lib/sample-data';
+import { generateId, shuffleArray, getFromStorage, saveToStorage } from '@/lib/utils';
+import { useContent } from './ContentContext';
+
+interface QuizConfig {
+  mode: QuizMode;
+  subjectId: string;
+  subjectNameAr: string;
+  chapterIds?: string[];
+  difficulty?: Difficulty | 'all';
+  questionCount?: number;
+  timeLimit?: number; // minutes
+}
+
+interface QuizContextType {
+  session: QuizSession | null;
+  currentQuestionIndex: number;
+  timeRemaining: number;
+  isFinished: boolean;
+  startQuiz: (config: QuizConfig) => boolean;
+  answerQuestion: (questionIndex: number, answerIndex: number) => void;
+  toggleFlag: (questionIndex: number) => void;
+  goToQuestion: (index: number) => void;
+  nextQuestion: () => void;
+  previousQuestion: () => void;
+  finishQuiz: () => void;
+  getResults: () => QuizResult | null;
+  getQuestions: () => Question[];
+  resetQuiz: () => void;
+}
+
+const QuizContext = createContext<QuizContextType | undefined>(undefined);
+
+export function QuizProvider({ children }: { children: React.ReactNode }) {
+  const { getQuestionsBySubject, getQuestionsByChapter } = useContent();
+  const [session, setSession] = useState<QuizSession | null>(null);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [timeRemaining, setTimeRemaining] = useState(0);
+  const [isFinished, setIsFinished] = useState(false);
+  const [quizQuestions, setQuizQuestions] = useState<Question[]>([]);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Timer effect for exam mode
+  useEffect(() => {
+    if (session?.mode === 'exam' && !isFinished && timeRemaining > 0) {
+      timerRef.current = setInterval(() => {
+        setTimeRemaining((prev) => {
+          if (prev <= 1) {
+            finishQuiz();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [session?.mode, isFinished, timeRemaining > 0]);
+
+  const startQuiz = useCallback((config: QuizConfig): boolean => {
+    // Filter questions based on config
+    let filtered: Question[];
+
+    if (config.chapterIds && config.chapterIds.length > 0) {
+      filtered = config.chapterIds.flatMap((chId) =>
+        getQuestionsByChapter(config.subjectId, chId)
+      );
+    } else {
+      filtered = getQuestionsBySubject(config.subjectId);
+    }
+
+    // Filter by difficulty
+    if (config.difficulty && config.difficulty !== 'all') {
+      filtered = filtered.filter((q) => q.difficulty === config.difficulty);
+    }
+
+    if (filtered.length === 0) return false;
+
+    // Shuffle and limit
+    filtered = shuffleArray(filtered);
+    if (config.questionCount && config.questionCount < filtered.length) {
+      filtered = filtered.slice(0, config.questionCount);
+    }
+
+    const newSession: QuizSession = {
+      id: generateId(),
+      mode: config.mode,
+      subjectId: config.subjectId,
+      subjectNameAr: config.subjectNameAr,
+      chapterIds: config.chapterIds || [],
+      questionIds: filtered.map((q) => q.id),
+      answers: new Array(filtered.length).fill(null),
+      flagged: new Array(filtered.length).fill(false),
+      startTime: new Date().toISOString(),
+      timeLimit: config.timeLimit,
+      completed: false,
+    };
+
+    setQuizQuestions(filtered);
+    setSession(newSession);
+    setCurrentQuestionIndex(0);
+    setIsFinished(false);
+    setTimeRemaining(config.mode === 'exam' && config.timeLimit ? config.timeLimit * 60 : 0);
+
+    return true;
+  }, [getQuestionsByChapter, getQuestionsBySubject]);
+
+  const answerQuestion = useCallback((questionIndex: number, answerIndex: number) => {
+    if (!session || isFinished) return;
+    // In practice mode, don't allow changing answer after first selection
+    if (session.mode === 'practice' && session.answers[questionIndex] !== null) return;
+
+    setSession((prev) => {
+      if (!prev) return prev;
+      const newAnswers = [...prev.answers];
+      newAnswers[questionIndex] = answerIndex;
+      return { ...prev, answers: newAnswers };
+    });
+  }, [session, isFinished]);
+
+  const toggleFlag = useCallback((questionIndex: number) => {
+    if (!session) return;
+    setSession((prev) => {
+      if (!prev) return prev;
+      const newFlagged = [...prev.flagged];
+      newFlagged[questionIndex] = !newFlagged[questionIndex];
+      return { ...prev, flagged: newFlagged };
+    });
+  }, [session]);
+
+  const goToQuestion = useCallback((index: number) => {
+    if (!session) return;
+    if (index >= 0 && index < session.questionIds.length) {
+      setCurrentQuestionIndex(index);
+    }
+  }, [session]);
+
+  const nextQuestion = useCallback(() => {
+    if (!session) return;
+    if (currentQuestionIndex < session.questionIds.length - 1) {
+      setCurrentQuestionIndex((prev) => prev + 1);
+    }
+  }, [session, currentQuestionIndex]);
+
+  const previousQuestion = useCallback(() => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex((prev) => prev - 1);
+    }
+  }, [currentQuestionIndex]);
+
+  const finishQuiz = useCallback(() => {
+    if (!session) return;
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    const updatedSession = {
+      ...session,
+      completed: true,
+      endTime: new Date().toISOString(),
+    };
+    setSession(updatedSession);
+    setIsFinished(true);
+
+    // Save to history
+    const results = calculateResults(updatedSession, quizQuestions);
+    if (results) {
+      const history = getFromStorage<any[]>('quiz-history', []);
+      history.unshift({
+        sessionId: updatedSession.id,
+        subjectId: updatedSession.subjectId,
+        subjectNameAr: updatedSession.subjectNameAr,
+        mode: updatedSession.mode,
+        score: results.score,
+        totalQuestions: results.totalQuestions,
+        correctAnswers: results.correctAnswers,
+        date: updatedSession.endTime,
+      });
+      saveToStorage('quiz-history', history.slice(0, 100)); // Keep last 100
+
+      // Save mistakes
+      const mistakes = getFromStorage<string[]>('mistakes', []);
+      const newMistakes = results.questionResults
+        .filter((qr) => !qr.isCorrect && qr.userAnswer !== null)
+        .map((qr) => qr.questionId);
+      const allMistakes = Array.from(new Set([...newMistakes, ...mistakes]));
+      saveToStorage('mistakes', allMistakes);
+
+      // Sync exam attempts and score to backend database
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('med_token') : null;
+        fetch('/api/quiz/submit-exam', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: token ? `Bearer ${token}` : '',
+          },
+          body: JSON.stringify({
+            sessionId: updatedSession.id,
+            subjectId: updatedSession.subjectId,
+            submissions: quizQuestions.map((q, idx) => ({
+              questionId: q.id,
+              selectedAnswer: updatedSession.answers[idx],
+            })),
+            timeTakenSeconds: results.timeTaken,
+          }),
+        }).catch(() => {});
+      } catch {}
+    }
+  }, [session, quizQuestions]);
+
+  const calculateResults = (sess: QuizSession, questions: Question[]): QuizResult | null => {
+    if (!sess) return null;
+
+    const questionResults: QuestionResult[] = questions.map((q, idx) => {
+      const userAnswer = sess.answers[idx];
+      return {
+        questionId: q.id,
+        userAnswer,
+        correctAnswer: q.correctAnswer,
+        isCorrect: userAnswer === q.correctAnswer,
+        isFlagged: sess.flagged[idx],
+      };
+    });
+
+    const correctAnswers = questionResults.filter((qr) => qr.isCorrect).length;
+    const wrongAnswers = questionResults.filter((qr) => !qr.isCorrect && qr.userAnswer !== null).length;
+    const unanswered = questionResults.filter((qr) => qr.userAnswer === null).length;
+
+    const startTime = new Date(sess.startTime).getTime();
+    const endTime = sess.endTime ? new Date(sess.endTime).getTime() : Date.now();
+    const timeTaken = Math.floor((endTime - startTime) / 1000);
+
+    return {
+      sessionId: sess.id,
+      totalQuestions: questions.length,
+      correctAnswers,
+      wrongAnswers,
+      unanswered,
+      score: questions.length > 0 ? Math.round((correctAnswers / questions.length) * 100) : 0,
+      timeTaken,
+      questionResults,
+    };
+  };
+
+  const getResults = useCallback((): QuizResult | null => {
+    if (!session) return null;
+    return calculateResults(session, quizQuestions);
+  }, [session, quizQuestions]);
+
+  const getQuestions = useCallback((): Question[] => {
+    return quizQuestions;
+  }, [quizQuestions]);
+
+  const resetQuiz = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    setSession(null);
+    setQuizQuestions([]);
+    setCurrentQuestionIndex(0);
+    setTimeRemaining(0);
+    setIsFinished(false);
+  }, []);
+
+  return (
+    <QuizContext.Provider
+      value={{
+        session,
+        currentQuestionIndex,
+        timeRemaining,
+        isFinished,
+        startQuiz,
+        answerQuestion,
+        toggleFlag,
+        goToQuestion,
+        nextQuestion,
+        previousQuestion,
+        finishQuiz,
+        getResults,
+        getQuestions,
+        resetQuiz,
+      }}
+    >
+      {children}
+    </QuizContext.Provider>
+  );
+}
+
+export function useQuiz() {
+  const context = useContext(QuizContext);
+  if (!context) {
+    throw new Error('useQuiz must be used within a QuizProvider');
+  }
+  return context;
+}

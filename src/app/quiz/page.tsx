@@ -1,0 +1,413 @@
+'use client';
+
+import React, { useState, useMemo, useEffect, Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { BookOpen, ClipboardCheck, Clock, Hash, Filter, Play, Lock, Sparkles, CheckCircle2 } from 'lucide-react';
+import { useQuiz } from '@/context/QuizContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { useContent } from '@/context/ContentContext';
+import { useSubscription } from '@/context/SubscriptionContext';
+
+function QuizSetupForm() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const { startQuiz } = useQuiz();
+  const { language, t } = useLanguage();
+  const { subjects, getSubjectById, getQuestionsBySubject, getQuestionsByChapter } = useContent();
+  const { hasAccessToSubject, getSubjectFreeTrialCount, getSubjectPrice } = useSubscription();
+
+  const paramSubject = searchParams.get('subject') || '';
+  const paramChapter = searchParams.get('chapter') || '';
+  const paramChapters = searchParams.get('chapters') || '';
+  const paramMode = (searchParams.get('mode') as 'practice' | 'exam') || 'practice';
+  const paramDifficulty = searchParams.get('difficulty') || 'all';
+  const paramCount = searchParams.get('count') ? parseInt(searchParams.get('count')!) : 10;
+  const paramTime = searchParams.get('time') ? parseInt(searchParams.get('time')!) : 20;
+
+  const [selectedSubject, setSelectedSubject] = useState(paramSubject);
+  const [selectedChapters, setSelectedChapters] = useState<string[]>(
+    paramChapter ? [paramChapter] : paramChapters ? paramChapters.split(',') : []
+  );
+  const [mode, setMode] = useState<'practice' | 'exam'>(paramMode);
+  const [difficulty, setDifficulty] = useState(paramDifficulty);
+  const [questionCount, setQuestionCount] = useState(paramCount);
+  const [timeLimit, setTimeLimit] = useState(paramTime);
+  const [error, setError] = useState('');
+
+  const subject = selectedSubject ? getSubjectById(selectedSubject) : null;
+  const isSubscribed = selectedSubject ? hasAccessToSubject(selectedSubject) : false;
+  const freeTrialLimit = selectedSubject ? getSubjectFreeTrialCount(selectedSubject) : 5;
+  const subjectPrice = selectedSubject ? getSubjectPrice(selectedSubject) : 59;
+
+  const availableQuestions = useMemo(() => {
+    if (!selectedSubject) return 0;
+    let questions = selectedChapters.length > 0
+      ? selectedChapters.flatMap((ch) => getQuestionsByChapter(selectedSubject, ch))
+      : getQuestionsBySubject(selectedSubject);
+    if (difficulty !== 'all') {
+      questions = questions.filter((q) => q.difficulty === difficulty);
+    }
+    return questions.length;
+  }, [selectedSubject, selectedChapters, difficulty, getQuestionsByChapter, getQuestionsBySubject]);
+
+  const effectiveQuestionCount = useMemo(() => {
+    const raw = Math.min(questionCount, availableQuestions);
+    if (!isSubscribed && mode === 'practice') {
+      return Math.min(raw, freeTrialLimit);
+    }
+    return raw;
+  }, [questionCount, availableQuestions, isSubscribed, mode, freeTrialLimit]);
+
+  const handleStart = () => {
+    if (!selectedSubject || !subject) {
+      setError(language === 'ar' ? 'اختر مادة أولاً' : 'Please select a subject first');
+      return;
+    }
+    if (availableQuestions === 0) {
+      setError(language === 'ar' ? 'لا توجد أسئلة متاحة بهذه الإعدادات' : 'No questions found for the selected criteria');
+      return;
+    }
+
+    if (!isSubscribed && mode === 'exam') {
+      router.push(`/pricing?subject=${selectedSubject}&plan=single_subject`);
+      return;
+    }
+
+    const countToUse = isSubscribed ? Math.min(questionCount, availableQuestions) : Math.min(questionCount, freeTrialLimit);
+
+    const success = startQuiz({
+      mode,
+      subjectId: selectedSubject,
+      subjectNameAr: subject.nameAr,
+      chapterIds: selectedChapters.length > 0 ? selectedChapters : undefined,
+      difficulty: difficulty as any,
+      questionCount: countToUse,
+      timeLimit: mode === 'exam' ? timeLimit : undefined,
+    });
+
+    if (success) {
+      router.push('/quiz/session');
+    } else {
+      setError(language === 'ar' ? 'حصلت مشكلة في تجهيز الأسئلة، يرجى المحاولة ثانية' : 'Error loading questions, please try again');
+    }
+  };
+
+  // Auto-start if all params provided
+  useEffect(() => {
+    if (paramSubject && searchParams.get('autostart') === 'true') {
+      handleStart();
+    }
+  }, []);
+
+  return (
+    <div className="max-w-2xl mx-auto px-4 py-8">
+      <div className="text-center mb-8">
+        <h1 className="text-3xl font-bold mb-2">{t('quiz.setup.title', '📝 إعداد الاختبار')}</h1>
+        <p className="text-slate-500 dark:text-slate-400">{t('quiz.setup.subtitle', 'خصّص اختبارك حسب ما تحتاج')}</p>
+      </div>
+
+      <div className="card p-6 space-y-6">
+        {/* Subject Selection */}
+        <div>
+          <label className="block font-semibold mb-2 text-sm">
+            <BookOpen className="w-4 h-4 inline-block ml-1" />
+            {t('quiz.select.subject', 'المادة')}
+          </label>
+          <select
+            value={selectedSubject}
+            onChange={(e) => {
+              setSelectedSubject(e.target.value);
+              setSelectedChapters([]);
+              setError('');
+            }}
+            className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-primary-500 focus:outline-none text-base"
+          >
+            <option value="">{language === 'ar' ? '-- اختر المادة الدراسية --' : '-- Select Medical Course --'}</option>
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.icon} {language === 'ar' ? `${s.nameAr} (${s.nameEn})` : `${s.nameEn} (${s.nameAr})`}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Chapter Selection */}
+        {subject && (
+          <div>
+            <label className="block font-semibold mb-2 text-sm">
+              {language === 'ar' ? '📖 الأبواب والفصول (اختياري)' : '📖 Chapters / Modules (Optional)'}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {subject.chapters.map((ch) => (
+                <button
+                  key={ch.id}
+                  onClick={() => {
+                    setSelectedChapters((prev) =>
+                      prev.includes(ch.id)
+                        ? prev.filter((c) => c !== ch.id)
+                        : [...prev, ch.id]
+                    );
+                  }}
+                  className={`px-3 py-2 rounded-lg text-sm transition-all ${
+                    selectedChapters.includes(ch.id)
+                      ? 'bg-primary-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600'
+                  }`}
+                >
+                  {language === 'ar' ? ch.nameAr : ch.nameEn}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              {language === 'ar' ? 'لو ما اخترتش حاجة هيتحط كل الأبواب' : 'If none selected, all chapters will be included'}
+            </p>
+          </div>
+        )}
+
+        {/* Mode Selection */}
+        <div>
+          <label className="block font-semibold mb-2 text-sm">
+            {language === 'ar' ? '🎯 وضع الاختبار' : '🎯 Quiz Mode'}
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={() => setMode('practice')}
+              className={`p-4 rounded-xl text-center transition-all border-2 ${
+                mode === 'practice'
+                  ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30'
+                  : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+              }`}
+            >
+              <BookOpen className={`w-8 h-8 mx-auto mb-2 ${mode === 'practice' ? 'text-primary-600' : 'text-slate-400'}`} />
+              <div className="font-bold text-sm">
+                {language === 'ar' ? 'تدريب' : 'Practice'}
+              </div>
+              <div className="text-xs text-slate-500 mt-1">
+                {language === 'ar' ? 'الشرح بعد كل سؤال' : 'Instant rationale per question'}
+              </div>
+            </button>
+            <button
+              onClick={() => setMode('exam')}
+              className={`p-4 rounded-xl text-center transition-all border-2 ${
+                mode === 'exam'
+                  ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30'
+                  : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+              }`}
+            >
+              <ClipboardCheck className={`w-8 h-8 mx-auto mb-2 ${mode === 'exam' ? 'text-primary-600' : 'text-slate-400'}`} />
+              <div className="font-bold text-sm">
+                {language === 'ar' ? 'امتحان' : 'Exam Simulation'}
+              </div>
+              <div className="text-xs text-slate-500 mt-1">
+                {language === 'ar' ? 'بوقت محدد ونتيجة في الآخر' : 'Timed exam with final score breakdown'}
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* Difficulty */}
+        <div>
+          <label className="block font-semibold mb-2 text-sm">
+            <Filter className="w-4 h-4 inline-block ml-1" />
+            {language === 'ar' ? 'الصعوبة' : 'Difficulty'}
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { value: 'all', label: language === 'ar' ? 'الكل' : 'All', emoji: '📊' },
+              { value: 'easy', label: language === 'ar' ? 'سهل' : 'Easy', emoji: '🟢' },
+              { value: 'medium', label: language === 'ar' ? 'متوسط' : 'Medium', emoji: '🟡' },
+              { value: 'hard', label: language === 'ar' ? 'صعب' : 'Hard', emoji: '🔴' },
+            ].map((d) => (
+              <button
+                key={d.value}
+                onClick={() => setDifficulty(d.value)}
+                className={`px-4 py-2 rounded-lg text-sm transition-all ${
+                  difficulty === d.value
+                    ? 'bg-primary-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {d.emoji} {d.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Question Count */}
+        <div>
+          <label className="block font-semibold mb-2 text-sm">
+            <Hash className="w-4 h-4 inline-block ml-1" />
+            {t('quiz.select.count', 'عدد الأسئلة')}
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {[5, 10, 15, 20, 25, 30, 50].map((n) => (
+              <button
+                key={n}
+                onClick={() => setQuestionCount(n)}
+                className={`px-3.5 py-2 rounded-lg text-sm min-w-[3rem] font-medium transition-all ${
+                  questionCount === n
+                    ? 'bg-primary-600 text-white shadow-md'
+                    : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200'
+                }`}
+              >
+                {n} {language === 'ar' ? 'سؤال' : 'Q'}
+              </button>
+            ))}
+            {availableQuestions > 0 && (
+              <button
+                onClick={() => setQuestionCount(availableQuestions)}
+                className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-all ${
+                  questionCount === availableQuestions
+                    ? 'bg-primary-600 text-white shadow-md'
+                    : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 text-slate-800 dark:text-slate-200'
+                }`}
+              >
+                {language === 'ar' ? `كل المتاح (${availableQuestions})` : `All (${availableQuestions})`}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Time Limit (Exam mode) */}
+        {mode === 'exam' && (
+          <div>
+            <label className="block font-semibold mb-2 text-sm">
+              <Clock className="w-4 h-4 inline-block ml-1" />
+              {language === 'ar' ? 'المدة (بالدقائق)' : 'Time Limit (Minutes)'}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {[10, 15, 20, 30, 45, 60].map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTimeLimit(t)}
+                  className={`px-4 py-2 rounded-lg text-sm transition-all ${
+                    timeLimit === t
+                      ? 'bg-primary-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {t} {language === 'ar' ? 'د' : 'min'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Subscription / Free Trial Status */}
+        {selectedSubject && (
+          isSubscribed ? (
+            <div className="bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-xl p-3 flex items-center justify-between text-xs">
+              <span className="text-green-800 dark:text-green-300 font-bold flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-green-600" />
+                {language === 'ar'
+                  ? 'المادة مفعلة بالكامل في اشتراكك (وصول غير محدود)'
+                  : 'Course fully unlocked in your subscription (Unlimited access)'}
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-200 dark:bg-green-900 text-green-800 dark:text-green-200">
+                {language === 'ar' ? 'مفتوح بالكامل ✅' : 'Fully Unlocked ✅'}
+              </span>
+            </div>
+          ) : (
+            <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-3.5 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-amber-600" />
+                  {language === 'ar' ? 'وضع التجربة المجانية (Free Trial)' : 'Free Trial Mode'}
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900 text-amber-800 dark:text-amber-200">
+                  {language === 'ar' ? `متاح حتى ${freeTrialLimit} أسئلة` : `Up to ${freeTrialLimit} Qs Free`}
+                </span>
+              </div>
+              <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                {mode === 'exam'
+                  ? (language === 'ar' ? '🔒 وضع الامتحان الشامل بعداد وقت متاح للمشتركين فقط.' : '🔒 Timed Exam mode is available for subscribers only.')
+                  : (language === 'ar'
+                    ? `يمكنك تجربة حتى ${freeTrialLimit} أسئلة مجاناً في وضع التدريب. لفتح جميع الـ ${availableQuestions} سؤال والامتحانات، اشترك الآن.`
+                    : `You can practice up to ${freeTrialLimit} questions free. Upgrade now to unlock all ${availableQuestions} questions and timed exams.`)}
+              </p>
+              <div className="pt-1 flex items-center gap-2">
+                <Link
+                  href={`/pricing?subject=${selectedSubject}&plan=single_subject`}
+                  className="font-bold text-amber-700 dark:text-amber-400 hover:underline"
+                >
+                  {language === 'ar'
+                    ? `اشترك في هذه المادة بـ ${subjectPrice} ج.م فقط ←`
+                    : `Subscribe to this course for ${subjectPrice} EGP only →`}
+                </Link>
+                <span className="text-slate-300">|</span>
+                <Link
+                  href="/pricing"
+                  className="font-bold text-primary-600 hover:underline"
+                >
+                  {language === 'ar' ? 'الباقة الشاملة' : 'All-Access Pass'}
+                </Link>
+              </div>
+            </div>
+          )
+        )}
+
+        {/* Preview */}
+        {selectedSubject && (
+          <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-4 text-center">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {language === 'ar' ? 'الأسئلة المتاحة: ' : 'Available Questions: '}
+              <strong className="text-primary-600">{availableQuestions}</strong>
+              {' · '}
+              {language === 'ar' ? 'سيتم اختيار: ' : 'Session questions: '}
+              <strong className="text-primary-600">
+                {effectiveQuestionCount}
+              </strong>{' '}
+              {language === 'ar' ? 'سؤال' : 'Questions'} {!isSubscribed && mode === 'practice' && (language === 'ar' ? '(تجربة مجانية)' : '(Free Trial)')}
+            </p>
+          </div>
+        )}
+
+        {/* Error */}
+        {error && (
+          <div className="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-xl text-sm text-center">
+            {error}
+          </div>
+        )}
+
+        {/* Start / Subscribe Button */}
+        {!isSubscribed && mode === 'exam' ? (
+          <Link
+            href={`/pricing?subject=${selectedSubject}&plan=single_subject`}
+            className="w-full text-center py-4 px-4 rounded-xl font-bold text-base bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-lg flex items-center justify-center gap-2"
+          >
+            <Lock className="w-5 h-5" />
+            <span>
+              {language === 'ar'
+                ? `اشترك لفتح وضع الامتحانات (${subjectPrice} ج.م)`
+                : `Upgrade to Unlock Exam Mode (${subjectPrice} EGP)`}
+            </span>
+          </Link>
+        ) : (
+          <button
+            onClick={handleStart}
+            disabled={!selectedSubject || availableQuestions === 0}
+            className="btn-primary w-full text-lg py-4 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          >
+            <Play className="w-5 h-5" />
+            {mode === 'practice'
+              ? !isSubscribed
+                ? (language === 'ar'
+                  ? `ابدأ التدريب المجاني (${effectiveQuestionCount} أسئلة)`
+                  : `Start Free Practice (${effectiveQuestionCount} Qs)`)
+                : (language === 'ar' ? 'ابدأ التدريب' : 'Start Practice')
+              : (language === 'ar' ? 'ابدأ الامتحان' : 'Start Exam')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function QuizSetupPage() {
+  return (
+    <Suspense fallback={<div className="max-w-2xl mx-auto p-12 text-center text-slate-500">جاري التحميل...</div>}>
+      <QuizSetupForm />
+    </Suspense>
+  );
+}

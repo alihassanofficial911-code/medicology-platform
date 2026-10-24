@@ -1,0 +1,110 @@
+import type { Metadata } from 'next';
+import './globals.css';
+import { ThemeProvider } from '@/context/ThemeContext';
+import { AuthProvider } from '@/context/AuthContext';
+import { SubscriptionProvider } from '@/context/SubscriptionContext';
+import { ContentProvider } from '@/context/ContentContext';
+import { QuizProvider } from '@/context/QuizContext';
+import { LanguageProvider } from '@/context/LanguageContext';
+import Navbar from '@/components/layout/Navbar';
+import Footer from '@/components/layout/Footer';
+
+export const metadata: Metadata = {
+  title: 'بنك أسئلة الطب | Med Question Bank Egypt',
+  description:
+    'بنك أسئلة تدريبية لطلاب كليات الطب البشري في مصر. 16 مادة شاملة وأكثر من 3,200 سؤال تدريبي مع تتبع مستمر للأداء.',
+  keywords: ['طب', 'أسئلة طبية', 'بنك أسئلة الطب', 'امتحانات طب مصر', 'MCQ', 'أسئلة تدريبية طبية'],
+  authors: [{ name: 'بنك أسئلة الطب' }],
+  openGraph: {
+    title: 'بنك أسئلة الطب | Med Question Bank',
+    description: 'بنك أسئلة تدريبية لطلاب كليات الطب في مصر مع تتبع مستمر للأداء وسجل الأخطاء.',
+    type: 'website',
+    locale: 'ar_EG',
+    siteName: 'بنك أسئلة الطب',
+  },
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const schemaJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'EducationalOrganization',
+    name: 'بنك أسئلة الطب - Med Question Bank',
+    description: 'بنك أسئلة تدريبية لطلاب كليات الطب في مصر.',
+    url: 'https://med-qbank.eg',
+    logo: 'https://med-qbank.eg/icons/icon-512.svg',
+    address: {
+      '@type': 'PostalAddress',
+      addressCountry: 'EG',
+    },
+  };
+
+  return (
+    <html lang="ar" dir="rtl" suppressHydrationWarning>
+      <head>
+        <link rel="manifest" href="/manifest.json" />
+        <meta name="theme-color" content="#0d9488" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap"
+          rel="stylesheet"
+        />
+        {/* Schema.org Structured Data */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJsonLd) }}
+        />
+        {/* Prevent flash of light theme or wrong direction & Register SW */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var storedTheme = localStorage.getItem('theme');
+                  if (storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                  }
+                  var storedLang = localStorage.getItem('med-lang');
+                  if (storedLang === 'en') {
+                    document.documentElement.setAttribute('lang', 'en');
+                    document.documentElement.setAttribute('dir', 'ltr');
+                  }
+                  if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+                    window.addEventListener('load', function() {
+                      navigator.serviceWorker.register('/sw.js');
+                    });
+                  }
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
+      </head>
+      <body
+        className="font-cairo bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased"
+      >
+        <LanguageProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <SubscriptionProvider>
+                <ContentProvider>
+                  <QuizProvider>
+                    <div className="flex flex-col min-h-screen">
+                      <Navbar />
+                      <main className="flex-1">{children}</main>
+                      <Footer />
+                    </div>
+                  </QuizProvider>
+                </ContentProvider>
+              </SubscriptionProvider>
+            </AuthProvider>
+          </ThemeProvider>
+        </LanguageProvider>
+      </body>
+    </html>
+  );
+}

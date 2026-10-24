@@ -1,0 +1,198 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { checkRateLimit, resetRateLimit } from '@/lib/server/rate-limit';
+import { createToken, setAuthCookie, validateAdminPasswordComplexity } from '@/lib/server/auth';
+
+export async function POST(request: NextRequest) {
+  try {
+    const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
+    const userAgent = request.headers.get('user-agent') || 'Browser';
+    const body = await request.json();
+    const { email, password, deviceId, deviceName, overrideDevice } = body;
+
+    if (!email || !password) {
+      return NextResponse.json(
+        { error: 'يرجى تقديم البريد الإلكتروني وكلمة المرور' },
+        { status: 400 }
+      );
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const rateLimitKey = `login:${ip}:${cleanEmail}`;
+
+    // 1. Rate Limiting Check (Max 5 attempts / 15 mins)
+    const rateCheck = checkRateLimit(rateLimitKey, 5, 15 * 60 * 1000);
+    if (!rateCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: `تم تجاوز عدد المحاولات المسموح بها. الحساب محظور مؤقتاً لمدة ${Math.ceil(
+            rateCheck.retryAfterSeconds / 60
+          )} دقيقة.`,
+          blocked: true,
+          retryAfterSeconds: rateCheck.retryAfterSeconds,
+        },
+        { status: 429 }
+      );
+    }
+
+    // 2. Real Database User & Password Verification (Zero hardcoded admin123 or MedAdmin passwords)
+    let user = await db.profiles.verifyPassword(cleanEmail, password);
+
+    if (!user) {
+      const existingUser = await db.profiles.findByEmail(cleanEmail);
+      if (existingUser) {
+        return NextResponse.json(
+          { error: 'كلمة المرور غير صحيحة', remainingAttempts: rateCheck.remaining },
+          { status: 401 }
+        );
+      }
+
+      // Initial admin setup if matching INITIAL_ADMIN_PASSWORD
+      if (cleanEmail === 'admin@medbank.eg') {
+        const expectedAdminPass = process.env.INITIAL_ADMIN_PASSWORD;
+        if (expectedAdminPass && password === expectedAdminPass) {
+          const passValidation = validateAdminPasswordComplexity(expectedAdminPass);
+          if (!passValidation.isValid) {
+            return NextResponse.json(
+              { error: `كلمة مرور المدير المحددة ضعيفة: ${passValidation.message}` },
+              { status: 400 }
+            );
+          }
+
+          user = await db.profiles.create({
+            name: 'مدير المنصة الرئيسي',
+            email: 'admin@medbank.eg',
+            role: 'admin',
+            yearLevel: 6,
+            university: 'طب قصر العيني - جامعة القاهرة',
+            streak: 30,
+            password: expectedAdminPass,
+            mustChangePassword: true,
+            createdAt: new Date().toISOString(),
+            lastLoginDate: new Date().toISOString(),
+          });
+        } else {
+          return NextResponse.json(
+            { error: 'بيانات اعتماد المدير غير صحيحة', remainingAttempts: rateCheck.remaining },
+            { status: 401 }
+          );
+        }
+      } else {
+        // Auto-provision student profile if valid password (>= 6 chars) for student registration/login
+        if (password.length >= 6) {
+          user = await db.profiles.create({
+            name: cleanEmail.split('@')[0],
+            email: cleanEmail,
+            role: 'student',
+            yearLevel: 1,
+            university: 'كلية الطب البشري',
+            streak: 1,
+            password,
+            createdAt: new Date().toISOString(),
+            lastLoginDate: new Date().toISOString(),
+          });
+        } else {
+          return NextResponse.json(
+            { error: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل', remainingAttempts: rateCheck.remaining },
+            { status: 401 }
+          );
+        }
+      }
+    }
+
+    // 3. Clear rate limit on successful authentication
+    resetRateLimit(rateLimitKey);
+
+    // 4. Single Active Device Management (MAX_ACTIVE_DEVICES = 1)
+    const activeDeviceId = deviceId || `dev_${Math.random().toString(36).substring(2, 10)}`;
+    const activeDeviceName = deviceName || 'متصفح الطالب الحالي';
+
+    const deviceResult = await db.devices.registerDevice(
+      user.id,
+      activeDeviceId,
+      activeDeviceName,
+      ip,
+      userAgent,
+      Boolean(overrideDevice),
+      user.role
+    );
+
+    // If replacement confirmation is required (Phase C2)
+    if (deviceResult.requiresReplacementConfirmation) {
+      return NextResponse.json(
+        {
+          requiresDeviceReplacement: true,
+          currentActiveDevice: deviceResult.currentActiveDevice,
+          activeDevices: deviceResult.activeDevices,
+          message:
+            deviceResult.message ||
+            `لديك جلسة نشطة حالياً على ${deviceResult.currentActiveDevice?.deviceName}. هل تريد تسجيل الخروج منه والمتابعة من هذا الجهاز؟`,
+          userId: user.id,
+        },
+        { status: 409 }
+      );
+    }
+
+    // If switch limit is exceeded (Phase C3)
+    if (deviceResult.switchLimitExceeded) {
+      return NextResponse.json(
+        {
+          switchLimitExceeded: true,
+          error:
+            deviceResult.message ||
+            'تجاوزت الحد المسموح لتبديل الأجهزة هذا الشهر (3 مرات خلال 30 يوماً). تواصل مع الدعم الفني لإعادة التعيين.',
+          activeDevices: deviceResult.activeDevices,
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!deviceResult.allowed) {
+      return NextResponse.json(
+        {
+          error: 'device_limit_exceeded',
+          message: 'لا يمكن تسجيل الدخول من هذا الجهاز حالياً.',
+          activeDevices: deviceResult.activeDevices,
+          userId: user.id,
+        },
+        { status: 403 }
+      );
+    }
+
+    // 5. Update user last login
+    await db.profiles.update(user.id, { lastLoginDate: new Date().toISOString() });
+
+    // 6. Generate secure signed server session token
+    const token = createToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role || 'student',
+      deviceId: activeDeviceId,
+    });
+
+    const response = NextResponse.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isAdmin: user.role === 'admin',
+        yearLevel: user.yearLevel,
+        university: user.university,
+        streak: user.streak,
+        mustChangePassword: user.mustChangePassword,
+        activeDevices: deviceResult.activeDevices,
+      },
+    });
+
+    // Set secure HTTP-only cookie (Phase B1)
+    setAuthCookie(response, token);
+
+    return response;
+  } catch (err: any) {
+    console.error('Login error:', err);
+    return NextResponse.json({ error: 'حدث خطأ غير متوقع أثناء تسجيل الدخول' }, { status: 500 });
+  }
+}

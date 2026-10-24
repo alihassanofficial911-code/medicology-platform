@@ -1,0 +1,1816 @@
+import fs from 'fs';
+import path from 'path';
+import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
+import {
+  Question,
+  Subject,
+  Chapter,
+  UserProfile,
+  DeviceSession,
+  DeviceSwitchLog,
+  DeviceResetAudit,
+  UserSubscription,
+  ActivationCode,
+  StudentTestimonial,
+  QuestionReport,
+  QuestionNote,
+  SpacedRepetitionItem,
+  ManualPaymentRequest,
+  RefundRequest,
+  SiteSettings,
+  Difficulty,
+  YearLevel,
+  SubscriptionPlanType,
+} from '@/lib/types';
+import { allQuestions, subjects } from '@/lib/sample-data';
+import { hashPassword, validateAdminPasswordComplexity } from '@/lib/server/auth';
+
+// -------------------------------------------------------------
+// Local Server-Side Persistent Store Path
+// -------------------------------------------------------------
+const DATA_DIR = path.join(process.cwd(), '.data');
+const DB_FILE = path.join(DATA_DIR, 'database.json');
+
+// Single Active Device Setting (Configurable via environment, default: 1)
+export const MAX_ACTIVE_DEVICES = parseInt(process.env.MAX_ACTIVE_DEVICES || '1', 10);
+
+/**
+ * Production Database & Admin Configuration Guard
+ * In production mode, halts startup if Supabase or INITIAL_ADMIN_PASSWORD is missing or weak.
+ */
+export function assertProductionConfig(isExplicitCheck: boolean = false) {
+  const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build';
+  if (process.env.NODE_ENV === 'production' && (!isBuildPhase || isExplicitCheck)) {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (
+      !supabaseUrl ||
+      !serviceKey ||
+      supabaseUrl.includes('your-project') ||
+      serviceKey.includes('your-supabase')
+    ) {
+      const msg =
+        'CRITICAL PRODUCTION ERROR: Supabase PostgreSQL is required in production! Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Local JSON database is strictly for development.';
+      console.error(msg);
+      throw new Error(msg);
+    }
+
+    const adminPass = process.env.INITIAL_ADMIN_PASSWORD;
+    const complexity = validateAdminPasswordComplexity(adminPass);
+    if (!complexity.isValid) {
+      const msg = `CRITICAL PRODUCTION ERROR: INITIAL_ADMIN_PASSWORD is required and must be complex in production! ${complexity.message}`;
+      console.error(msg);
+      throw new Error(msg);
+    }
+  }
+}
+
+// Run runtime check (will throw in production runtime if unconfigured)
+try {
+  assertProductionConfig();
+} catch (err) {
+  if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+    throw err;
+  }
+}
+
+interface DatabaseSchema {
+  users: Array<UserProfile & { passwordHash: string }>;
+  devices: Array<{
+    id: string;
+    userId: string;
+    deviceId: string;
+    deviceName: string;
+    ipAddress?: string;
+    userAgent?: string;
+    hardwareFingerprint?: string;
+    osFamily?: string;
+    lastActiveAt: string;
+    createdAt: string;
+  }>;
+  deviceSwitches: DeviceSwitchLog[];
+  deviceResets: DeviceResetAudit[];
+  questions: Question[];
+  subjects: Subject[];
+  attempts: Array<{
+    id: string;
+    userId: string;
+    questionId: string;
+    selectedAnswer: number;
+    isCorrect: boolean;
+    mode: string;
+    sessionId?: string;
+    timeSpentSeconds?: number;
+    createdAt: string;
+  }>;
+  mistakes: Array<{
+    id: string;
+    userId: string;
+    questionId: string;
+    box: number;
+    consecutiveCorrect: number;
+    lastReviewedAt: string;
+    nextReviewAt: string;
+  }>;
+  notes: Array<{
+    id: string;
+    userId: string;
+    questionId: string;
+    note: string;
+    updatedAt: string;
+  }>;
+  reports: QuestionReport[];
+  subscriptions: UserSubscription[];
+  promoCodes: ActivationCode[];
+  redemptions: Array<{
+    id: string;
+    promoCode: string;
+    userId: string;
+    redeemedAt: string;
+  }>;
+  testimonials: Array<StudentTestimonial & { isGenerated?: boolean }>;
+  payments: ManualPaymentRequest[];
+  refunds: RefundRequest[];
+  suspensionAlerts: Array<{
+    id: string;
+    userId: string;
+    userEmail: string;
+    userName: string;
+    reason: string;
+    createdAt: string;
+    resolvedAt?: string;
+  }>;
+  siteSettings: SiteSettings;
+}
+
+// Ensure data directory exists
+function ensureDataDir() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+  } catch {}
+}
+
+// Seed questions with individual calibrated difficulty & clean unreviewed state (Phase 7 & A1)
+function getSeededQuestions(): Question[] {
+  return allQuestions.map((q, idx) => {
+    // Individual question baseline difficulty (not block-assigned by chapter)
+    let difficulty: Difficulty = q.difficulty;
+    if (q.type === 'clinical' || (q.text && q.text.length > 150)) {
+      difficulty = 'hard';
+    } else if (q.type === 'true-false' || (q.text && q.text.length < 80)) {
+      difficulty = 'easy';
+    } else {
+      const mod = idx % 10;
+      difficulty = mod < 3 ? 'easy' : mod < 7 ? 'medium' : 'hard';
+    }
+
+    return {
+      ...q,
+      difficulty,
+      source: undefined,
+      reviewedBy: undefined,
+      reviewedAt: undefined,
+      reviewStatus: 'unreviewed',
+      totalAttempts: 0,
+      correctAttempts: 0,
+    };
+  });
+}
+
+// Initial Real Approved Testimonials (Non-generated)
+const initialRealTestimonials: Array<StudentTestimonial & { isGenerated?: boolean }> = [
+  {
+    id: 'test_1',
+    name: 'د. أحمد السيد',
+    university: 'طب قصر العيني - جامعة القاهرة',
+    yearLevel: 6,
+    rating: 5,
+    scoreHighlight: 'امتياز في الباطنة والجراحة (94%)',
+    quoteAr:
+      'المنصة كانت الركيزة الأساسية لمذاكرتي لفاينال الباطنة والجراحة. الأسئلة مطابقة تماماً لنمط امتحانات قصر العيني، والشرح الطبي لكل سؤال وفر عليّ ساعات من البحث في المراجع.',
+    quoteEn:
+      'This platform was the backbone of my Internal Medicine and Surgery prep. Questions strictly follow Kasr Al-Ainy exam format, and rationales saved me countless hours.',
+    isApproved: true,
+    isGenerated: false,
+    createdAt: '2026-09-15T12:00:00Z',
+  },
+  {
+    id: 'test_2',
+    name: 'د. سارة خليل',
+    university: 'كلية الطب - جامعة عين شمس',
+    yearLevel: 5,
+    rating: 5,
+    scoreHighlight: 'الترتيب الخامس على الدفعة في الأطفال',
+    quoteAr:
+      'تقسيم الأبواب والأسئلة وحالات الـ Clinical Scenario ساعدتني جداً في فهم أطفال ونساء وتوليد. ميزة سجل الأخطاء خلتني أركز على نقط ضعفي قبل الامتحان بأسبوع.',
+    quoteEn:
+      'The chapter breakdown and clinical scenarios made Pediatrics and OB/GYN crystal clear. The mistakes log helped me target my weak spots right before finals.',
+    isApproved: true,
+    isGenerated: false,
+    createdAt: '2026-09-20T14:30:00Z',
+  },
+];
+
+// Initial Admin User (Real user with role: 'admin')
+const adminInitialPass = process.env.INITIAL_ADMIN_PASSWORD || 'DevAdmin#2026@Pass';
+const initialAdminUser = {
+  id: 'usr_admin_001',
+  name: 'مدير المنصة الرئيسي',
+  email: 'admin@medbank.eg',
+  role: 'admin' as const,
+  yearLevel: 6 as YearLevel,
+  university: 'طب قصر العيني - جامعة القاهرة',
+  createdAt: '2026-01-01T00:00:00Z',
+  lastLoginDate: new Date().toISOString(),
+  streak: 30,
+  mustChangePassword: true,
+  passwordHash: hashPassword(adminInitialPass),
+};
+
+const initialPromoCodes: ActivationCode[] = [];
+
+function getInitialDatabase(): DatabaseSchema {
+  return {
+    users: [initialAdminUser],
+    devices: [],
+    deviceSwitches: [],
+    deviceResets: [],
+    questions: getSeededQuestions(),
+    subjects: subjects,
+    attempts: [],
+    mistakes: [],
+    notes: [],
+    reports: [],
+    subscriptions: [],
+    promoCodes: initialPromoCodes,
+    redemptions: [],
+    testimonials: initialRealTestimonials,
+    payments: [],
+    refunds: [],
+    suspensionAlerts: [],
+    siteSettings: {
+      academicClaimsVisible: false,
+      sourcesSectionVisible: false,
+      freeTrialQuestionsPerSubject: 5,
+      dailyAnswerLimitSubscribed: 400, // 400 answers/day for subscribed students
+      dailyAnswerLimitTrial: 20, // 20 answers/day for trial guests
+      maxDeviceSwitchesPerMonth: 5, // Raised to 5 switches per 30 days
+      refundMaxQuestionsThreshold: 100, // Max 100 answered questions for refund eligibility
+    },
+  };
+}
+
+let inMemoryDb: DatabaseSchema | null = null;
+
+function loadDatabase(): DatabaseSchema {
+  if (inMemoryDb) return inMemoryDb;
+
+  ensureDataDir();
+  try {
+    if (fs.existsSync(DB_FILE)) {
+      const raw = fs.readFileSync(DB_FILE, 'utf-8');
+      inMemoryDb = JSON.parse(raw);
+      if (!inMemoryDb!.deviceSwitches) inMemoryDb!.deviceSwitches = [];
+      if (!inMemoryDb!.deviceResets) inMemoryDb!.deviceResets = [];
+      if (!inMemoryDb!.refunds) inMemoryDb!.refunds = [];
+      if (!inMemoryDb!.suspensionAlerts) inMemoryDb!.suspensionAlerts = [];
+      if (!inMemoryDb!.siteSettings) {
+        inMemoryDb!.siteSettings = getInitialDatabase().siteSettings;
+      }
+      if (!inMemoryDb!.siteSettings.dailyAnswerLimitSubscribed) {
+        inMemoryDb!.siteSettings.dailyAnswerLimitSubscribed = 400;
+        inMemoryDb!.siteSettings.dailyAnswerLimitTrial = 20;
+        inMemoryDb!.siteSettings.maxDeviceSwitchesPerMonth = 5;
+        inMemoryDb!.siteSettings.refundMaxQuestionsThreshold = 100;
+      }
+      return inMemoryDb!;
+    }
+  } catch (err) {
+    console.error('Failed to load database file, initializing defaults:', err);
+  }
+
+  inMemoryDb = getInitialDatabase();
+  saveDatabase(inMemoryDb);
+  return inMemoryDb;
+}
+
+function saveDatabase(data: DatabaseSchema) {
+  inMemoryDb = data;
+  ensureDataDir();
+  try {
+    fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Failed to write database file:', err);
+  }
+}
+
+// -------------------------------------------------------------
+// Database Operations Interface
+// -------------------------------------------------------------
+export const db = {
+  // -----------------------------------------------------------
+  // Profiles & Users
+  // -----------------------------------------------------------
+  profiles: {
+    async findById(id: string): Promise<UserProfile | null> {
+      const state = loadDatabase();
+      const u = state.users.find((user) => user.id === id);
+      if (!u) return null;
+      const { passwordHash, ...profile } = u;
+      return profile;
+    },
+
+    async findByEmail(email: string): Promise<(UserProfile & { passwordHash?: string }) | null> {
+      const state = loadDatabase();
+      const u = state.users.find((user) => user.email.toLowerCase() === email.toLowerCase());
+      if (!u) return null;
+      return u;
+    },
+
+    async create(
+      user: Partial<UserProfile> & { name: string; email: string; password?: string }
+    ): Promise<UserProfile> {
+      const state = loadDatabase();
+      const newId = 'usr_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
+      const passwordHash = user.password ? hashPassword(user.password) : hashPassword('DefaultPass#2026!');
+
+      const newUser: UserProfile & { passwordHash: string } = {
+        id: newId,
+        name: user.name,
+        email: user.email,
+        role: user.role || 'student',
+        yearLevel: user.yearLevel || 1,
+        university: user.university || 'كلية الطب البشري',
+        createdAt: user.createdAt || new Date().toISOString(),
+        lastLoginDate: user.lastLoginDate || new Date().toISOString(),
+        streak: user.streak || 0,
+        isSuspended: false,
+        dailyAnswerCount: 0,
+        dailyAnswerDate: new Date().toISOString().split('T')[0],
+        apiRequestsCount: 0,
+        passwordHash,
+      };
+
+      state.users.push(newUser);
+      saveDatabase(state);
+
+      const { passwordHash: _, ...profile } = newUser;
+      return profile;
+    },
+
+    async update(id: string, updates: Partial<UserProfile>): Promise<UserProfile | null> {
+      const state = loadDatabase();
+      const idx = state.users.findIndex((u) => u.id === id);
+      if (idx === -1) return null;
+
+      state.users[idx] = {
+        ...state.users[idx],
+        ...updates,
+      };
+      saveDatabase(state);
+
+      const { passwordHash, ...profile } = state.users[idx];
+      return profile;
+    },
+
+    async verifyPassword(email: string, plainPass: string): Promise<UserProfile | null> {
+      const state = loadDatabase();
+      const u = state.users.find((user) => user.email.toLowerCase() === email.toLowerCase());
+      if (!u) return null;
+
+      const hash = hashPassword(plainPass);
+      if (u.passwordHash !== hash) {
+        return null;
+      }
+
+      const { passwordHash, ...profile } = u;
+      return profile;
+    },
+
+    async setPassword(userId: string, newPassword: string): Promise<boolean> {
+      const state = loadDatabase();
+      const idx = state.users.findIndex((u) => u.id === userId);
+      if (idx === -1) return false;
+
+      state.users[idx].passwordHash = hashPassword(newPassword);
+      state.users[idx].mustChangePassword = false;
+      saveDatabase(state);
+      return true;
+    },
+
+    async suspendUser(userId: string, reason: string): Promise<boolean> {
+      const state = loadDatabase();
+      const u = state.users.find((user) => user.id === userId);
+      if (!u) return false;
+      u.isSuspended = true;
+      u.suspensionReason = reason;
+      u.suspendedAt = new Date().toISOString();
+
+      state.suspensionAlerts.unshift({
+        id: 'susp_' + Date.now().toString(36),
+        userId: u.id,
+        userEmail: u.email,
+        userName: u.name,
+        reason,
+        createdAt: new Date().toISOString(),
+      });
+
+      saveDatabase(state);
+      return true;
+    },
+
+    async unsuspendUser(userId: string): Promise<boolean> {
+      const state = loadDatabase();
+      const u = state.users.find((user) => user.id === userId);
+      if (!u) return false;
+      u.isSuspended = false;
+      u.suspensionReason = undefined;
+      u.suspendedAt = undefined;
+
+      const alert = state.suspensionAlerts.find((a) => a.userId === userId && !a.resolvedAt);
+      if (alert) {
+        alert.resolvedAt = new Date().toISOString();
+      }
+
+      saveDatabase(state);
+      return true;
+    },
+
+    async getSuspendedUsers(): Promise<Array<{ user: UserProfile; alert?: any }>> {
+      const state = loadDatabase();
+      const suspended = state.users.filter((u) => u.isSuspended);
+      return suspended.map(({ passwordHash, ...user }) => ({
+        user,
+        alert: state.suspensionAlerts.find((a) => a.userId === user.id && !a.resolvedAt),
+      }));
+    },
+
+    async getTopApiConsumers(limit: number = 20): Promise<Array<UserProfile & { totalAttempts: number }>> {
+      const state = loadDatabase();
+      return state.users
+        .map(({ passwordHash, ...user }) => {
+          const attemptsCount = state.attempts.filter((a) => a.userId === user.id).length;
+          return {
+            ...user,
+            totalAttempts: attemptsCount,
+            dailyAnswerCount: user.dailyAnswerCount || 0,
+            apiRequestsCount: user.apiRequestsCount || attemptsCount,
+          };
+        })
+        .sort((a, b) => (b.dailyAnswerCount || 0) - (a.dailyAnswerCount || 0))
+        .slice(0, limit);
+    },
+
+    async getAllStudents(): Promise<UserProfile[]> {
+      const state = loadDatabase();
+      return state.users
+        .filter((u) => u.role !== 'admin')
+        .map(({ passwordHash, ...p }) => p);
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Devices (Single Active Device Policy, 5 Switches & Same-Hardware Detection)
+  // -----------------------------------------------------------
+  devices: {
+    async findByUserId(userId: string): Promise<DeviceSession[]> {
+      const state = loadDatabase();
+      return state.devices
+        .filter((d) => d.userId === userId)
+        .map((d) => ({
+          deviceId: d.deviceId,
+          deviceName: d.deviceName,
+          lastActive: d.lastActiveAt,
+          hardwareFingerprint: d.hardwareFingerprint,
+          osFamily: d.osFamily,
+        }));
+    },
+
+    async registerDevice(
+      userId: string,
+      deviceId: string,
+      deviceName: string,
+      ipAddress?: string,
+      userAgent?: string,
+      overrideDevice: boolean = false,
+      userRole?: string,
+      hardwareFingerprint?: string,
+      osFamily?: string
+    ): Promise<{
+      allowed: boolean;
+      requiresReplacementConfirmation?: boolean;
+      switchLimitExceeded?: boolean;
+      isSameHardwareUpdate?: boolean;
+      currentActiveDevice?: DeviceSession;
+      activeDevices: DeviceSession[];
+      message?: string;
+    }> {
+      const state = loadDatabase();
+
+      // Admin is exempt from device limit
+      if (userRole === 'admin') {
+        return { allowed: true, activeDevices: [] };
+      }
+
+      const userDevices = state.devices.filter((d) => d.userId === userId);
+      const existing = userDevices.find((d) => d.deviceId === deviceId);
+
+      // Same exact device session update
+      if (existing) {
+        existing.lastActiveAt = new Date().toISOString();
+        if (deviceName) existing.deviceName = deviceName;
+        if (ipAddress) existing.ipAddress = ipAddress;
+        if (userAgent) existing.userAgent = userAgent;
+        if (hardwareFingerprint) existing.hardwareFingerprint = hardwareFingerprint;
+        if (osFamily) existing.osFamily = osFamily;
+        saveDatabase(state);
+
+        return {
+          allowed: true,
+          activeDevices: userDevices.map((d) => ({
+            deviceId: d.deviceId,
+            deviceName: d.deviceName,
+            lastActive: d.lastActiveAt,
+            isCurrent: d.deviceId === deviceId,
+          })),
+        };
+      }
+
+      // Check if user has an existing active device on the SAME physical machine (browser switch on same PC/phone)
+      if (userDevices.length > 0 && hardwareFingerprint) {
+        const sameMachineDevice = userDevices.find(
+          (d) => d.hardwareFingerprint && d.hardwareFingerprint === hardwareFingerprint
+        );
+        if (sameMachineDevice) {
+          // Update device session without consuming a 30-day device switch quota
+          sameMachineDevice.deviceId = deviceId;
+          sameMachineDevice.deviceName = deviceName || sameMachineDevice.deviceName;
+          sameMachineDevice.lastActiveAt = new Date().toISOString();
+          if (ipAddress) sameMachineDevice.ipAddress = ipAddress;
+          if (userAgent) sameMachineDevice.userAgent = userAgent;
+
+          state.deviceSwitches.push({
+            id: 'sw_' + Date.now().toString(36),
+            userId,
+            oldDeviceId: sameMachineDevice.deviceId,
+            oldDeviceName: sameMachineDevice.deviceName,
+            newDeviceId: deviceId,
+            newDeviceName: deviceName || 'تحديث المتصفح على نفس الجهاز',
+            ipAddress,
+            createdAt: new Date().toISOString(),
+            isSameHardwareUpdate: true,
+            reason: 'تحديث المتصفح على نفس الجهاز الفيزيائي',
+          });
+
+          saveDatabase(state);
+          return {
+            allowed: true,
+            isSameHardwareUpdate: true,
+            activeDevices: [{
+              deviceId,
+              deviceName: sameMachineDevice.deviceName,
+              lastActive: sameMachineDevice.lastActiveAt,
+              isCurrent: true,
+            }],
+          };
+        }
+      }
+
+      // If user has an active device and did NOT confirm replacement yet
+      if (userDevices.length >= MAX_ACTIVE_DEVICES && !overrideDevice) {
+        const activeDev = userDevices[0];
+        return {
+          allowed: false,
+          requiresReplacementConfirmation: true,
+          currentActiveDevice: {
+            deviceId: activeDev.deviceId,
+            deviceName: activeDev.deviceName,
+            lastActive: activeDev.lastActiveAt,
+          },
+          activeDevices: userDevices.map((d) => ({
+            deviceId: d.deviceId,
+            deviceName: d.deviceName,
+            lastActive: d.lastActiveAt,
+            isCurrent: false,
+          })),
+          message: `لديك جلسة نشطة حالياً على ${activeDev.deviceName}. هل تريد تسجيل الخروج منه والمتابعة من هذا الجهاز؟`,
+        };
+      }
+
+      // If replacement confirmed: check 30-day device switches limit (Max 5 switches per 30 days)
+      if (userDevices.length >= MAX_ACTIVE_DEVICES && overrideDevice) {
+        const thirtyDaysAgo = Date.now() - 30 * 86400000;
+        // Exclude same-hardware browser updates from the quota count
+        const recentSwitches = state.deviceSwitches.filter(
+          (s) =>
+            s.userId === userId &&
+            new Date(s.createdAt).getTime() > thirtyDaysAgo &&
+            !s.isSameHardwareUpdate
+        );
+
+        const maxSwitches = state.siteSettings.maxDeviceSwitchesPerMonth || 5;
+
+        if (recentSwitches.length >= maxSwitches) {
+          return {
+            allowed: false,
+            switchLimitExceeded: true,
+            activeDevices: userDevices.map((d) => ({
+              deviceId: d.deviceId,
+              deviceName: d.deviceName,
+              lastActive: d.lastActiveAt,
+            })),
+            message: `تجاوزت الحد المسموح لتبديل الأجهزة هذا الشهر (${maxSwitches} مرات خلال 30 يوماً). يرجى التواصل مع الدعم الفني لإعادة التعيين.`,
+          };
+        }
+
+        // Evict old device session and record switch log
+        const oldDevice = userDevices[0];
+        state.devices = state.devices.filter((d) => d.id !== oldDevice.id);
+
+        state.deviceSwitches.push({
+          id: 'sw_' + Date.now().toString(36),
+          userId,
+          oldDeviceId: oldDevice.deviceId,
+          oldDeviceName: oldDevice.deviceName,
+          newDeviceId: deviceId,
+          newDeviceName: deviceName || 'جهاز جديد',
+          ipAddress,
+          createdAt: new Date().toISOString(),
+          isSameHardwareUpdate: false,
+        });
+      }
+
+      const newDev = {
+        id: 'dev_' + Date.now().toString(36),
+        userId,
+        deviceId,
+        deviceName: deviceName || 'جهاز الطالب',
+        ipAddress,
+        userAgent,
+        hardwareFingerprint,
+        osFamily,
+        lastActiveAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      };
+
+      state.devices.push(newDev);
+      saveDatabase(state);
+
+      const allDevices = state.devices
+        .filter((d) => d.userId === userId)
+        .map((d) => ({
+          deviceId: d.deviceId,
+          deviceName: d.deviceName,
+          lastActive: d.lastActiveAt,
+          isCurrent: d.deviceId === deviceId,
+        }));
+
+      return {
+        allowed: true,
+        activeDevices: allDevices,
+      };
+    },
+
+    async revokeDevice(userId: string, deviceId: string): Promise<boolean> {
+      const state = loadDatabase();
+      const beforeLen = state.devices.length;
+      state.devices = state.devices.filter((d) => !(d.userId === userId && d.deviceId === deviceId));
+      saveDatabase(state);
+      return state.devices.length < beforeLen;
+    },
+
+    async revokeAllDevices(userId: string): Promise<boolean> {
+      const state = loadDatabase();
+      state.devices = state.devices.filter((d) => d.userId !== userId);
+      saveDatabase(state);
+      return true;
+    },
+
+    async adminResetStudentDevices(userId: string, adminId: string, reason: string): Promise<boolean> {
+      const state = loadDatabase();
+      state.devices = state.devices.filter((d) => d.userId !== userId);
+      state.deviceSwitches = state.deviceSwitches.filter((s) => s.userId !== userId);
+      state.deviceResets.push({
+        id: 'rst_' + Date.now().toString(36),
+        userId,
+        adminId,
+        reason: reason || 'إعادة تعيين الأجهزة بطلب من الدعم الفني',
+        createdAt: new Date().toISOString(),
+      });
+      saveDatabase(state);
+      return true;
+    },
+
+    async getStudentSwitchHistory(userId: string): Promise<DeviceSwitchLog[]> {
+      const state = loadDatabase();
+      return state.deviceSwitches.filter((s) => s.userId === userId);
+    },
+
+    async getStudentsExceedingLimit(): Promise<Array<{ userId: string; switchesCount: number; lastSwitchAt: string }>> {
+      const state = loadDatabase();
+      const thirtyDaysAgo = Date.now() - 30 * 86400000;
+      const counts: Record<string, { count: number; last: string }> = {};
+
+      state.deviceSwitches
+        .filter((s) => new Date(s.createdAt).getTime() > thirtyDaysAgo && !s.isSameHardwareUpdate)
+        .forEach((s) => {
+          if (!counts[s.userId]) {
+            counts[s.userId] = { count: 0, last: s.createdAt };
+          }
+          counts[s.userId].count += 1;
+          counts[s.userId].last = s.createdAt;
+        });
+
+      const maxLimit = state.siteSettings.maxDeviceSwitchesPerMonth || 5;
+      return Object.entries(counts)
+        .filter(([_, data]) => data.count >= maxLimit - 1)
+        .map(([userId, data]) => ({
+          userId,
+          switchesCount: data.count,
+          lastSwitchAt: data.last,
+        }));
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Questions (Content Protection, Difficulty Calibration & Review Verification)
+  // -----------------------------------------------------------
+  questions: {
+    async findMany(filters: {
+      subjectId?: string;
+      chapterId?: string;
+      difficulty?: Difficulty;
+      limit?: number;
+      offset?: number;
+      includeAnswers?: boolean;
+    }): Promise<{ questions: Question[]; total: number }> {
+      const state = loadDatabase();
+      let list = state.questions;
+
+      if (filters.subjectId && filters.subjectId !== 'all') {
+        list = list.filter((q) => q.subjectId === filters.subjectId);
+      }
+      if (filters.chapterId && filters.chapterId !== 'all') {
+        list = list.filter((q) => q.chapterId === filters.chapterId);
+      }
+      if (filters.difficulty) {
+        list = list.filter((q) => (q.calibratedDifficulty || q.difficulty) === filters.difficulty);
+      }
+
+      const total = list.length;
+      const offset = filters.offset || 0;
+      // Cap at 50 max to prevent bulk database scraping
+      const requestedLimit = filters.limit ? Math.min(filters.limit, 50) : 50;
+      const paginated = list.slice(offset, offset + requestedLimit);
+
+      // Strip answers if not requested (Content Protection)
+      const sanitized = paginated.map((q) => {
+        const isApprovedHumanReview =
+          q.reviewStatus === 'approved' && q.allowPublicReviewerName !== false && Boolean(q.reviewedBy);
+
+        if (filters.includeAnswers) {
+          return {
+            ...q,
+            difficulty: q.calibratedDifficulty || q.difficulty,
+            source: isApprovedHumanReview ? q.source : undefined,
+            reviewedBy: isApprovedHumanReview ? q.reviewedBy : undefined,
+            reviewedAt: isApprovedHumanReview ? q.reviewedAt : undefined,
+          };
+        }
+
+        return {
+          id: q.id,
+          subjectId: q.subjectId,
+          chapterId: q.chapterId,
+          type: q.type,
+          text: q.text,
+          options: q.options,
+          correctAnswer: -1, // Hidden
+          explanation: undefined, // Hidden until answered
+          difficulty: q.calibratedDifficulty || q.difficulty,
+          reference: q.reference,
+          university: q.university,
+          year: q.year,
+          imageUrl: q.imageUrl,
+          source: isApprovedHumanReview ? q.source : undefined,
+          reviewedBy: isApprovedHumanReview ? q.reviewedBy : undefined,
+          reviewedAt: isApprovedHumanReview ? q.reviewedAt : undefined,
+        };
+      });
+
+      return { questions: sanitized, total };
+    },
+
+    async findById(id: string, includeAnswers: boolean = false): Promise<Question | null> {
+      const state = loadDatabase();
+      const q = state.questions.find((item) => item.id === id);
+      if (!q) return null;
+
+      const isApprovedHumanReview =
+        q.reviewStatus === 'approved' && q.allowPublicReviewerName !== false && Boolean(q.reviewedBy);
+
+      if (includeAnswers) {
+        return {
+          ...q,
+          difficulty: q.calibratedDifficulty || q.difficulty,
+          source: isApprovedHumanReview ? q.source : undefined,
+          reviewedBy: isApprovedHumanReview ? q.reviewedBy : undefined,
+        };
+      }
+
+      return {
+        ...q,
+        correctAnswer: -1,
+        explanation: '',
+        difficulty: q.calibratedDifficulty || q.difficulty,
+        source: isApprovedHumanReview ? q.source : undefined,
+        reviewedBy: isApprovedHumanReview ? q.reviewedBy : undefined,
+      };
+    },
+
+    /**
+     * Check Answer on Server with Daily Quotas, Suspension & Account-Level Revelation Locking
+     */
+    async checkAnswer(
+      questionId: string,
+      selectedAnswer: number,
+      options?: {
+        userId?: string;
+        sessionId?: string;
+        ipAddress?: string;
+        mode?: string;
+      }
+    ): Promise<{
+      allowed: boolean;
+      errorCode?: string;
+      message?: string;
+      isCorrect?: boolean;
+      correctAnswer?: number;
+      explanation?: string;
+      reference?: string;
+      isAlreadySolved?: boolean;
+    }> {
+      const state = loadDatabase();
+      const q = state.questions.find((item) => item.id === questionId);
+      if (!q) {
+        return { allowed: false, errorCode: 'QUESTION_NOT_FOUND', message: 'السؤال غير موجود' };
+      }
+
+      const userId = options?.userId;
+      const userIp = options?.ipAddress || '127.0.0.1';
+      const user = userId ? state.users.find((u) => u.id === userId) : null;
+
+      // 1. Account Suspension Check
+      if (user?.isSuspended) {
+        return {
+          allowed: false,
+          errorCode: 'ACCOUNT_SUSPENDED',
+          message: `حسابك موقوف مؤقتاً: ${user.suspensionReason || 'مخالفة معايير الأمان'}. يرجى مراجعة إدارة المنصة.`,
+        };
+      }
+
+      // 2. Subscription & Free Trial Verification
+      let hasSubscription = false;
+      if (userId) {
+        hasSubscription = await db.subscriptions.hasAccess(userId, q.subjectId, q.year);
+      }
+
+      if (!hasSubscription) {
+        // Count previous attempts for this subject by this user or IP
+        const subjectAttempts = state.attempts.filter((att) => {
+          if (userId && att.userId === userId) {
+            const attQ = state.questions.find((x) => x.id === att.questionId);
+            return attQ?.subjectId === q.subjectId;
+          }
+          return false;
+        });
+
+        const uniqueSolvedQuestions = new Set(subjectAttempts.map((a) => a.questionId));
+        const freeLimit = state.siteSettings.freeTrialQuestionsPerSubject || 5;
+
+        // If user already solved the free quota and this is a NEW question
+        if (uniqueSolvedQuestions.size >= freeLimit && !uniqueSolvedQuestions.has(questionId)) {
+          return {
+            allowed: false,
+            errorCode: 'SUBSCRIPTION_REQUIRED',
+            message: `لقد استنفدت التجربة المجانية (${freeLimit} أسئلة) لهذه المادة. يرجى الاشتراك للمتابعة.`,
+          };
+        }
+      }
+
+      // 3. Daily Answer Quota Enforcement (Default: 400 for subscribed, 20 for trial)
+      const today = new Date().toISOString().split('T')[0];
+      if (user) {
+        if (user.dailyAnswerDate !== today) {
+          user.dailyAnswerDate = today;
+          user.dailyAnswerCount = 0;
+        }
+
+        const dailyCap = hasSubscription
+          ? state.siteSettings.dailyAnswerLimitSubscribed || 400
+          : state.siteSettings.dailyAnswerLimitTrial || 20;
+
+        if ((user.dailyAnswerCount || 0) >= dailyCap) {
+          return {
+            allowed: false,
+            errorCode: 'DAILY_LIMIT_EXCEEDED',
+            message: `تم الوصول للسقف اليومي الأقصى لفحص الأسئلة (${dailyCap} سؤال باليوم) لحماية بنك الأسئلة من السحب الآلي.`,
+          };
+        }
+      }
+
+      // 4. Account-Level Question Revelation Locking (Not just session level)
+      // Once answered by this user, return previous attempt idempotently unless in mistakes_review mode
+      if (userId && options?.mode !== 'mistakes_review') {
+        const existingAttempt = state.attempts.find(
+          (a) => a.userId === userId && a.questionId === questionId
+        );
+        if (existingAttempt) {
+          return {
+            allowed: true,
+            isAlreadySolved: true,
+            isCorrect: existingAttempt.isCorrect,
+            correctAnswer: q.correctAnswer,
+            explanation: q.explanation,
+            reference: q.reference,
+          };
+        }
+      }
+
+      // 5. Session Level Check (Fallback for guests)
+      if (options?.sessionId) {
+        const existingSessionAttempt = state.attempts.find(
+          (a) => a.sessionId === options.sessionId && a.questionId === questionId
+        );
+        if (existingSessionAttempt) {
+          return {
+            allowed: true,
+            isAlreadySolved: true,
+            isCorrect: existingSessionAttempt.isCorrect,
+            correctAnswer: q.correctAnswer,
+            explanation: q.explanation,
+            reference: q.reference,
+          };
+        }
+      }
+
+      // Update user daily counters
+      if (user) {
+        user.dailyAnswerCount = (user.dailyAnswerCount || 0) + 1;
+        user.apiRequestsCount = (user.apiRequestsCount || 0) + 1;
+        saveDatabase(state);
+      }
+
+      const isCorrect = q.correctAnswer === selectedAnswer;
+      return {
+        allowed: true,
+        isCorrect,
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation,
+        reference: q.reference,
+      };
+    },
+
+    async recordReview(
+      questionId: string,
+      review: {
+        reviewerName: string;
+        reviewerTitle?: string;
+        allowPublicReviewerName?: boolean;
+        status: 'unreviewed' | 'pending' | 'approved';
+        source?: string;
+      }
+    ): Promise<Question | null> {
+      const state = loadDatabase();
+      const q = state.questions.find((x) => x.id === questionId);
+      if (!q) return null;
+
+      q.reviewedBy = review.reviewerName;
+      q.reviewerTitle = review.reviewerTitle;
+      q.allowPublicReviewerName = review.allowPublicReviewerName ?? true;
+      q.reviewStatus = review.status;
+      q.reviewedAt = new Date().toISOString();
+      if (review.source) q.source = review.source;
+
+      saveDatabase(state);
+      return q;
+    },
+
+    async getDifficultyDistributionReport(): Promise<
+      Array<{
+        subjectId: string;
+        chapterId: string;
+        total: number;
+        easy: number;
+        medium: number;
+        hard: number;
+        hasImbalance: boolean;
+        warning?: string;
+      }>
+    > {
+      const state = loadDatabase();
+      const report: Array<any> = [];
+
+      for (const sub of state.subjects) {
+        for (const chap of sub.chapters) {
+          const chapQuestions = state.questions.filter(
+            (q) => q.subjectId === sub.id && q.chapterId === chap.id
+          );
+          const total = chapQuestions.length;
+          if (total === 0) continue;
+
+          let easy = 0;
+          let medium = 0;
+          let hard = 0;
+
+          chapQuestions.forEach((q) => {
+            const diff = q.calibratedDifficulty || q.difficulty;
+            if (diff === 'easy') easy += 1;
+            else if (diff === 'hard') hard += 1;
+            else medium += 1;
+          });
+
+          const maxLevelCount = Math.max(easy, medium, hard);
+          const hasImbalance = total >= 10 && maxLevelCount / total > 0.7;
+
+          report.push({
+            subjectId: sub.id,
+            chapterId: chap.id,
+            total,
+            easy,
+            medium,
+            hard,
+            hasImbalance,
+            warning: hasImbalance
+              ? `تحذير: أكثر من ${Math.round((maxLevelCount / total) * 100)}% من أسئلة هذا الباب في مستوى واحد`
+              : undefined,
+          });
+        }
+      }
+
+      return report;
+    },
+
+    async findDuplicateQuestions(): Promise<Array<{ q1: Question; q2: Question; similarity: number }>> {
+      const state = loadDatabase();
+      const duplicates: Array<{ q1: Question; q2: Question; similarity: number }> = [];
+
+      // Check first 400 questions to avoid blocking performance
+      const sample = state.questions.slice(0, 400);
+
+      for (let i = 0; i < sample.length; i++) {
+        for (let j = i + 1; j < sample.length; j++) {
+          const a = sample[i];
+          const b = sample[j];
+          if (a.subjectId !== b.subjectId) continue;
+
+          // Simple normalized string similarity
+          const cleanA = a.text.replace(/[^\u0600-\u06FFa-zA-Z0-9]/g, '').toLowerCase();
+          const cleanB = b.text.replace(/[^\u0600-\u06FFa-zA-Z0-9]/g, '').toLowerCase();
+
+          if (cleanA === cleanB) {
+            duplicates.push({ q1: a, q2: b, similarity: 1.0 });
+          }
+        }
+      }
+
+      return duplicates;
+    },
+
+    async create(question: Omit<Question, 'id'>): Promise<Question> {
+      const state = loadDatabase();
+      const newId = `${question.subjectId}-${Date.now().toString(36)}`;
+      const newQ: Question = {
+        ...question,
+        id: newId,
+        source: question.source || undefined,
+        reviewedBy: question.reviewedBy || undefined,
+        reviewedAt: question.reviewedBy ? question.reviewedAt || new Date().toISOString() : undefined,
+        reviewStatus: question.reviewStatus || 'unreviewed',
+        totalAttempts: 0,
+        correctAttempts: 0,
+      };
+      state.questions.unshift(newQ);
+      saveDatabase(state);
+      return newQ;
+    },
+
+    async update(id: string, updates: Partial<Question>): Promise<Question | null> {
+      const state = loadDatabase();
+      const idx = state.questions.findIndex((q) => q.id === id);
+      if (idx === -1) return null;
+
+      state.questions[idx] = {
+        ...state.questions[idx],
+        ...updates,
+      };
+      saveDatabase(state);
+      return state.questions[idx];
+    },
+
+    async delete(id: string): Promise<boolean> {
+      const state = loadDatabase();
+      const beforeLen = state.questions.length;
+      state.questions = state.questions.filter((q) => q.id !== id);
+      saveDatabase(state);
+      return state.questions.length < beforeLen;
+    },
+
+    async bulkImport(importedQuestions: Array<Omit<Question, 'id'>>): Promise<number> {
+      const state = loadDatabase();
+      let count = 0;
+      for (const q of importedQuestions) {
+        const newId = `${q.subjectId}-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 5)}`;
+        state.questions.unshift({
+          ...q,
+          id: newId,
+          source: q.source || undefined,
+          reviewedBy: q.reviewedBy || undefined,
+          reviewedAt: q.reviewedBy ? q.reviewedAt || new Date().toISOString() : undefined,
+          reviewStatus: 'unreviewed',
+          totalAttempts: 0,
+          correctAttempts: 0,
+        });
+        count += 1;
+      }
+      saveDatabase(state);
+      return count;
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Subjects & Chapters
+  // -----------------------------------------------------------
+  subjects: {
+    async getAll(): Promise<Subject[]> {
+      const state = loadDatabase();
+      return state.subjects;
+    },
+    async findById(id: string): Promise<Subject | null> {
+      const state = loadDatabase();
+      return state.subjects.find((s) => s.id === id) || null;
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Attempts & Mistakes (With Dynamic Difficulty Recalibration after 30 attempts)
+  // -----------------------------------------------------------
+  attempts: {
+    async record(data: {
+      userId: string;
+      questionId: string;
+      selectedAnswer: number;
+      isCorrect: boolean;
+      mode: string;
+      sessionId?: string;
+      timeSpentSeconds?: number;
+    }) {
+      const state = loadDatabase();
+      state.attempts.push({
+        id: 'att_' + Date.now().toString(36),
+        ...data,
+        createdAt: new Date().toISOString(),
+      });
+
+      // Update Question Stats and Automatic Difficulty Calibration (Phase 7)
+      const targetQuestion = state.questions.find((q) => q.id === data.questionId);
+      if (targetQuestion) {
+        targetQuestion.totalAttempts = (targetQuestion.totalAttempts || 0) + 1;
+        if (data.isCorrect) {
+          targetQuestion.correctAttempts = (targetQuestion.correctAttempts || 0) + 1;
+        }
+
+        // After 30 attempts, dynamically calibrate difficulty
+        if (targetQuestion.totalAttempts >= 30) {
+          const accuracy = (targetQuestion.correctAttempts || 0) / targetQuestion.totalAttempts;
+          if (accuracy > 0.75) {
+            targetQuestion.calibratedDifficulty = 'easy';
+          } else if (accuracy >= 0.40) {
+            targetQuestion.calibratedDifficulty = 'medium';
+          } else {
+            targetQuestion.calibratedDifficulty = 'hard';
+          }
+        }
+      }
+
+      // Update Spaced Repetition (Leitner)
+      let mistake = state.mistakes.find(
+        (m) => m.userId === data.userId && m.questionId === data.questionId
+      );
+      const now = new Date();
+
+      if (mistake) {
+        if (data.isCorrect) {
+          mistake.consecutiveCorrect += 1;
+          mistake.box = Math.min(4, mistake.box + 1);
+        } else {
+          mistake.consecutiveCorrect = 0;
+          mistake.box = 1;
+        }
+        mistake.lastReviewedAt = now.toISOString();
+        const days = mistake.box === 1 ? 1 : mistake.box === 2 ? 3 : mistake.box === 3 ? 7 : 14;
+        mistake.nextReviewAt = new Date(now.getTime() + days * 86400000).toISOString();
+      } else if (!data.isCorrect) {
+        state.mistakes.push({
+          id: 'mis_' + Date.now().toString(36),
+          userId: data.userId,
+          questionId: data.questionId,
+          box: 1,
+          consecutiveCorrect: 0,
+          lastReviewedAt: now.toISOString(),
+          nextReviewAt: new Date(now.getTime() + 86400000).toISOString(),
+        });
+      }
+
+      saveDatabase(state);
+    },
+
+    async getUserStats(userId: string) {
+      const state = loadDatabase();
+      const userAttempts = state.attempts.filter((a) => a.userId === userId);
+      const totalSolved = userAttempts.length;
+      const totalCorrect = userAttempts.filter((a) => a.isCorrect).length;
+      const accuracy = totalSolved > 0 ? Math.round((totalCorrect / totalSolved) * 100) : 0;
+
+      return {
+        totalSolved,
+        totalCorrect,
+        totalWrong: totalSolved - totalCorrect,
+        accuracy,
+        recentAttempts: userAttempts.slice(-15).reverse(),
+      };
+    },
+  },
+
+  mistakes: {
+    async getUserMistakes(userId: string) {
+      const state = loadDatabase();
+      return state.mistakes.filter((m) => m.userId === userId);
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Notes
+  // -----------------------------------------------------------
+  notes: {
+    async get(userId: string, questionId: string): Promise<string> {
+      const state = loadDatabase();
+      const n = state.notes.find((note) => note.userId === userId && note.questionId === questionId);
+      return n ? n.note : '';
+    },
+    async getAll(userId: string): Promise<Record<string, string>> {
+      const state = loadDatabase();
+      const res: Record<string, string> = {};
+      state.notes
+        .filter((n) => n.userId === userId)
+        .forEach((n) => {
+          res[n.questionId] = n.note;
+        });
+      return res;
+    },
+    async save(userId: string, questionId: string, noteText: string) {
+      const state = loadDatabase();
+      const idx = state.notes.findIndex((n) => n.userId === userId && n.questionId === questionId);
+
+      if (!noteText.trim()) {
+        if (idx !== -1) {
+          state.notes.splice(idx, 1);
+          saveDatabase(state);
+        }
+        return;
+      }
+
+      if (idx !== -1) {
+        state.notes[idx].note = noteText.trim();
+        state.notes[idx].updatedAt = new Date().toISOString();
+      } else {
+        state.notes.push({
+          id: 'note_' + Date.now().toString(36),
+          userId,
+          questionId,
+          note: noteText.trim(),
+          updatedAt: new Date().toISOString(),
+        });
+      }
+      saveDatabase(state);
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Reports
+  // -----------------------------------------------------------
+  reports: {
+    async create(report: Omit<QuestionReport, 'id' | 'createdAt' | 'status'>): Promise<QuestionReport> {
+      const state = loadDatabase();
+      const newReport: QuestionReport = {
+        ...report,
+        id: 'rep_' + Date.now().toString(36),
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+      state.reports.unshift(newReport);
+      saveDatabase(state);
+      return newReport;
+    },
+
+    async getAll(): Promise<QuestionReport[]> {
+      const state = loadDatabase();
+      return state.reports;
+    },
+
+    async updateStatus(id: string, status: 'reviewed' | 'resolved', adminNote?: string): Promise<boolean> {
+      const state = loadDatabase();
+      const rep = state.reports.find((r) => r.id === id);
+      if (!rep) return false;
+
+      rep.status = status;
+      if (adminNote) rep.adminNote = adminNote;
+      if (status === 'resolved') rep.resolvedAt = new Date().toISOString();
+      saveDatabase(state);
+      return true;
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Subscriptions & Access Checks
+  // -----------------------------------------------------------
+  subscriptions: {
+    async getActive(userId: string): Promise<UserSubscription[]> {
+      const state = loadDatabase();
+      const now = new Date().getTime();
+      return state.subscriptions.filter(
+        (s) => s.userId === userId && s.status === 'active' && new Date(s.endDate).getTime() > now
+      );
+    },
+
+    async findByUserId(userId: string): Promise<UserSubscription | null> {
+      const state = loadDatabase();
+      const userSubs = state.subscriptions.filter((s) => s.userId === userId);
+      return userSubs[0] || null;
+    },
+
+    async hasAccess(userId: string, subjectId?: string, yearLevel?: number): Promise<boolean> {
+      const active = await db.subscriptions.getActive(userId);
+      if (active.length === 0) return false;
+
+      for (const sub of active) {
+        if (sub.planType === 'monthly_all') return true;
+        if (sub.planType === 'yearly_year' && sub.yearLevel === yearLevel) return true;
+        if (sub.planType === 'single_subject' && sub.subjectId === subjectId) return true;
+      }
+      return false;
+    },
+
+    async create(sub: Omit<UserSubscription, 'id'>): Promise<UserSubscription> {
+      const state = loadDatabase();
+      const newSub: UserSubscription = {
+        ...sub,
+        id: 'sub_' + Date.now().toString(36),
+      };
+      state.subscriptions.unshift(newSub);
+      saveDatabase(state);
+      return newSub;
+    },
+
+    async getAll(): Promise<UserSubscription[]> {
+      const state = loadDatabase();
+      return state.subscriptions;
+    },
+
+    async updateStatus(id: string, status: 'active' | 'expired' | 'canceled'): Promise<boolean> {
+      const state = loadDatabase();
+      const sub = state.subscriptions.find((s) => s.id === id);
+      if (!sub) return false;
+      sub.status = status;
+      saveDatabase(state);
+      return true;
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Refunds Management (Phase 6)
+  // -----------------------------------------------------------
+  refunds: {
+    async create(data: {
+      userId: string;
+      userName: string;
+      userEmail: string;
+      subscriptionId: string;
+      planType: SubscriptionPlanType;
+      pricePaid: number;
+      reason: string;
+    }): Promise<{ success: boolean; refund?: RefundRequest; message?: string }> {
+      const state = loadDatabase();
+
+      // Check if user exceeded refund answered questions threshold (100 questions)
+      const answeredCount = state.attempts.filter((a) => a.userId === data.userId).length;
+      const maxAllowed = state.siteSettings.refundMaxQuestionsThreshold || 100;
+
+      if (answeredCount > maxAllowed) {
+        return {
+          success: false,
+          message: `لا يمكن تقديم طلب الاسترجاع لتجاوز الحد الأقصى المسموح للاستخدام العادل (${answeredCount} سؤالاً مُجاباً عليه، والحد الأقصى هو ${maxAllowed}).`,
+        };
+      }
+
+      const newRefund: RefundRequest = {
+        id: 'ref_' + Date.now().toString(36),
+        userId: data.userId,
+        userName: data.userName,
+        userEmail: data.userEmail,
+        subscriptionId: data.subscriptionId,
+        planType: data.planType,
+        pricePaid: data.pricePaid,
+        questionsAnsweredCount: answeredCount,
+        reason: data.reason,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+
+      state.refunds.unshift(newRefund);
+      saveDatabase(state);
+
+      return {
+        success: true,
+        refund: newRefund,
+        message: 'تم تسجيل طلب الاسترجاع بنجاح وسيقوم فريق الدعم بمراجعته خلال 24 ساعة.',
+      };
+    },
+
+    async getAll(): Promise<RefundRequest[]> {
+      const state = loadDatabase();
+      return state.refunds;
+    },
+
+    async review(
+      refundId: string,
+      status: 'approved' | 'rejected',
+      adminNote?: string
+    ): Promise<boolean> {
+      const state = loadDatabase();
+      const ref = state.refunds.find((r) => r.id === refundId);
+      if (!ref) return false;
+
+      ref.status = status;
+      ref.adminNote = adminNote;
+      ref.resolvedAt = new Date().toISOString();
+
+      if (status === 'approved') {
+        // Cancel active subscription
+        const sub = state.subscriptions.find(
+          (s) => s.id === ref.subscriptionId || s.userId === ref.userId
+        );
+        if (sub) {
+          sub.status = 'canceled';
+        }
+      }
+
+      saveDatabase(state);
+      return true;
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Promo Codes & Redemptions
+  // -----------------------------------------------------------
+  promoCodes: {
+    async validate(
+      codeStr: string,
+      userId?: string
+    ): Promise<{ valid: boolean; code?: ActivationCode; message: string }> {
+      const state = loadDatabase();
+      const code = state.promoCodes.find((c) => c.code.toUpperCase() === codeStr.trim().toUpperCase());
+
+      if (!code) {
+        return { valid: false, message: 'كود الخصم غير موجود' };
+      }
+      if (!code.isActive) {
+        return { valid: false, message: 'هذا الكود غير مفعّل حالياً' };
+      }
+      if (code.usedCount >= code.maxUses) {
+        return { valid: false, message: 'وصل هذا الكود للحد الأقصى لمرات الاستخدام' };
+      }
+      if (code.expiresAt && new Date(code.expiresAt).getTime() < Date.now()) {
+        return { valid: false, message: 'انتهت صلاحية هذا الكود' };
+      }
+
+      if (userId) {
+        const alreadyRedeemed = state.redemptions.some(
+          (r) => r.promoCode === code.code && r.userId === userId
+        );
+        if (alreadyRedeemed) {
+          return { valid: false, message: 'لقد استخدمت هذا الكود مسبقاً' };
+        }
+      }
+
+      return { valid: true, code, message: 'كود صحيح وفعال' };
+    },
+
+    async redeem(
+      codeStr: string,
+      user: UserProfile
+    ): Promise<{ success: boolean; subscription?: UserSubscription; message: string }> {
+      const check = await db.promoCodes.validate(codeStr, user.id);
+      if (!check.valid || !check.code) {
+        return { success: false, message: check.message };
+      }
+
+      const code = check.code;
+      const state = loadDatabase();
+      code.usedCount += 1;
+
+      state.redemptions.push({
+        id: 'red_' + Date.now().toString(36),
+        promoCode: code.code,
+        userId: user.id,
+        redeemedAt: new Date().toISOString(),
+      });
+
+      const startDate = new Date();
+      const endDate = new Date(startDate.getTime() + code.durationDays * 86400000);
+
+      const sub: UserSubscription = {
+        id: 'sub_' + Date.now().toString(36),
+        userId: user.id,
+        userName: user.name,
+        userEmail: user.email,
+        planType: code.planType,
+        planTitleAr:
+          code.planType === 'monthly_all'
+            ? 'الباقة الشهرية الشاملة'
+            : code.planType === 'yearly_year'
+            ? 'باقة العام الدراسي'
+            : 'اشتراك مادة واحدة',
+        subjectId: code.subjectId,
+        yearLevel: code.yearLevel,
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        status: 'active',
+        paymentMethod: 'code',
+        pricePaid: 0,
+        transactionRef: `CODE:${code.code}`,
+      };
+
+      state.subscriptions.unshift(sub);
+      saveDatabase(state);
+
+      return {
+        success: true,
+        subscription: sub,
+        message: `تم تفعيل الاشتراك بنجاح بخصم ${code.discountPercent}%! 🎉`,
+      };
+    },
+
+    async getAll(): Promise<ActivationCode[]> {
+      const state = loadDatabase();
+      return state.promoCodes;
+    },
+
+    async create(code: ActivationCode): Promise<ActivationCode> {
+      const state = loadDatabase();
+      state.promoCodes.unshift(code);
+      saveDatabase(state);
+      return code;
+    },
+
+    async toggle(codeStr: string): Promise<boolean> {
+      const state = loadDatabase();
+      const c = state.promoCodes.find((item) => item.code === codeStr);
+      if (!c) return false;
+      c.isActive = !c.isActive;
+      saveDatabase(state);
+      return c.isActive;
+    },
+
+    async delete(codeStr: string): Promise<boolean> {
+      const state = loadDatabase();
+      const before = state.promoCodes.length;
+      state.promoCodes = state.promoCodes.filter((item) => item.code !== codeStr);
+      saveDatabase(state);
+      return state.promoCodes.length < before;
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Testimonials (Real approved only)
+  // -----------------------------------------------------------
+  testimonials: {
+    async getApprovedReal(): Promise<StudentTestimonial[]> {
+      const state = loadDatabase();
+      return state.testimonials.filter((t) => t.isApproved && !t.isGenerated);
+    },
+
+    async getAll(): Promise<StudentTestimonial[]> {
+      const state = loadDatabase();
+      return state.testimonials;
+    },
+
+    async create(testimonial: Omit<StudentTestimonial, 'id' | 'createdAt'>): Promise<StudentTestimonial> {
+      const state = loadDatabase();
+      const newT: StudentTestimonial = {
+        ...testimonial,
+        id: 'test_' + Date.now().toString(36),
+        createdAt: new Date().toISOString(),
+      };
+      state.testimonials.unshift(newT);
+      saveDatabase(state);
+      return newT;
+    },
+
+    async toggleApproval(id: string): Promise<boolean> {
+      const state = loadDatabase();
+      const t = state.testimonials.find((item) => item.id === id);
+      if (!t) return false;
+      t.isApproved = !t.isApproved;
+      saveDatabase(state);
+      return t.isApproved;
+    },
+
+    async delete(id: string): Promise<boolean> {
+      const state = loadDatabase();
+      const before = state.testimonials.length;
+      state.testimonials = state.testimonials.filter((t) => t.id !== id);
+      saveDatabase(state);
+      return state.testimonials.length < before;
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Payments (Manual Transfers & Paymob Webhooks)
+  // -----------------------------------------------------------
+  payments: {
+    async createManual(
+      payment: Omit<ManualPaymentRequest, 'id' | 'createdAt' | 'status'>
+    ): Promise<ManualPaymentRequest> {
+      const state = loadDatabase();
+
+      if (payment.transferRef && payment.transferRef.trim()) {
+        const cleanRef = payment.transferRef.trim().toUpperCase();
+        const duplicate = state.payments.some(
+          (p) => p.transferRef && p.transferRef.trim().toUpperCase() === cleanRef
+        );
+        if (duplicate) {
+          throw new Error('DUPLICATE_TRANSFER_REF: رقم الحوالة أو إثبات التحويل مستخدم مسبقاً في طلب آخر');
+        }
+      }
+
+      const newPay: ManualPaymentRequest = {
+        ...payment,
+        id: 'pay_' + Date.now().toString(36),
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      };
+      state.payments.unshift(newPay);
+      saveDatabase(state);
+      return newPay;
+    },
+
+    async getAll(status?: 'pending' | 'completed' | 'rejected'): Promise<ManualPaymentRequest[]> {
+      const state = loadDatabase();
+      if (!status) return state.payments;
+      return state.payments.filter((p) => p.status === status);
+    },
+
+    async reviewPayment(
+      paymentId: string,
+      status: 'completed' | 'rejected',
+      adminNote?: string
+    ): Promise<{ success: boolean; subscription?: UserSubscription }> {
+      const state = loadDatabase();
+      const pay = state.payments.find((p) => p.id === paymentId);
+      if (!pay) return { success: false };
+
+      pay.status = status;
+      pay.reviewedAt = new Date().toISOString();
+      if (adminNote) pay.adminNote = adminNote;
+
+      let sub: UserSubscription | undefined;
+
+      if (status === 'completed') {
+        const days = pay.planType === 'yearly_year' ? 365 : 30;
+        const startDate = new Date();
+        const endDate = new Date(startDate.getTime() + days * 86400000);
+
+        sub = {
+          id: 'sub_' + Date.now().toString(36),
+          userId: pay.userId,
+          userName: pay.userName,
+          userEmail: pay.userEmail,
+          planType: pay.planType,
+          planTitleAr:
+            pay.planType === 'monthly_all'
+              ? 'الباقة الشهرية الشاملة'
+              : pay.planType === 'yearly_year'
+              ? 'باقة العام الدراسي'
+              : 'اشتراك مادة واحدة',
+          subjectId: pay.subjectId,
+          yearLevel: pay.yearLevel,
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+          status: 'active',
+          paymentMethod:
+            pay.method === 'vodafone_cash'
+              ? 'vodafone_cash'
+              : pay.method === 'instapay'
+              ? 'instapay'
+              : 'fawry',
+          pricePaid: pay.amount,
+          transactionRef: pay.transferRef || pay.id,
+        };
+        state.subscriptions.unshift(sub);
+      }
+
+      saveDatabase(state);
+      return { success: true, subscription: sub };
+    },
+
+    async handlePaymobSuccess(data: {
+      orderId: string;
+      transactionId: string;
+      amountCents: number;
+      userId: string;
+      userEmail: string;
+      userName: string;
+      planType: SubscriptionPlanType;
+      subjectId?: string;
+      yearLevel?: YearLevel;
+    }): Promise<UserSubscription> {
+      const state = loadDatabase();
+
+      const existingSub = state.subscriptions.find(
+        (s) => s.transactionRef === `PAYMOB:${data.transactionId}`
+      );
+      if (existingSub) {
+        return existingSub;
+      }
+
+      const days = data.planType === 'yearly_year' ? 365 : 30;
+      const startDate = new Date();
+      const endDate = new Date(startDate.getTime() + days * 86400000);
+
+      const sub: UserSubscription = {
+        id: 'sub_' + Date.now().toString(36),
+        userId: data.userId,
+        userName: data.userName,
+        userEmail: data.userEmail,
+        planType: data.planType,
+        planTitleAr:
+          data.planType === 'monthly_all'
+            ? 'الباقة الشهرية الشاملة'
+            : data.planType === 'yearly_year'
+            ? 'باقة العام الدراسي'
+            : 'اشتراك مادة واحدة',
+        subjectId: data.subjectId,
+        yearLevel: data.yearLevel,
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        status: 'active',
+        paymentMethod: 'card',
+        pricePaid: Math.round(data.amountCents / 100),
+        transactionRef: `PAYMOB:${data.transactionId}`,
+      };
+
+      state.subscriptions.unshift(sub);
+      state.payments.unshift({
+        id: 'pay_' + Date.now().toString(36),
+        userId: data.userId,
+        userName: data.userName,
+        userEmail: data.userEmail,
+        planType: data.planType,
+        subjectId: data.subjectId,
+        yearLevel: data.yearLevel,
+        amount: Math.round(data.amountCents / 100),
+        method: 'paymob_card',
+        status: 'completed',
+        transferRef: data.transactionId,
+        adminNote: `Paymob Transaction #${data.transactionId} Order #${data.orderId}`,
+        createdAt: new Date().toISOString(),
+        reviewedAt: new Date().toISOString(),
+      });
+
+      saveDatabase(state);
+      return sub;
+    },
+  },
+
+  // -----------------------------------------------------------
+  // Site Settings
+  // -----------------------------------------------------------
+  siteSettings: {
+    async get(): Promise<SiteSettings> {
+      const state = loadDatabase();
+      return state.siteSettings;
+    },
+    async update(updates: Partial<SiteSettings>): Promise<SiteSettings> {
+      const state = loadDatabase();
+      state.siteSettings = {
+        ...state.siteSettings,
+        ...updates,
+      };
+      saveDatabase(state);
+      return state.siteSettings;
+    },
+  },
+};

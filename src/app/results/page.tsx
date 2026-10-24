@@ -1,0 +1,369 @@
+'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import {
+  CheckCircle2,
+  XCircle,
+  MinusCircle,
+  Flag,
+  Clock,
+  Trophy,
+  Share2,
+  RotateCcw,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Bookmark,
+  ArrowRight,
+} from 'lucide-react';
+import { useQuiz } from '@/context/QuizContext';
+import { useLanguage } from '@/context/LanguageContext';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { getQuestionById } from '@/lib/sample-data';
+import { subjects } from '@/lib/data/subjects';
+import {
+  formatTime,
+  getScoreColor,
+  getScoreLabel,
+  getDifficultyLabel,
+  getDifficultyColor,
+  getFromStorage,
+  saveToStorage,
+} from '@/lib/utils';
+
+export default function ResultsPage() {
+  const router = useRouter();
+  const { session, getResults, getQuestions, resetQuiz, startQuiz } = useQuiz();
+  const { language, t } = useLanguage();
+  const { hasAccessToSubject } = useSubscription();
+  const [showQuestions, setShowQuestions] = useState(true);
+  const [filter, setFilter] = useState<'all' | 'correct' | 'wrong' | 'unanswered' | 'flagged'>('all');
+  const [expandedQuestion, setExpandedQuestion] = useState<number | null>(null);
+  const [showCelebration, setShowCelebration] = useState(false);
+
+  const results = useMemo(() => getResults(), [getResults]);
+  const questions = useMemo(() => getQuestions(), [getQuestions]);
+
+  useEffect(() => {
+    if (!results || !session) {
+      router.push('/quiz');
+    } else if (results.score >= 80) {
+      setShowCelebration(true);
+      setTimeout(() => setShowCelebration(false), 3000);
+    }
+  }, [results, session, router]);
+
+  if (!results || !session) return null;
+
+  const filteredResults = results.questionResults.filter((qr) => {
+    switch (filter) {
+      case 'correct': return qr.isCorrect;
+      case 'wrong': return !qr.isCorrect && qr.userAnswer !== null;
+      case 'unanswered': return qr.userAnswer === null;
+      case 'flagged': return qr.isFlagged;
+      default: return true;
+    }
+  });
+
+  const scoreColor = getScoreColor(results.score);
+  const letterMap = language === 'ar' ? ['أ', 'ب', 'ج', 'د', 'هـ', 'و'] : ['A', 'B', 'C', 'D', 'E', 'F'];
+
+  const addToFavorites = (questionId: string) => {
+    const favorites = getFromStorage<string[]>('favorites', []);
+    if (!favorites.includes(questionId)) {
+      favorites.push(questionId);
+      saveToStorage('favorites', favorites);
+    }
+  };
+
+  const handleRetryWrong = () => {
+    const wrongIds = results.questionResults
+      .filter((qr) => !qr.isCorrect)
+      .map((qr) => qr.questionId);
+    if (wrongIds.length === 0) return;
+    resetQuiz();
+    // Navigate to quiz setup with wrong questions
+    router.push(`/quiz?subject=${session.subjectId}&mode=practice`);
+  };
+
+  const subjectObj = subjects.find((s) => s.id === session?.subjectId);
+  const subjectDisplayName =
+    language === 'ar'
+      ? subjectObj?.nameAr || session?.subjectNameAr || ''
+      : subjectObj?.nameEn || session?.subjectNameAr || '';
+
+  const handleShare = () => {
+    const text =
+      language === 'ar'
+        ? `📊 نتيجتي في بنك أسئلة الطب\n${subjectDisplayName}\nالنتيجة: ${results.score}% (${results.correctAnswers}/${results.totalQuestions})\n${getScoreLabel(results.score, 'ar')}`
+        : `📊 My Result on Med Question Bank\n${subjectDisplayName}\nScore: ${results.score}% (${results.correctAnswers}/${results.totalQuestions})\n${getScoreLabel(results.score, 'en')}`;
+
+    navigator.clipboard?.writeText(text).then(() => {
+      alert(language === 'ar' ? 'تم نسخ النتيجة! يمكنك لصقها ومشاركتها' : 'Score copied to clipboard! You can paste and share it.');
+    }).catch(() => {
+      alert(text);
+    });
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 py-8">
+      {/* Celebration */}
+      {showCelebration && (
+        <div className="fixed inset-0 pointer-events-none z-50 flex items-center justify-center">
+          <div className="text-8xl animate-bounce">🎉</div>
+        </div>
+      )}
+
+      {/* Score Header */}
+      <div className="card p-8 text-center mb-6">
+        <div className="relative w-32 h-32 mx-auto mb-4">
+          <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" strokeWidth="8"
+              className="text-slate-200 dark:text-slate-700" />
+            <circle cx="60" cy="60" r="50" fill="none" strokeWidth="8" strokeLinecap="round"
+              className={scoreColor.replace('text-', 'stroke-')}
+              strokeDasharray={`${results.score * 3.14} ${314 - results.score * 3.14}`}
+              style={{ transition: 'stroke-dasharray 1s ease-out' }}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className={`text-3xl font-extrabold ${scoreColor}`}>{results.score}%</span>
+          </div>
+        </div>
+
+        <h1 className={`text-2xl font-bold mb-1 ${scoreColor}`}>
+          {getScoreLabel(results.score, language)}
+        </h1>
+        <p className="text-slate-500 dark:text-slate-400 mb-2">{subjectDisplayName}</p>
+
+        <div className="flex items-center justify-center gap-4 text-sm text-slate-500">
+          <span className="flex items-center gap-1">
+            <Clock className="w-4 h-4" />
+            {formatTime(results.timeTaken)}
+          </span>
+          <span className="bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded-full text-xs">
+            {session.mode === 'practice' ? (language === 'ar' ? 'تدريب' : 'Practice') : (language === 'ar' ? 'امتحان' : 'Exam')}
+          </span>
+        </div>
+      </div>
+
+      {/* Stats Row */}
+      <div className="grid grid-cols-4 gap-3 mb-6">
+        <div className="card p-3 text-center">
+          <CheckCircle2 className="w-6 h-6 text-green-500 mx-auto mb-1" />
+          <div className="text-xl font-bold text-green-600">{results.correctAnswers}</div>
+          <div className="text-xs text-slate-500">{language === 'ar' ? 'صحيح' : 'Correct'}</div>
+        </div>
+        <div className="card p-3 text-center">
+          <XCircle className="w-6 h-6 text-red-500 mx-auto mb-1" />
+          <div className="text-xl font-bold text-red-600">{results.wrongAnswers}</div>
+          <div className="text-xs text-slate-500">{language === 'ar' ? 'خطأ' : 'Wrong'}</div>
+        </div>
+        <div className="card p-3 text-center">
+          <MinusCircle className="w-6 h-6 text-slate-400 mx-auto mb-1" />
+          <div className="text-xl font-bold text-slate-600 dark:text-slate-400">{results.unanswered}</div>
+          <div className="text-xs text-slate-500">{language === 'ar' ? 'بدون إجابة' : 'Unanswered'}</div>
+        </div>
+        <div className="card p-3 text-center">
+          <Flag className="w-6 h-6 text-yellow-500 mx-auto mb-1" />
+          <div className="text-xl font-bold text-yellow-600">
+            {results.questionResults.filter((q) => q.isFlagged).length}
+          </div>
+          <div className="text-xs text-slate-500">{language === 'ar' ? 'معلّم' : 'Flagged'}</div>
+        </div>
+      </div>
+
+      {/* Free Trial Complete Upgrade Callout */}
+      {!hasAccessToSubject(session.subjectId) && (
+        <div className="card p-6 mb-8 border-2 border-primary-500 bg-gradient-to-br from-primary-50/80 via-white to-amber-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-primary-950/30 shadow-lg animate-fade-in">
+          <div className="flex items-start gap-3 mb-4">
+            <span className="text-3xl">⭐</span>
+            <div className="flex-1">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                {language === 'ar'
+                  ? `أحسنت! لقد أكملت أسئلة التجربة المجانية لمادة ${subjectDisplayName}`
+                  : `Great job! You finished the free trial questions for ${subjectDisplayName}`}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                {language === 'ar'
+                  ? 'اشترك الآن لفتح بنك الأسئلة بالكامل: 200 سؤال مصنف بالأبواب مع الشروحات السريرية، وسجل الأخطاء، وامتحانات الفاينال.'
+                  : 'Upgrade now to unlock all 200 questions with clinical rationales, spaced repetition mistakes log, and full timed mock exams.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <Link
+              href={`/pricing?plan=single_subject&subject=${session.subjectId}`}
+              className="btn-primary py-2.5 text-center text-xs font-bold"
+            >
+              {language === 'ar' ? `اشترك في كورس ${subjectDisplayName} بـ 59 ج.م` : `Get ${subjectDisplayName} Pass (59 EGP)`}
+            </Link>
+            <Link
+              href="/pricing?plan=monthly_all"
+              className="btn-secondary py-2.5 text-center text-xs font-bold !border-primary-500 !text-primary-600"
+            >
+              {language === 'ar' ? 'اشترك في الباقة الشاملة (149 ج.م / شهر)' : 'Get All-Access Pass (149 EGP)'}
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Action Buttons */}
+      <div className="grid grid-cols-2 gap-3 mb-8">
+        <Link
+          href="/quiz"
+          onClick={() => resetQuiz()}
+          className="btn-primary text-center py-3 text-sm flex items-center justify-center gap-1"
+        >
+          <RotateCcw className="w-4 h-4" />
+          {language === 'ar' ? 'امتحان جديد' : 'New Quiz'}
+        </Link>
+        <button onClick={handleShare} className="btn-secondary py-3 text-sm flex items-center justify-center gap-1">
+          <Share2 className="w-4 h-4" />
+          {language === 'ar' ? 'مشاركة النتيجة' : 'Share Result'}
+        </button>
+        {results.wrongAnswers > 0 && (
+          <button onClick={handleRetryWrong} className="btn-ghost col-span-2 py-3 text-sm text-red-500">
+            {language === 'ar'
+              ? `🔄 تدريب على الأسئلة الخطأ (${results.wrongAnswers} سؤال)`
+              : `🔄 Review Missed Questions (${results.wrongAnswers} Qs)`}
+          </button>
+        )}
+        <Link
+          href={`/subjects/${session.subjectId}`}
+          onClick={() => resetQuiz()}
+          className="btn-ghost col-span-2 py-3 text-sm flex items-center justify-center gap-1"
+        >
+          <ArrowRight className="w-4 h-4" />
+          {language === 'ar' ? 'العودة للمادة' : 'Back to Subject'}
+        </Link>
+      </div>
+
+      {/* Detailed Review */}
+      <div className="mb-4">
+        <button
+          onClick={() => setShowQuestions(!showQuestions)}
+          className="flex items-center gap-2 font-bold text-lg"
+        >
+          {showQuestions ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+          {language === 'ar' ? '📋 مراجعة الأسئلة' : '📋 Review Questions'}
+        </button>
+      </div>
+
+      {showQuestions && (
+        <>
+          {/* Filters */}
+          <div className="flex gap-2 overflow-x-auto pb-2 mb-4">
+            {[
+              { key: 'all', label: language === 'ar' ? 'الكل' : 'All', count: results.totalQuestions },
+              { key: 'correct', label: language === 'ar' ? 'صحيح' : 'Correct', count: results.correctAnswers },
+              { key: 'wrong', label: language === 'ar' ? 'خطأ' : 'Wrong', count: results.wrongAnswers },
+              { key: 'unanswered', label: language === 'ar' ? 'بدون إجابة' : 'Unanswered', count: results.unanswered },
+              { key: 'flagged', label: language === 'ar' ? 'معلّم' : 'Flagged', count: results.questionResults.filter((q) => q.isFlagged).length },
+            ].map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setFilter(f.key as any)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
+                  filter === f.key
+                    ? 'bg-primary-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                {f.label} ({f.count})
+              </button>
+            ))}
+          </div>
+
+          {/* Question List */}
+          <div className="space-y-3">
+            {filteredResults.map((qr, idx) => {
+              const question = questions.find((q) => q.id === qr.questionId);
+              if (!question) return null;
+              const isExpanded = expandedQuestion === idx;
+
+              return (
+                <div key={qr.questionId} className={`card p-4 border-r-4 ${
+                  qr.isCorrect ? 'border-r-green-500' : qr.userAnswer === null ? 'border-r-slate-300' : 'border-r-red-500'
+                }`}>
+                  <button
+                    onClick={() => setExpandedQuestion(isExpanded ? null : idx)}
+                    className="w-full text-start"
+                  >
+                    <div className="flex items-start gap-3">
+                      {qr.isCorrect ? (
+                        <CheckCircle2 className="w-5 h-5 text-green-500 mt-0.5 flex-shrink-0" />
+                      ) : qr.userAnswer === null ? (
+                        <MinusCircle className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
+                      ) : (
+                        <XCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
+                      )}
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold leading-relaxed line-clamp-2">
+                          {question.text}
+                        </p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className={`text-xs px-2 py-0.5 rounded-full ${getDifficultyColor(question.difficulty)}`}>
+                            {getDifficultyLabel(question.difficulty, language)}
+                          </span>
+                          {qr.isFlagged && <span className="text-xs">🚩</span>}
+                        </div>
+                      </div>
+                      {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700 animate-fade-in-up">
+                      <div className="space-y-2 mb-4">
+                        {question.options.map((opt, optIdx) => (
+                          <div
+                            key={optIdx}
+                            className={`p-3 rounded-lg text-sm flex items-center gap-2 ${
+                              optIdx === question.correctAnswer
+                                ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-200 border border-green-200 dark:border-green-800'
+                                : qr.userAnswer === optIdx
+                                  ? 'bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800'
+                                  : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            <span className="font-bold text-xs">{letterMap[optIdx]}</span>
+                            <span className="flex-1">{opt}</span>
+                            {optIdx === question.correctAnswer && <CheckCircle2 className="w-4 h-4 text-green-500" />}
+                            {qr.userAnswer === optIdx && optIdx !== question.correctAnswer && <XCircle className="w-4 h-4 text-red-500" />}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 text-sm text-blue-800 dark:text-blue-200">
+                        <strong>{language === 'ar' ? 'الشرح:' : 'Explanation:'}</strong> {question.explanation}
+                      </div>
+
+                      {question.reference && (
+                        <p className="text-xs text-slate-400 mt-2">
+                          {language === 'ar' ? '📚 المرجع: ' : '📚 Reference: '}
+                          {question.reference}
+                        </p>
+                      )}
+
+                      <button
+                        onClick={() => addToFavorites(question.id)}
+                        className="mt-3 text-xs text-primary-600 hover:underline flex items-center gap-1"
+                      >
+                        <Bookmark className="w-3 h-3" />
+                        {language === 'ar' ? 'أضف للمفضلة' : 'Save to Favorites'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
