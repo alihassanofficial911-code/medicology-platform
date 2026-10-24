@@ -116,14 +116,14 @@ export default function SubjectDetailPage() {
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                   {language === 'ar'
-                    ? `${freeTrialCount} أسئلة مجانية لكل باب`
-                    : `${freeTrialCount} Free Questions / Chapter`}
+                    ? `أول ${freeTrialCount} أسئلة مجانية للمادة`
+                    : `${freeTrialCount} Free Questions / Course`}
                 </span>
               </h4>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 {language === 'ar'
-                  ? `يمكنك تجربة أول ${freeTrialCount} أسئلة في كل باب مجاناً. لفتح بنك الـ ${totalQuestions} سؤال كاملاً والامتحانات بعداد وقت، اشترك الآن.`
-                  : `You can try up to ${freeTrialCount} questions per chapter for free. Upgrade now to unlock all ${totalQuestions} questions and timed exams.`}
+                  ? `يمكنك تجربة أول ${freeTrialCount} أسئلة في هذه المادة مجاناً. لفتح بنك الـ ${totalQuestions} سؤال كاملاً والامتحانات بعداد وقت، اشترك الآن.`
+                  : `You can try up to ${freeTrialCount} questions for this course for free. Upgrade now to unlock all ${totalQuestions} questions and timed exams.`}
               </p>
             </div>
           </div>

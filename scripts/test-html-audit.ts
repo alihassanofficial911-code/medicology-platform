@@ -102,6 +102,43 @@ async function runHTMLAudit() {
   assert(refundHtml.includes('خلال 14 يوماً من تاريخ تفعيل الاشتراك') || refundHtml.includes('خلال 14 يوماً من التفعيل'), 'Refund Page', 'Specifies "خلال 14 يوماً من التفعيل" instead of indefinite trial period', '14-day limit missing');
   assert(refundHtml.includes('ألا يتجاوز إجمالي عدد الأسئلة المُجاب عنها 100 سؤال') || refundHtml.includes('100 سؤال'), 'Refund Page', 'Fair use threshold (100 questions max) clearly stated', '100 question threshold missing');
 
+  // 4. Audit Terms and Privacy Pages
+  console.log('4. Fetching /terms and /privacy...');
+  const termsHtml = await fetchHTML(`${BASE_URL}/terms`);
+  assert(termsHtml.includes('شروط الاستخدام') || termsHtml.includes('Terms'), 'Terms Page', 'Renders Terms of Service page', 'Terms heading not found');
+
+  const privacyHtml = await fetchHTML(`${BASE_URL}/privacy`);
+  assert(privacyHtml.includes('سياسة الخصوصية') || privacyHtml.includes('Privacy'), 'Privacy Page', 'Renders Privacy Policy page', 'Privacy heading not found');
+
+  // 5. Audit /subjects catalog
+  console.log('5. Fetching /subjects Catalog...');
+  const subjectsHtml = await fetchHTML(`${BASE_URL}/subjects`);
+  assert(subjectsHtml.includes('المواد الدراسية') || subjectsHtml.includes('المواد'), 'Subjects Page', 'Renders Subjects Catalog', 'Subjects heading not found');
+
+  // 6. Audit ALL 16 Subject Pages & Free Trial Banner Consistency
+  console.log('6. Auditing all 16 Subject Pages for Free Trial Banner Accuracy...');
+  const subjectIds = [
+    'anatomy', 'physiology', 'biochemistry', 'histology', 'pathology', 'pharmacology',
+    'microbiology', 'parasitology', 'community-medicine', 'forensic-toxicology',
+    'ophthalmology', 'ent', 'pediatrics', 'obgyn', 'internal-medicine', 'general-surgery'
+  ];
+
+  for (const sId of subjectIds) {
+    const subHtml = await fetchHTML(`${BASE_URL}/subjects/${sId}`);
+    assert(
+      subHtml.includes('مجانية للمادة') || subHtml.includes('Free Questions / Course') || subHtml.includes('وضع التجربة المجانية'),
+      `Subject: ${sId}`,
+      `Trial banner specifies per-subject rule ("مجانية للمادة")`,
+      `Trial banner does not specify per-subject rule on /subjects/${sId}`
+    );
+    assert(
+      !subHtml.includes('لكل باب') && !subHtml.includes('في كل باب') && !subHtml.includes('Free Questions / Chapter'),
+      `Subject: ${sId}`,
+      `Strict absence of legacy "لكل باب" phrasing`,
+      `Legacy "لكل باب" phrasing was found on /subjects/${sId}`
+    );
+  }
+
   // 4. Print Summary Table
   console.log('\n========================================================================');
   console.log('                       AUDIT TEST RESULTS                               ');
