@@ -43,6 +43,9 @@ export const MAX_ACTIVE_DEVICES = parseInt(process.env.MAX_ACTIVE_DEVICES || '1'
  * In production mode, halts startup if Supabase or INITIAL_ADMIN_PASSWORD is missing or weak.
  */
 export function assertProductionConfig(isExplicitCheck: boolean = false) {
+  if (process.env.ALLOW_LOCAL_DB === 'true') {
+    return;
+  }
   const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build';
   if (process.env.NODE_ENV === 'production' && (!isBuildPhase || isExplicitCheck)) {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -73,7 +76,7 @@ export function assertProductionConfig(isExplicitCheck: boolean = false) {
 try {
   assertProductionConfig();
 } catch (err) {
-  if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build') {
+  if (process.env.NODE_ENV === 'production' && process.env.NEXT_PHASE !== 'phase-production-build' && process.env.ALLOW_LOCAL_DB !== 'true') {
     throw err;
   }
 }

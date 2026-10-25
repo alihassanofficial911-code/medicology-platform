@@ -1,7 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
-import crypto from 'crypto';
 
-export function middleware(request: NextRequest) {
+/**
+ * Edge-Compatible Web Crypto HMAC-SHA256 Signature Verification
+ */
+async function verifyHmacSha256(
+  data: string,
+  signatureBase64Url: string,
+  secret: string
+): Promise<boolean> {
+  try {
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      encoder.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+
+    let base64 = signatureBase64Url.replace(/-/g, '+').replace(/_/g, '/');
+    while (base64.length % 4) {
+      base64 += '=';
+    }
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return await crypto.subtle.verify('HMAC', key, bytes, encoder.encode(data));
+  } catch {
+    return false;
+  }
+}
+
+export async function middleware(request: NextRequest) {
   // Generate cryptographically random base64 nonce per request
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const isProduction = process.env.NODE_ENV === 'production';
@@ -44,19 +76,19 @@ export function middleware(request: NextRequest) {
       try {
         const parts = token.split('.');
         if (parts.length === 3) {
-          const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+          let base64Payload = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          while (base64Payload.length % 4) base64Payload += '=';
+          const payload = JSON.parse(atob(base64Payload));
           const jwtSecret =
             process.env.JWT_SECRET || 'med-bank-production-jwt-key-egypt-2026-secure';
 
           if (payload.role === 'admin' && (!payload.exp || Date.now() / 1000 < payload.exp)) {
-            const expectedSig = crypto
-              .createHmac('sha256', jwtSecret)
-              .update(`${parts[0]}.${parts[1]}`)
-              .digest('base64url');
-
-            const sigBuf = Buffer.from(parts[2]);
-            const expBuf = Buffer.from(expectedSig);
-            if (sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)) {
+            const isSigValid = await verifyHmacSha256(
+              `${parts[0]}.${parts[1]}`,
+              parts[2],
+              jwtSecret
+            );
+            if (isSigValid) {
               isAdmin = true;
             }
           }
