@@ -270,9 +270,11 @@ CREATE TABLE IF NOT EXISTS public.videos (
     display_order INTEGER DEFAULT 0,
     is_free_preview BOOLEAN DEFAULT FALSE,
     is_published BOOLEAN DEFAULT TRUE,
+    is_placeholder BOOLEAN DEFAULT FALSE,
     linked_question_ids JSONB DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT chk_no_published_placeholders CHECK (NOT (is_published = TRUE AND is_placeholder = TRUE))
 );
 
 -- ------------------------------------------------------------------------------
@@ -457,7 +459,8 @@ CREATE POLICY "Admins manage all videos" ON public.videos
 
 -- Video Progress (Students manage their own progress, admins can view)
 CREATE POLICY "Users manage own video progress" ON public.video_progress
-    FOR ALL USING (auth.uid() = user_id OR public.is_admin());
+    FOR ALL USING (auth.uid() = user_id OR public.is_admin())
+    WITH CHECK (auth.uid() = user_id OR public.is_admin());
 
 -- Initial Default Site Settings (Hidden by default until verified real data is configured)
 INSERT INTO public.site_settings (key, value)

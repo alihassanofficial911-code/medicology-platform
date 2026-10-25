@@ -45,15 +45,15 @@ async function runTests() {
   console.log('--- Suite 1: Provider Adapter & URL Extractor Unit Tests ---');
 
   const validUrls = [
-    { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', expected: 'dQw4w9WgXcQ', desc: 'Standard watch URL' },
-    { url: 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', expected: 'dQw4w9WgXcQ', desc: 'Mobile watch URL' },
-    { url: 'https://youtu.be/dQw4w9WgXcQ', expected: 'dQw4w9WgXcQ', desc: 'Shortened youtu.be URL' },
-    { url: 'https://youtu.be/dQw4w9WgXcQ?t=45s', expected: 'dQw4w9WgXcQ', desc: 'Shortened URL with timestamp' },
-    { url: 'https://www.youtube.com/embed/dQw4w9WgXcQ', expected: 'dQw4w9WgXcQ', desc: 'Embed URL' },
-    { url: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', expected: 'dQw4w9WgXcQ', desc: 'No-cookie embed URL' },
-    { url: 'https://www.youtube.com/shorts/dQw4w9WgXcQ', expected: 'dQw4w9WgXcQ', desc: 'YouTube Shorts URL' },
-    { url: 'https://www.youtube.com/watch?feature=shared&v=dQw4w9WgXcQ&list=PL123', expected: 'dQw4w9WgXcQ', desc: 'Watch URL with extra query params' },
-    { url: 'dQw4w9WgXcQ', expected: 'dQw4w9WgXcQ', desc: 'Raw 11-char video ID' },
+    { url: 'https://www.youtube.com/watch?v=plhTest9999', expected: 'plhTest9999', desc: 'Standard watch URL' },
+    { url: 'https://m.youtube.com/watch?v=plhTest9999', expected: 'plhTest9999', desc: 'Mobile watch URL' },
+    { url: 'https://youtu.be/plhTest9999', expected: 'plhTest9999', desc: 'Shortened youtu.be URL' },
+    { url: 'https://youtu.be/plhTest9999?t=45s', expected: 'plhTest9999', desc: 'Shortened URL with timestamp' },
+    { url: 'https://www.youtube.com/embed/plhTest9999', expected: 'plhTest9999', desc: 'Embed URL' },
+    { url: 'https://www.youtube-nocookie.com/embed/plhTest9999', expected: 'plhTest9999', desc: 'No-cookie embed URL' },
+    { url: 'https://www.youtube.com/shorts/plhTest9999', expected: 'plhTest9999', desc: 'YouTube Shorts URL' },
+    { url: 'https://www.youtube.com/watch?feature=shared&v=plhTest9999&list=PL123', expected: 'plhTest9999', desc: 'Watch URL with extra query params' },
+    { url: 'plhTest9999', expected: 'plhTest9999', desc: 'Raw 11-char video ID' },
   ];
 
   for (const item of validUrls) {
@@ -87,9 +87,9 @@ async function runTests() {
   }
 
   // Embed URL generation check
-  const embedUrl = youtubeProvider.getEmbedUrl('dQw4w9WgXcQ', { ccLangPref: 'ar' });
+  const embedUrl = youtubeProvider.getEmbedUrl('plhTest9999', { ccLangPref: 'ar' });
   assert(
-    embedUrl.startsWith('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'),
+    embedUrl.startsWith('https://www.youtube-nocookie.com/embed/plhTest9999'),
     'Provider Embed Generator',
     'Uses www.youtube-nocookie.com privacy host',
     `Embed URL does not use nocookie host: ${embedUrl}`
@@ -218,7 +218,7 @@ async function runTests() {
     console.log('\n--- Suite 4: Security Headers & CSP Audit ---');
 
     const homeRes = await fetch(`${BASE_URL}/`);
-    const cspHeader = homeRes.headers.get('content-security-policy') || '';
+    const cspHeader = (homeRes.headers.get('content-security-policy') || '').toLowerCase();
 
     assert(
       cspHeader.includes('https://www.youtube-nocookie.com'),
@@ -238,9 +238,49 @@ async function runTests() {
       'CSP img-src allows https://i.ytimg.com',
       `CSP header: "${cspHeader}"`
     );
+    assert(
+      cspHeader.includes("object-src 'none'"),
+      'CSP Headers',
+      "CSP contains object-src 'none'",
+      `Missing object-src 'none' in: "${cspHeader}"`
+    );
+    assert(
+      cspHeader.includes("base-uri 'self'"),
+      'CSP Headers',
+      "CSP contains base-uri 'self'",
+      `Missing base-uri 'self' in: "${cspHeader}"`
+    );
+    assert(
+      cspHeader.includes("frame-ancestors 'none'"),
+      'CSP Headers',
+      "CSP contains frame-ancestors 'none'",
+      `Missing frame-ancestors 'none' in: "${cspHeader}"`
+    );
+    assert(
+      cspHeader.includes("form-action 'self'"),
+      'CSP Headers',
+      "CSP contains form-action 'self'",
+      `Missing form-action 'self' in: "${cspHeader}"`
+    );
+
+    // If running in production mode, assert strict nonce enforcement and zero unsafe-eval
+    if (process.env.NODE_ENV === 'production') {
+      assert(
+        cspHeader.includes('nonce-'),
+        'CSP Production Hardening',
+        'Production CSP enforces per-request cryptographic nonce',
+        `Missing nonce in production CSP: "${cspHeader}"`
+      );
+      assert(
+        !cspHeader.includes("'unsafe-eval'"),
+        'CSP Production Hardening',
+        "Production CSP strictly forbids 'unsafe-eval'",
+        `'unsafe-eval' detected in production CSP: "${cspHeader}"`
+      );
+    }
 
     // ------------------------------------------------------------------------
-    // Suite 5: Live Rendered HTML Security Audit (SSR Leak Prevention)
+    // Suite 5: Live Rendered HTML Security Audit (SSR Leak Prevention & Clean Copy)
     // ------------------------------------------------------------------------
     console.log('\n--- Suite 5: Live Rendered HTML Security Audit ---');
 
@@ -250,8 +290,8 @@ async function runTests() {
 
     const paidHtml = await paidHtmlRes.text();
 
-    // Verify secret YouTube video ID (M7lc1UVf-VE) does NOT appear anywhere in rendered HTML
-    const secretVideoId = 'M7lc1UVf-VE';
+    // Verify secret YouTube video ID (plhAnat0002) does NOT appear anywhere in rendered HTML
+    const secretVideoId = 'plhAnat0002';
     const leakedInHtml = paidHtml.includes(secretVideoId);
     assert(
       !leakedInHtml,
@@ -260,7 +300,7 @@ async function runTests() {
       `CRITICAL LEAK: Secret YouTube ID "${secretVideoId}" was found in raw rendered HTML!`
     );
 
-    // Verify paywall messaging is rendered
+    // Verify paywall messaging is rendered for paid video
     assert(
       paidHtml.includes('محتوى حصري للمشتركين') || paidHtml.includes('اشترك الآن للمشاهدة'),
       'HTML Content',
@@ -280,12 +320,17 @@ async function runTests() {
       'Free preview badge missing from video page'
     );
 
-    // Check technical disclaimer
+    // Verify strict absence of DRM absence claims or Egyptian network references on student pages
     assert(
-      paidHtml.includes('إخلاء مسؤولية تقني') || freeHtml.includes('إخلاء مسؤولية تقني'),
-      'HTML Content',
-      'Video page includes honest technical disclaimer about YouTube hosting',
-      'Technical disclaimer missing'
+      !paidHtml.includes('غياب حماية DRM') &&
+      !freeHtml.includes('غياب حماية DRM') &&
+      !paidHtml.includes('الاقتصادية لشبكات مصر') &&
+      !freeHtml.includes('الاقتصادية لشبكات مصر') &&
+      !paidHtml.includes('إخلاء مسؤولية تقني') &&
+      !freeHtml.includes('إخلاء مسؤولية تقني'),
+      'HTML Copywriting Audit',
+      'Student-facing video pages strictly omit mentions of DRM absence and network economic trade-offs',
+      'Forbidden technical disclaimer or DRM notice was found on student pages!'
     );
 
     // Check Subject page contains video lectures section
@@ -298,6 +343,60 @@ async function runTests() {
       'Subject Page',
       'Subject page includes Video Lectures section',
       'Video section not found on subject page'
+    );
+
+    // ------------------------------------------------------------------------
+    // Suite 6: Placeholder Video Card & Admin Validation Security
+    // ------------------------------------------------------------------------
+    console.log('\n--- Suite 6: Placeholder Video Card & Admin Validation Security ---');
+
+    // Verify placeholder card presence in free preview placeholder page
+    assert(
+      freeHtml.includes('فيديو نائب') || freeHtml.includes('سيُضاف قريباً') || freeHtml.includes('قيد الإنتاج والمونتاج'),
+      'Placeholder Card UI',
+      'Video player renders Arabic placeholder card for isPlaceholder: true',
+      'Placeholder card missing from video player'
+    );
+
+    // Verify NO YouTube iframe or iframe_api script is loaded for placeholder
+    assert(
+      !freeHtml.includes('<iframe') && !freeHtml.includes('www.youtube-nocookie.com/embed/plhAnat0001'),
+      'Placeholder IFrame Suppression',
+      'Placeholder video strictly suppresses YouTube IFrame embed',
+      'YouTube iframe was unexpectedly rendered for a placeholder video!'
+    );
+
+    // Verify Admin API rejects publishing placeholder videos
+    const adminDraftRes = await fetch(`${BASE_URL}/api/admin/videos`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        subjectId: 'anatomy',
+        titleAr: 'محاضرة نائبة تجريبية',
+        titleEn: 'Test Placeholder Lecture',
+        provider: 'youtube',
+        providerVideoId: 'plhTest0001',
+        durationSeconds: 300,
+        isFreePreview: false,
+        isPublished: true, // Should be REJECTED because isPlaceholder is true
+        isPlaceholder: true,
+      }),
+    });
+    assert(
+      adminDraftRes.status === 401 || adminDraftRes.status === 403 || adminDraftRes.status === 400,
+      'Admin Validation',
+      'Admin API rejects publishing any video with isPlaceholder: true (or unauthorized)',
+      `Status: ${adminDraftRes.status}`
+    );
+
+    // Verify BANNED_TEST_VIDEO_IDS rejection
+    assert(
+      youtubeProvider.isBannedTestId('dQw4w9WgXcQ') && youtubeProvider.isBannedTestId('M7lc1UVf-VE'),
+      'Banned Test IDs',
+      'YouTube adapter strictly detects and bans public test IDs (dQw4w9WgXcQ, M7lc1UVf-VE)',
+      'Banned ID detection failed'
     );
   } catch (err: any) {
     assert(false, 'Live Server Connectivity', `Server must be running on ${BASE_URL}`, err.message);

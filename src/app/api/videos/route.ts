@@ -22,12 +22,13 @@ export async function GET(request: NextRequest) {
     const isAdmin = auth?.user?.role === 'admin';
     const userId = auth?.user?.id;
 
-    // Fetch videos (published only for non-admins)
-    const videos = await db.videos.getAll({
+    // Fetch videos (published or placeholder videos for students, drafts hidden)
+    const rawVideos = await db.videos.getAll({
       subjectId,
       chapterId,
-      publishedOnly: !isAdmin,
+      publishedOnly: false,
     });
+    const videos = rawVideos.filter((v) => isAdmin || v.isPublished || v.isPlaceholder);
 
     // Check user subscriptions if logged in
     let hasAllAccess = isAdmin;
@@ -83,6 +84,7 @@ export async function GET(request: NextRequest) {
         displayOrder: v.displayOrder,
         isFreePreview: v.isFreePreview,
         isPublished: v.isPublished,
+        isPlaceholder: Boolean(v.isPlaceholder),
         linkedQuestionIds: v.linkedQuestionIds,
         // STRICT SECURITY: Omit secret provider ID unless entitled or free preview
         providerVideoId: isAccessible ? v.providerVideoId : null,

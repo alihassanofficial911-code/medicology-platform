@@ -1,5 +1,10 @@
 import { Video } from '../types';
 
+/**
+ * Development Placeholder Videos
+ * Strictly non-working dummy 11-char IDs with isPlaceholder: true
+ * NEVER loaded via YouTube IFrame (displays Arabic placeholder card instead)
+ */
 export const placeholderVideos: Video[] = [
   {
     id: 'vid_anat_01',
@@ -10,14 +15,15 @@ export const placeholderVideos: Video[] = [
     descriptionAr: 'شرح سريري مبسط لتشعبات الضفيرة العضدية والأعصاب المحيطية مع التركيز على إصابات شلل إرب وشلل كلامبكي (Erb & Klumpke Palsies).',
     descriptionEn: 'Clinical lecture on brachial plexus roots, trunks, divisions, cords, and common nerve injuries.',
     provider: 'youtube',
-    providerVideoId: 'dQw4w9WgXcQ',
+    providerVideoId: 'plhAnat0001', // 11-char dummy non-working placeholder
     thumbnailUrl: '/images/video-placeholders/anatomy-brachial.svg',
     durationSeconds: 780,
     displayOrder: 1,
-    isFreePreview: true, // Free trial students can watch
-    isPublished: true,
+    isFreePreview: true, // Free trial students can access
+    isPublished: false, // Placeholders must NEVER be published to students as real videos
+    isPlaceholder: true,
     linkedQuestionIds: ['anat_001', 'anat_002'],
-    transcriptAr: 'بسم الله الرحمن الرحيم. أهلاً بكم زملائي الأطباء في هذه المحاضرة التشريحية السريرية المركزة عن الضفيرة العضدية Brachial Plexus.\n\nتنشأ الضفيرة من الجذور البطنية للأعصاب الشوكية C5 إلى T1. تنقسم إلى 5 جذور Roots ثم 3 جذوع Trunks (علوي، متوسط، وسفلي)، وكل جذع ينقسم إلى شعبة أمامية وخلفية لتشكيل الحبال Cords (الوحشي، الإنسي، والخلفي).\n\nسريرياً: إصابة C5-C6 تسبب Erb-Duchenne palsy (وضعية Waiter\'s tip hand)، بينما إصابة C8-T1 تسبب Klumpke paralysis (وضعية Claw hand).',
+    transcriptAr: 'بسم الله الرحمن الرحيم. أهلاً بكم زملائي الأطباء في هذه المحاضرة التشريحية السريرية المركزة عن الضفيرة العضدية Brachial Plexus.\n\nتنشأ الضفيرة من الجذور البطنية للأعصاب الشوكية C5 إلى T1.',
     transcriptEn: 'Welcome colleagues. In this clinical anatomy session, we focus on the Brachial Plexus originating from spinal roots C5 to T1...',
     createdAt: '2026-10-01T10:00:00Z',
   },
@@ -27,17 +33,18 @@ export const placeholderVideos: Video[] = [
     chapterId: 'anat_thorax',
     titleAr: 'تشريح جدار الصدر والقلب (Thoracic Wall & Heart)',
     titleEn: 'Thoracic Wall & Cardiac Anatomy',
-    descriptionAr: 'شرح تفصيلي لتشريح عضلة القلب وغشاء التامور والشرايين التاجية (LAD & RCA) وعلاقتها بالحيز المنصف.',
+    descriptionAr: 'شرح تفصيلي لتشريح عضلة القلب وغشاء التامور والشرايين التاجية وعلاقتها بالحيز المنصف.',
     descriptionEn: 'Detailed anatomy of coronary circulation, pericardial reflections, and mediastinal relationships.',
     provider: 'youtube',
-    providerVideoId: 'M7lc1UVf-VE',
+    providerVideoId: 'plhAnat0002', // 11-char dummy non-working placeholder
     thumbnailUrl: '/images/video-placeholders/anatomy-heart.svg',
     durationSeconds: 1140,
     displayOrder: 2,
     isFreePreview: false, // Paid subscription required
-    isPublished: true,
+    isPublished: false,
+    isPlaceholder: true,
     linkedQuestionIds: ['anat_003', 'anat_004'],
-    transcriptAr: 'في هذه المحاضرة ندرس تشريح القلب والتروية الدموية التاجية Coronary Circulation.\nالشريان التاجي الأيسر ينقسم إلى LAD و Circumflex، بينما التاجي الأيمن يغذي البطين الأيمن والعقدة الجيبية الأذينية SA node في غالبية البشر (Right Dominance).',
+    transcriptAr: 'في هذه المحاضرة ندرس تشريح القلب والتروية الدموية التاجية Coronary Circulation.',
     transcriptEn: 'In this lecture we examine cardiac anatomy and coronary arterial dominance...',
     createdAt: '2026-10-02T11:00:00Z',
   },
@@ -49,14 +56,15 @@ export const placeholderVideos: Video[] = [
     descriptionAr: 'منهجية عملية سريعة لطلبة الامتياز لقراءة تخطيط كهربائية القلب والتعرف على تغيرات مقطع ST في جلطات الشرايين التاجية.',
     descriptionEn: 'Systematic approach to reading ECG strips, axis deviation, and acute myocardial infarction patterns.',
     provider: 'youtube',
-    providerVideoId: '9bZkp7q19f0',
+    providerVideoId: 'plhCard0001', // 11-char dummy non-working placeholder
     thumbnailUrl: '/images/video-placeholders/ecg-basics.svg',
     durationSeconds: 1500,
     displayOrder: 1,
-    isFreePreview: true, // Free trial students can watch
-    isPublished: true,
+    isFreePreview: true,
+    isPublished: false,
+    isPlaceholder: true,
     linkedQuestionIds: [],
-    transcriptAr: 'خطوات قراءة رسم القلب تبدأ بالقاعدة الذهبية:\n1. Rate (معدل النبض: 300 مقسوماً على عدد المربعات الكبيرة).\n2. Rhythm (انتظام الموجة P متبوعة بـ QRS).\n3. Axis (انحراف المحور الكهربائي).\n4. Hypertrophy (تضخم الحجرات).\n5. Ischemia/Infarction (ارتفاع ST وموجات Q المرضية).',
+    transcriptAr: 'خطوات قراءة رسم القلب تبدأ بالقاعدة الذهبية: Rate, Rhythm, Axis, Hypertrophy, Ischemia.',
     transcriptEn: 'Systematic ECG analysis: Rate, Rhythm, Axis, Hypertrophy, and Ischemia/Infarction patterns.',
     createdAt: '2026-10-05T09:00:00Z',
   },
@@ -65,17 +73,18 @@ export const placeholderVideos: Video[] = [
     subjectId: 'cardiology',
     titleAr: 'بروتوكول علاج هبوط القلب وفق أحدث التوصيات (Heart Failure GDMT)',
     titleEn: 'Heart Failure Guideline-Directed Medical Therapy',
-    descriptionAr: 'شرح الأدوية الأربعة الأساسية لمرضى هبوط القلب الانقباضي (ARNI/ACEi, Beta-Blocker, MRA, SGLT2i).',
+    descriptionAr: 'شرح الأدوية الأربعة الأساسية لمرضى هبوط القلب الانقباضي.',
     descriptionEn: 'The 4 pillars of modern pharmacotherapy for HFrEF according to ESC/AHA guidelines.',
     provider: 'youtube',
-    providerVideoId: 'kJQP7kiw5Fk',
+    providerVideoId: 'plhCard0002', // 11-char dummy non-working placeholder
     thumbnailUrl: '/images/video-placeholders/heart-failure.svg',
     durationSeconds: 1320,
     displayOrder: 2,
-    isFreePreview: false, // Paid subscription required
-    isPublished: true,
+    isFreePreview: false,
+    isPublished: false,
+    isPlaceholder: true,
     linkedQuestionIds: [],
-    transcriptAr: 'العلاج الدوائي الموجه بالإرشادات (GDMT) لقصور القلب مع انخفاض الكسر القذفي HFrEF يتكون من 4 أركان متزامنة تخفض الوفيات وإعادة التنويم بالمستشفى:\n1. مثبطات SGLT2 مثل Dapagliflozin أو Empagliflozin.\n2. محصرات بيتا (Bisoprolol, Carvedilol, Metoprolol succinate).\n3. ARNI (Sacubitril/Valsartan) أو ACEi/ARB.\n4. MRA (Spironolactone أو Eplerenone).',
+    transcriptAr: 'العلاج الدوائي الموجه بالإرشادات (GDMT) لقصور القلب يتكون من 4 أركان متزامنة.',
     transcriptEn: 'Guideline-directed medical therapy for HFrEF: 4 disease-modifying pillars...',
     createdAt: '2026-10-06T14:00:00Z',
   },
@@ -84,18 +93,19 @@ export const placeholderVideos: Video[] = [
     subjectId: 'pediatrics',
     titleAr: 'إنعاش حديثي الولادة ومقياس أبغار (Neonatal Resuscitation & APGAR)',
     titleEn: 'Neonatal Resuscitation & APGAR Score',
-    descriptionAr: 'الدقيقة الذهبية (Golden Minute) بعد الولادة: خطوات التدخل السريع ومؤشرات تقييم أبغار في الدقيقة 1 و 5.',
+    descriptionAr: 'الدقيقة الذهبية بعد الولادة: خطوات التدخل السريع ومؤشرات تقييم أبغار في الدقيقة 1 و 5.',
     descriptionEn: 'Step-by-step neonatal resuscitation in delivery room and APGAR score criteria.',
     provider: 'youtube',
-    providerVideoId: 'L_LUpnjgPso',
+    providerVideoId: 'plhPeds0001', // 11-char dummy non-working placeholder
     thumbnailUrl: '/images/video-placeholders/pediatrics-apgar.svg',
     durationSeconds: 960,
     displayOrder: 1,
-    isFreePreview: true, // Free trial
-    isPublished: true,
+    isFreePreview: true,
+    isPublished: false,
+    isPlaceholder: true,
     linkedQuestionIds: [],
-    transcriptAr: 'تقييم أبغار APGAR يفحص 5 علامات من 0 إلى 2:\n- Appearance (لون الجلد)\n- Pulse (نبض القلب > 100)\n- Grimace (رد الفعل والمثيرات)\n- Activity (النشاط والحركة العضلية)\n- Respiration (التنفس والصراخ القوي).\nالدرجة من 7 إلى 10 طبيعية، وأقل من 4 تتطلب إنعاشاً فورياً.',
-    transcriptEn: 'APGAR score evaluates Appearance, Pulse, Grimace, Activity, and Respiration at 1 and 5 minutes.',
+    transcriptAr: 'تقييم أبغار APGAR يفحص 5 علامات من 0 إلى 2.',
+    transcriptEn: 'APGAR score evaluates Appearance, Pulse, Grimace, Activity, and Respiration.',
     createdAt: '2026-10-08T16:00:00Z',
   },
   {
@@ -106,11 +116,12 @@ export const placeholderVideos: Video[] = [
     descriptionAr: 'هذا الفيديو مسودة تجريبية غير منشورة لاختبار ضوابط الأمان وعدم ظهوره للطلاب نهائياً.',
     descriptionEn: 'Unpublished draft lecture used to test access control.',
     provider: 'youtube',
-    providerVideoId: 'ZXsQAXx_ao0',
+    providerVideoId: 'plhSurg0001', // 11-char dummy non-working placeholder
     durationSeconds: 600,
     displayOrder: 99,
     isFreePreview: false,
-    isPublished: false, // Strict: Unpublished
+    isPublished: false,
+    isPlaceholder: false, // Strict: Unpublished draft, not a placeholder
     linkedQuestionIds: [],
     createdAt: '2026-10-10T12:00:00Z',
   },

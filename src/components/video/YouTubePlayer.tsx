@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Play, Pause, RotateCcw, AlertTriangle, CheckCircle, Volume2, Maximize, Smartphone, ShieldCheck } from 'lucide-react';
+import { Play, Pause, RotateCcw, AlertTriangle, CheckCircle, Volume2, Maximize, Smartphone, ShieldCheck, VideoOff, Clock } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -11,9 +11,10 @@ declare global {
 }
 
 interface YouTubePlayerProps {
-  videoId: string; // Secret 11-char ID delivered securely via /api/videos/[id]/play
+  videoId: string; // 11-char ID delivered securely via /api/videos/[id]/play
   initialPositionSeconds?: number;
   durationSeconds?: number;
+  isPlaceholder?: boolean;
   studentEmailWatermark?: string;
   onProgress?: (position: number, completed: boolean, delta: number) => void;
   onComplete?: () => void;
@@ -25,6 +26,7 @@ export default function YouTubePlayer({
   videoId,
   initialPositionSeconds = 0,
   durationSeconds = 0,
+  isPlaceholder = false,
   studentEmailWatermark,
   onProgress,
   onComplete,
@@ -43,7 +45,7 @@ export default function YouTubePlayer({
   const [isCompleted, setIsCompleted] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
 
-  // Detect iOS for fullscreen behavior note
+  // Detect iOS for fullscreen note
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const userAgent = window.navigator.userAgent || '';
@@ -63,8 +65,12 @@ export default function YouTubePlayer({
     [onProgress]
   );
 
-  // Initialize YouTube IFrame Player
+  // Initialize YouTube IFrame Player (Only if NOT a placeholder)
   useEffect(() => {
+    if (isPlaceholder) {
+      return;
+    }
+
     let isCancelled = false;
     const playerId = `yt-player-${videoId}`;
 
@@ -208,7 +214,7 @@ export default function YouTubePlayer({
         playerRef.current = null;
       }
     };
-  }, [videoId, initialPositionSeconds, onComplete, reportProgress]);
+  }, [videoId, initialPositionSeconds, onComplete, reportProgress, isPlaceholder]);
 
   // Handle Playback Rate change
   const handleSpeedChange = (speed: number) => {
@@ -233,6 +239,46 @@ export default function YouTubePlayer({
 
   const progressPercentage = duration > 0 ? Math.min(100, Math.round((currentTime / duration) * 100)) : 0;
 
+  // Placeholder Card View: Strictly NO YouTube iframe injected or loaded
+  if (isPlaceholder) {
+    return (
+      <div className="w-full flex flex-col gap-3 font-sans">
+        <div className="relative w-full aspect-video bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 rounded-2xl overflow-hidden shadow-2xl border border-slate-700/80 flex flex-col items-center justify-center p-6 text-center text-white">
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mb-4 text-amber-400">
+            <Clock className="w-8 h-8" />
+          </div>
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 mb-2">
+            قيد الإنتاج والمونتاج
+          </span>
+          <h3 className="text-lg sm:text-xl font-bold mb-2">فيديو نائب – سيُضاف قريباً</h3>
+          <p className="text-xs sm:text-sm text-slate-300 max-w-md leading-relaxed">
+            هذه المحاضرة قيد التجهيز والمونتاج الطبي المعتمد، وستتاح للمشاهدة فور اكتمال مراجعتها الأكاديمية.
+          </p>
+        </div>
+
+        {/* Watermark Notice */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-primary-500 flex-shrink-0" />
+            <span>
+              محاضرة تدريبية سريرية •
+              {studentEmailWatermark ? (
+                <span className="font-mono text-slate-700 dark:text-slate-300 font-medium mr-1">
+                  مرخص للطالب ({studentEmailWatermark})
+                </span>
+              ) : (
+                <span className="mr-1">معاينة تدريبية</span>
+              )}
+            </span>
+          </div>
+          <div className="text-[11px] text-slate-400 text-left" dir="ltr">
+            Med Question Bank • Clinical Lecture
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full flex flex-col gap-3 font-sans">
       {/* 1. Main 16:9 Video Player Container */}
@@ -254,7 +300,7 @@ export default function YouTubePlayer({
             <h4 className="font-bold text-base sm:text-lg">تنبيه تشغيل المحاضرة</h4>
             <p className="text-xs sm:text-sm text-slate-300 max-w-md">{loadError}</p>
             <p className="text-[11px] text-slate-400">
-              يرجى التأكد من أن الفيديو غير مدرج (Unlisted) ومسموح بتضمينه في إعدادات يوتيوب.
+              يرجى التأكد من أن الفيديو مسموح بتضمينه في إعدادات المنصة.
             </p>
           </div>
         )}
@@ -296,12 +342,12 @@ export default function YouTubePlayer({
         </div>
       </div>
 
-      {/* 3. Watermark and Security Bar (Beside the player, not obscuring video controls) */}
+      {/* 3. Watermark and Security Bar (Clean, no mentions of DRM absence or network economics) */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200/80 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
         <div className="flex items-center gap-1.5">
           <ShieldCheck className="w-4 h-4 text-primary-500 flex-shrink-0" />
           <span>
-            بث محمي ومشفر •
+            بث عالي الدقة •
             {studentEmailWatermark ? (
               <span className="font-mono text-slate-700 dark:text-slate-300 font-medium mr-1">
                 مرخص للطالب ({studentEmailWatermark})
@@ -313,7 +359,7 @@ export default function YouTubePlayer({
         </div>
 
         <div className="text-[11px] text-slate-400 text-left" dir="ltr">
-          YouTube No-Cookie CDN • Egypt Edge
+          YouTube No-Cookie CDN
         </div>
       </div>
 

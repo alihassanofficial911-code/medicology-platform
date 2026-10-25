@@ -388,6 +388,7 @@ export interface Video {
   displayOrder: number;
   isFreePreview: boolean; // Accessible for trial students / visitors
   isPublished: boolean;
+  isPlaceholder?: boolean; // When true: placeholder video, shows "فيديو نائب – سيُضاف قريباً" without loading YouTube iframe
   linkedQuestionIds?: string[]; // IDs of questions linked to this lecture
   createdAt: string;
   updatedAt?: string;
@@ -418,6 +419,7 @@ export interface PublicVideoInfo {
   displayOrder: number;
   isFreePreview: boolean;
   isPublished: boolean;
+  isPlaceholder?: boolean;
   linkedQuestionIds?: string[];
   providerVideoId?: string | null; // Withheld from non-subscribers unless isFreePreview is true
   hasAccess?: boolean;

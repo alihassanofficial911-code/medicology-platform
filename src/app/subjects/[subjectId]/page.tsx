@@ -31,7 +31,7 @@ export default function SubjectDetailPage() {
   const [selectedMode, setSelectedMode] = useState<'practice' | 'exam'>('practice');
   const [subjectVideos, setSubjectVideos] = useState<PublicVideoInfo[]>(() =>
     placeholderVideos
-      .filter((v) => v.subjectId === subjectId && v.isPublished)
+      .filter((v) => v.subjectId === subjectId && (v.isPublished || v.isPlaceholder))
       .map((v) => ({
         ...v,
         providerVideoId: v.isFreePreview ? v.providerVideoId : null,

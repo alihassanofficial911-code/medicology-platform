@@ -1,6 +1,21 @@
 import { VideoProviderAdapter, EmbedOptions } from '../types';
 
 /**
+ * Known famous / test YouTube video IDs strictly forbidden in admin & production
+ */
+export const BANNED_TEST_VIDEO_IDS = new Set([
+  'dQw4w9WgXcQ',
+  'M7lc1UVf-VE',
+  'jNQXAC9IVRw',
+  '9bZkp7q19f0',
+  'kJQP7kiw5Fk',
+  'L_LUpnjgPso',
+  'ZXsQAXx_ao0',
+  'oHg5SJYRHA0',
+  'y6120QOlsfU',
+]);
+
+/**
  * YouTube Provider Adapter
  * Strict 11-character video ID extractor, validator, and privacy-first embed URL builder
  * using youtube-nocookie.com
@@ -9,6 +24,14 @@ export class YouTubeProviderAdapter implements VideoProviderAdapter {
   readonly provider = 'youtube' as const;
   readonly nameAr = 'يوتيوب (فيديوهات غير مدرجة)';
   readonly nameEn = 'YouTube (Unlisted Videos)';
+
+  /**
+   * Check if an ID belongs to a known public test or placeholder video
+   */
+  isBannedTestId(id: string): boolean {
+    if (!id) return false;
+    return BANNED_TEST_VIDEO_IDS.has(id.trim());
+  }
 
   /**
    * Regex matching all known YouTube URL patterns or raw 11-char ID:
@@ -30,7 +53,7 @@ export class YouTubeProviderAdapter implements VideoProviderAdapter {
       return clean;
     }
 
-    // 2. youtu.be short links (e.g. https://youtu.be/dQw4w9WgXcQ?t=10)
+    // 2. youtu.be short links (e.g. https://youtu.be/XXXXXXXXXXX?t=10)
     const shortMatch = clean.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/i);
     if (shortMatch && shortMatch[1]) {
       return shortMatch[1];

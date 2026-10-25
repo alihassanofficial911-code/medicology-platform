@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRequest } from '@/lib/server/auth';
 import { db } from '@/lib/db';
 import { getVideoProvider } from '@/lib/video/providers';
+import { BANNED_TEST_VIDEO_IDS } from '@/lib/video/providers/youtube';
 import { VideoProvider } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -88,8 +89,31 @@ export async function POST(request: NextRequest) {
         {
           error:
             provider === 'youtube'
-              ? 'صيغة رابط أو معرّف يوتيوب غير صالحة. يجب أن يتكون المعرّف من 11 خانة (مثل dQw4w9WgXcQ).'
+              ? 'صيغة رابط أو معرّف يوتيوب غير صالحة. يجب أن يتكون المعرّف من 11 خانة صالحة.'
               : 'معرّف الفيديو غير صالح للمزوّد المختار.',
+        },
+        { status: 400 }
+      );
+    }
+
+    // Reject banned public test IDs
+    if (provider === 'youtube' && BANNED_TEST_VIDEO_IDS.has(extractedId)) {
+      return NextResponse.json(
+        {
+          error: 'لا يمكن استخدام معرّفات الفيديوهات التجريبية الشهيرة. يرجى إدخال معرّف فيديو حقيقي خاص بالمنصة.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const placeholder = Boolean(isFreePreview && isPublished ? false : body.isPlaceholder);
+    const published = Boolean(isPublished);
+
+    // Reject publishing placeholder videos
+    if (published && placeholder) {
+      return NextResponse.json(
+        {
+          error: 'لا يمكن نشر فيديو مؤشر كـ (فيديو نائب - Placeholder) للطلاب.',
         },
         { status: 400 }
       );
@@ -109,7 +133,8 @@ export async function POST(request: NextRequest) {
       durationSeconds: Number(durationSeconds) || 0,
       displayOrder: Number(displayOrder) || 0,
       isFreePreview: Boolean(isFreePreview),
-      isPublished: Boolean(isPublished),
+      isPublished: published,
+      isPlaceholder: placeholder,
       linkedQuestionIds: Array.isArray(linkedQuestionIds) ? linkedQuestionIds : [],
       transcriptAr: transcriptAr?.trim() || undefined,
       transcriptEn: transcriptEn?.trim() || undefined,

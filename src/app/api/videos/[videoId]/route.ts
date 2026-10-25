@@ -29,8 +29,8 @@ export async function GET(
     const isAdmin = auth?.user?.role === 'admin';
     const userId = auth?.user?.id;
 
-    // Reject unpublished videos for regular students / guests
-    if (!video.isPublished && !isAdmin) {
+    // Reject unpublished draft videos for regular students / guests (placeholders remain visible as "قريباً")
+    if (!video.isPublished && !video.isPlaceholder && !isAdmin) {
       return NextResponse.json(
         { success: false, error: 'المحاضرة غير متاحة حالياً' },
         { status: 404 }
@@ -108,6 +108,7 @@ export async function GET(
       displayOrder: video.displayOrder,
       isFreePreview: video.isFreePreview,
       isPublished: video.isPublished,
+      isPlaceholder: Boolean(video.isPlaceholder),
       linkedQuestionIds: video.linkedQuestionIds,
       linkedQuestions,
       // STRICT SECURITY: Non-subscribers MUST NOT receive providerVideoId

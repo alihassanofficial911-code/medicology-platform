@@ -68,8 +68,8 @@ export async function GET(
     const isAdmin = auth?.user?.role === 'admin';
     const user = auth?.user;
 
-    // Reject unpublished videos for students / public
-    if (!video.isPublished && !isAdmin) {
+    // Reject unpublished draft videos for students / public (placeholders remain accessible for card display)
+    if (!video.isPublished && !video.isPlaceholder && !isAdmin) {
       return NextResponse.json(
         { success: false, error: 'المحاضرة غير متاحة حالياً' },
         { status: 404 }
@@ -82,6 +82,53 @@ export async function GET(
         { success: false, error: 'تم إيقاف حسابك مؤقتاً لمخالفة سياسات الاستخدام' },
         { status: 403 }
       );
+    }
+
+    // 4. If video is NOT free preview -> Authentication & subscription are mandatory
+    if (!video.isFreePreview) {
+      if (!auth || !user) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'subscription_required',
+            message: 'يجب تسجيل الدخول والاشتراك في المادة لمشاهدة هذه المحاضرة الكاملة.',
+          },
+          { status: 401 }
+        );
+      }
+
+      if (!isAdmin) {
+        // Subscription Verification
+        const activeSubs = await db.subscriptions.getActive(user.id);
+        const hasAccess = activeSubs.some(
+          (sub) =>
+            sub.planType === 'monthly_all' ||
+            (sub.planType === 'single_subject' && sub.subjectId === video.subjectId)
+        );
+
+        if (!hasAccess) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'subscription_required',
+              message: 'هذه المحاضرة تتطلب اشتراكاً سارياً في هذه المادة.',
+            },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
+    // 5. Placeholder Video Handling (Displays placeholder card, never streams from YouTube)
+    if (video.isPlaceholder) {
+      return NextResponse.json({
+        success: true,
+        isPlaceholder: true,
+        provider: video.provider,
+        providerVideoId: 'placeholder',
+        initialPosition: 0,
+        isFreePreview: Boolean(video.isFreePreview),
+      });
     }
 
     // 4. Free Preview Check

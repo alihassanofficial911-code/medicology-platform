@@ -50,6 +50,7 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
 import { Question, QuestionType, Difficulty, YearLevel, SubscriptionPlanType, QuestionReport, StudentTestimonial, RefundRequest, Video } from '@/lib/types';
 import { getVideoProvider } from '@/lib/video/providers';
+import { BANNED_TEST_VIDEO_IDS } from '@/lib/video/providers/youtube';
 import { getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel } from '@/lib/utils';
 import { universities } from '@/lib/sample-data';
 import { getAllQuestionReports, updateReportStatus } from '@/lib/question-interactions';
@@ -94,6 +95,7 @@ export default function AdminPage() {
     durationMinutes: 15,
     isFreePreview: false,
     isPublished: true,
+    isPlaceholder: false,
     transcriptAr: '',
     transcriptEn: '',
     thumbnailUrl: '',
@@ -132,7 +134,8 @@ export default function AdminPage() {
       descriptionEn: '',
       durationMinutes: 15,
       isFreePreview: false,
-      isPublished: true,
+      isPublished: false,
+      isPlaceholder: false,
       transcriptAr: '',
       transcriptEn: '',
       thumbnailUrl: '',
@@ -157,6 +160,7 @@ export default function AdminPage() {
       durationMinutes: Math.ceil(v.durationSeconds / 60) || 10,
       isFreePreview: Boolean(v.isFreePreview),
       isPublished: Boolean(v.isPublished),
+      isPlaceholder: Boolean(v.isPlaceholder),
       transcriptAr: v.transcriptAr || '',
       transcriptEn: v.transcriptEn || '',
       thumbnailUrl: v.thumbnailUrl || '',
@@ -184,7 +188,17 @@ export default function AdminPage() {
     const extractedId = adapter.extractVideoId(videoForm.urlOrId);
 
     if (!extractedId || !adapter.isValidVideoId(extractedId)) {
-      setVideoFormError('معرّف يوتيوب غير صالح. يجب أن يتكون المعرّف من 11 خانة تماماً (مثال: dQw4w9WgXcQ).');
+      setVideoFormError('معرّف يوتيوب غير صالح. يجب أن يتكون المعرّف من 11 خانة تماماً.');
+      return;
+    }
+
+    if (videoForm.provider === 'youtube' && BANNED_TEST_VIDEO_IDS.has(extractedId)) {
+      setVideoFormError('لا يمكن استخدام معرّفات الفيديوهات التجريبية الشهيرة. يرجى إدخال معرّف فيديو حقيقي خاص بالأكاديمية.');
+      return;
+    }
+
+    if (videoForm.isPublished && videoForm.isPlaceholder) {
+      setVideoFormError('لا يمكن نشر فيديو مؤشر كـ (فيديو نائب - Placeholder) للطلاب.');
       return;
     }
 
@@ -202,6 +216,7 @@ export default function AdminPage() {
         durationSeconds: (Number(videoForm.durationMinutes) || 1) * 60,
         isFreePreview: videoForm.isFreePreview,
         isPublished: videoForm.isPublished,
+        isPlaceholder: videoForm.isPlaceholder,
         transcriptAr: videoForm.transcriptAr || undefined,
         transcriptEn: videoForm.transcriptEn || undefined,
         thumbnailUrl: videoForm.thumbnailUrl || undefined,
@@ -3286,7 +3301,7 @@ export default function AdminPage() {
                   type="text"
                   value={videoForm.urlOrId}
                   onChange={(e) => setVideoForm({ ...videoForm, urlOrId: e.target.value })}
-                  placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ أو dQw4w9WgXcQ"
+                  placeholder="https://www.youtube.com/watch?v=... أو معرّف 11 خانة"
                   dir="ltr"
                   className="input-field w-full font-mono text-xs"
                   required

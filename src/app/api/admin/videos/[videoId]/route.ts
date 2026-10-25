@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRequest } from '@/lib/server/auth';
 import { db } from '@/lib/db';
 import { getVideoProvider } from '@/lib/video/providers';
+import { BANNED_TEST_VIDEO_IDS } from '@/lib/video/providers/youtube';
 import { VideoProvider } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -40,11 +41,18 @@ export async function PUT(
     if (body.durationSeconds !== undefined) updates.durationSeconds = Number(body.durationSeconds) || 0;
     if (body.displayOrder !== undefined) updates.displayOrder = Number(body.displayOrder) || 0;
     if (body.isFreePreview !== undefined) updates.isFreePreview = Boolean(body.isFreePreview);
+    const isPlaceholder = body.isPlaceholder !== undefined ? Boolean(body.isPlaceholder) : existing.isPlaceholder;
+    const isPublished = body.isPublished !== undefined ? Boolean(body.isPublished) : existing.isPublished;
+
+    if (isPublished && isPlaceholder) {
+      return NextResponse.json(
+        { error: 'لا يمكن نشر فيديو مؤشر كـ (فيديو نائب - Placeholder) للطلاب.' },
+        { status: 400 }
+      );
+    }
+
+    if (body.isPlaceholder !== undefined) updates.isPlaceholder = Boolean(body.isPlaceholder);
     if (body.isPublished !== undefined) updates.isPublished = Boolean(body.isPublished);
-    if (body.linkedQuestionIds !== undefined) updates.linkedQuestionIds = body.linkedQuestionIds;
-    if (body.transcriptAr !== undefined) updates.transcriptAr = body.transcriptAr?.trim() || undefined;
-    if (body.transcriptEn !== undefined) updates.transcriptEn = body.transcriptEn?.trim() || undefined;
-    if (body.thumbnailUrl !== undefined) updates.thumbnailUrl = body.thumbnailUrl?.trim() || undefined;
 
     // If new url or ID provided, extract and validate
     if (body.urlOrId) {
@@ -55,6 +63,13 @@ export async function PUT(
       if (!extractedId || !adapter.isValidVideoId(extractedId)) {
         return NextResponse.json(
           { error: 'صيغة رابط أو معرّف الفيديو غير صالحة' },
+          { status: 400 }
+        );
+      }
+
+      if (provider === 'youtube' && BANNED_TEST_VIDEO_IDS.has(extractedId)) {
+        return NextResponse.json(
+          { error: 'لا يمكن استخدام معرّفات الفيديوهات التجريبية الشهيرة. يرجى إدخال معرّف فيديو حقيقي خاص بالمنصة.' },
           { status: 400 }
         );
       }

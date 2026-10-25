@@ -36,6 +36,7 @@ interface VideoDetail {
   displayOrder: number;
   isFreePreview: boolean;
   isPublished: boolean;
+  isPlaceholder?: boolean;
   transcriptAr?: string;
   transcriptEn?: string;
   linkedQuestions?: Array<{
@@ -59,7 +60,7 @@ export default function VideoDetailPage() {
   const { user, isLoggedIn } = useAuth();
   const { hasAccessToSubject } = useSubscription();
 
-  const defaultPlaceholder = placeholderVideos.find((v) => v.id === videoId && v.isPublished);
+  const defaultPlaceholder = placeholderVideos.find((v) => v.id === videoId);
 
   const [video, setVideo] = useState<VideoDetail | null>(() => {
     if (!defaultPlaceholder) return null;
@@ -76,6 +77,7 @@ export default function VideoDetailPage() {
       displayOrder: defaultPlaceholder.displayOrder,
       isFreePreview: defaultPlaceholder.isFreePreview,
       isPublished: defaultPlaceholder.isPublished,
+      isPlaceholder: defaultPlaceholder.isPlaceholder,
       transcriptAr: defaultPlaceholder.transcriptAr,
       transcriptEn: defaultPlaceholder.transcriptEn,
       hasAccess: defaultPlaceholder.isFreePreview,
@@ -284,6 +286,7 @@ export default function VideoDetailPage() {
               videoId={playToken.providerVideoId}
               initialPositionSeconds={playToken.initialPosition}
               durationSeconds={video.durationSeconds}
+              isPlaceholder={video.isPlaceholder}
               studentEmailWatermark={video.userEmailWatermark || user?.email}
               onProgress={handleProgress}
             />
@@ -404,13 +407,6 @@ export default function VideoDetailPage() {
             </div>
           </div>
         )}
-
-        {/* Transparent Technical Disclaimer */}
-        <div className="p-4 rounded-xl bg-slate-100/70 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 text-center">
-          ℹ️ <strong>إخلاء مسؤولية تقني:</strong> يتم بث شروحات الفيديو عبر خوادم يوتيوب الخاصة (فيديوهات غير مدرجة)
-          لتوفير سرعة تشغيل فائقة وتوفير استهلاك الباقة لطلاب كليات الطب في مصر.
-          معرّفات الفيديوهات مشفرة ومحمية على السيرفر، مع العلم بأن يوتيوب لا يقدم حماية DRM مانعة للنسخ بنسبة 100%.
-        </div>
       </div>
     </div>
   );

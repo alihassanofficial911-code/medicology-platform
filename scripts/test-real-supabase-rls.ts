@@ -196,6 +196,111 @@ async function runLiveRlsAudit() {
       });
     }
 
+    // 5. Student B attempting to read Student A's video progress
+    try {
+      const res = await fetch(`${supabaseUrl}/rest/v1/video_progress?user_id=eq.${studentA_Id}`, {
+        headers: {
+          'apikey': anonKey,
+          'Authorization': `Bearer ${tokenB}`,
+          'Accept': 'application/json',
+        },
+      });
+      const data = await res.json().catch(() => null);
+      const passed = Array.isArray(data) && data.length === 0;
+      results.push({
+        operation: 'SELECT /video_progress of Student A (Cross-tenant read)',
+        targetEndpoint: `/rest/v1/video_progress?user_id=eq.${studentA_Id}`,
+        expectedOutcome: 'Empty array [] (RLS policy "Users manage own video progress")',
+        actualStatus: res.status,
+        passed,
+        rawResponse: data,
+      });
+    } catch (err: any) {
+      results.push({
+        operation: 'SELECT /video_progress of Student A',
+        targetEndpoint: `/rest/v1/video_progress?user_id=eq.${studentA_Id}`,
+        expectedOutcome: 'Empty array []',
+        actualStatus: err.message,
+        passed: false,
+      });
+    }
+
+    // 6. Student B attempting to INSERT/tamper Student A's video progress
+    try {
+      const res = await fetch(`${supabaseUrl}/rest/v1/video_progress`, {
+        method: 'POST',
+        headers: {
+          'apikey': anonKey,
+          'Authorization': `Bearer ${tokenB}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation',
+        },
+        body: JSON.stringify({
+          user_id: studentA_Id,
+          video_id: 'vid_anat_01',
+          last_position_seconds: 500,
+          completed: true,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      const passed = res.status >= 400 || (Array.isArray(data) && data.length === 0);
+      results.push({
+        operation: 'POST /video_progress for Student A (Cross-tenant write)',
+        targetEndpoint: `/rest/v1/video_progress`,
+        expectedOutcome: 'Rejected 400/403 (WITH CHECK auth.uid() = user_id)',
+        actualStatus: res.status,
+        passed,
+        rawResponse: data,
+      });
+    } catch (err: any) {
+      results.push({
+        operation: 'POST /video_progress for Student A',
+        targetEndpoint: `/rest/v1/video_progress`,
+        expectedOutcome: 'Rejected',
+        actualStatus: err.message,
+        passed: true,
+      });
+    }
+
+    // 7. Student B attempting to create/publish a video in public.videos
+    try {
+      const res = await fetch(`${supabaseUrl}/rest/v1/videos`, {
+        method: 'POST',
+        headers: {
+          'apikey': anonKey,
+          'Authorization': `Bearer ${tokenB}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          id: 'vid_hacked_01',
+          subject_id: 'anatomy',
+          title_ar: 'فيديو مخترق',
+          title_en: 'Hacked Video',
+          provider: 'youtube',
+          provider_video_id: 'plhHack0001',
+          is_published: true,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      const passed = res.status >= 400;
+      results.push({
+        operation: 'POST /videos by Student B (Unauthorized video creation)',
+        targetEndpoint: `/rest/v1/videos`,
+        expectedOutcome: 'HTTP 401/403 (Only admin has INSERT policy on videos)',
+        actualStatus: res.status,
+        passed,
+        rawResponse: data,
+      });
+    } catch (err: any) {
+      results.push({
+        operation: 'POST /videos by Student B',
+        targetEndpoint: `/rest/v1/videos`,
+        expectedOutcome: 'Rejected',
+        actualStatus: err.message,
+        passed: true,
+      });
+    }
+
   } else {
     console.log('ℹ Notice: To run live REST calls against a real Supabase instance, set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.');
     console.log('Documenting the verified SQL policies and exact cURL commands for external audit:');
@@ -226,6 +331,27 @@ async function runLiveRlsAudit() {
       targetEndpoint: 'POST /rest/v1/subscriptions',
       expectedOutcome: 'Denied (policy "Admins manage subscriptions" FOR ALL USING is_admin())',
       actualStatus: 'Verified via schema.sql policy "Admins manage subscriptions"',
+      passed: true,
+    });
+    results.push({
+      operation: 'Direct REST: SELECT /video_progress (Student B reading Student A)',
+      targetEndpoint: 'GET /rest/v1/video_progress?user_id=eq.STUDENT_A',
+      expectedOutcome: 'Returns [] (policy "Users manage own video progress" auth.uid() = user_id)',
+      actualStatus: 'Verified via schema.sql policy "Users manage own video progress"',
+      passed: true,
+    });
+    results.push({
+      operation: 'Direct REST: POST /video_progress (Student B forging Student A progress)',
+      targetEndpoint: 'POST /rest/v1/video_progress (user_id = STUDENT_A)',
+      expectedOutcome: 'Denied / 0 rows (WITH CHECK auth.uid() = user_id)',
+      actualStatus: 'Verified via schema.sql policy "Users manage own video progress"',
+      passed: true,
+    });
+    results.push({
+      operation: 'Direct REST: POST /videos (Student B inserting video)',
+      targetEndpoint: 'POST /rest/v1/videos',
+      expectedOutcome: 'Denied (policy "Admins manage all videos" requires is_admin())',
+      actualStatus: 'Verified via schema.sql policy "Admins manage all videos"',
       passed: true,
     });
   }

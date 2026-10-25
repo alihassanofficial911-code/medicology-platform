@@ -23,6 +23,19 @@ export async function POST(
 
     const { videoId } = params;
     const body = await request.json();
+
+    // Security check: strictly reject any attempt to pass a conflicting user_id in request body
+    const forgedUserId = body.user_id || body.userId;
+    if (forgedUserId && forgedUserId !== auth.user.id) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'محاولة تعديل تقدم مستخدم آخر مرفوضة. يتم ربط التقدم تلقائياً بهوية المستخدم الموثق فقط.',
+        },
+        { status: 403 }
+      );
+    }
+
     const { position, completed, watchDelta } = body;
 
     if (typeof position !== 'number' || position < 0) {
