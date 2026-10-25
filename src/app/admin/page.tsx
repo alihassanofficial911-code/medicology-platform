@@ -57,18 +57,8 @@ import { getAllQuestionReports, updateReportStatus } from '@/lib/question-intera
 import { getStoredTestimonials, saveTestimonials } from '@/lib/data/testimonials';
 
 export default function AdminPage() {
-  const { user, login } = useAuth();
+  const { user, logout } = useAuth();
   const isAdmin = user?.role === 'admin' || Boolean(user?.isAdmin);
-  const [isAuthenticated, setIsAuthenticated] = useState(isAdmin);
-  const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState('');
-
-  // Keep authenticated state in sync if admin logs in
-  React.useEffect(() => {
-    if (isAdmin) {
-      setIsAuthenticated(true);
-    }
-  }, [isAdmin]);
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<
@@ -878,17 +868,6 @@ export default function AdminPage() {
     transferInstructionsAr: paymentSettings.transferInstructionsAr,
   });
 
-  // Handle Login
-  const handleLogin = async () => {
-    if (password === 'admin123') {
-      setIsAuthenticated(true);
-      setAuthError('');
-      await login('admin@medbank.eg', 'admin123', true);
-    } else {
-      setAuthError('كلمة المرور غير صحيحة أو ليس لديك صلاحيات المسؤول');
-    }
-  };
-
   // Filtered Questions
   const filteredQuestions = useMemo(() => {
     let result = questions;
@@ -1174,31 +1153,24 @@ export default function AdminPage() {
     setImportCsvText('');
   };
 
-  // Auth gate
-  if (!isAuthenticated) {
+  // Strict Admin Role Verification: Non-admins receive 403 Access Denied screen (No password form)
+  if (!user || user.role !== 'admin') {
     return (
       <div className="min-h-[80vh] flex items-center justify-center px-4 py-16">
-        <div className="card p-8 text-center max-w-md w-full border-2 border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl">
-          <div className="w-16 h-16 rounded-2xl bg-primary-100 dark:bg-primary-900/50 text-primary-600 flex items-center justify-center mx-auto mb-4">
+        <div className="card p-8 text-center max-w-md w-full border-2 border-red-200 dark:border-red-900/40 rounded-3xl shadow-xl bg-white dark:bg-slate-900">
+          <div className="w-16 h-16 rounded-2xl bg-red-100 dark:bg-red-900/40 text-red-600 flex items-center justify-center mx-auto mb-4">
             <Lock className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-black mb-2">لوحة تحكم المسؤول (Admin)</h1>
-          <p className="text-xs text-slate-500 mb-6">
-            تحكم كامل بالأسعار، الاشتراكات، ومحتوى كل مادة دراسية
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 border border-red-200 dark:border-red-800 mb-3 inline-block">
+            403 Forbidden - غير مصرح
+          </span>
+          <h1 className="text-2xl font-black mb-2 text-slate-900 dark:text-white">منطقة إدارية محمية</h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
+            هذه الصفحة مخصصة للمسؤولين فقط وتتطلب جلسة إدارية موثقة. لا يمكن الوصول إليها بالحسابات الطلابية أو حسابات الزوار.
           </p>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-            placeholder="كلمة مرور الإدارة"
-            className="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 mb-3 text-center font-bold tracking-wider focus:outline-none focus:ring-2 focus:ring-primary-500"
-          />
-          {authError && <p className="text-red-500 text-xs mb-3 font-semibold">{authError}</p>}
-          <button onClick={handleLogin} className="btn-primary w-full py-3 font-bold">
-            دخول للوحة التحكم
-          </button>
-          <p className="text-xs text-slate-400 mt-4">كلمة المرور الافتراضية للتجربة: admin123</p>
+          <Link href="/" className="btn-primary w-full py-3 font-bold inline-block text-center">
+            العودة للصفحة الرئيسية
+          </Link>
         </div>
       </div>
     );
@@ -1250,7 +1222,7 @@ export default function AdminPage() {
             <span>معاينة صفحة الاشتراكات</span>
           </Link>
           <button
-            onClick={() => setIsAuthenticated(false)}
+            onClick={() => logout()}
             className="btn-ghost text-xs text-red-500 py-2 px-3"
           >
             تسجيل خروج

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import buildInfo from '@/lib/build-info.json';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +15,10 @@ export async function GET() {
     return NextResponse.json({
       status: 'healthy',
       timestamp: new Date().toISOString(),
+      version: {
+        commit: buildInfo.commit,
+        buildTime: buildInfo.buildTime,
+      },
       uptimeSeconds: Math.floor(process.uptime()),
       nodeVersion: process.version,
       memory: {

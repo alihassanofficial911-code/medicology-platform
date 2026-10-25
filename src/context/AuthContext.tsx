@@ -9,6 +9,7 @@ interface LoginResult {
   deviceLimitExceeded?: boolean;
   requiresReplacement?: boolean;
   switchLimitExceeded?: boolean;
+  requiresTotp?: boolean;
   currentActiveDevice?: DeviceSession;
   activeDevices?: DeviceSession[];
   message?: string;
@@ -19,7 +20,7 @@ interface AuthContextType {
   isLoggedIn: boolean;
   isAdmin: boolean;
   rateLimitState: { isBlocked: boolean; remainingSeconds: number };
-  login: (email: string, password: string, overrideDevice?: boolean) => Promise<LoginResult>;
+  login: (email: string, password: string, overrideDevice?: boolean, totpCode?: string) => Promise<LoginResult>;
   loginAsGuest: () => void;
   logout: () => void;
   updateProfile: (data: Partial<UserProfile>) => void;
@@ -134,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Real Server-Side Login
   const login = useCallback(
-    async (email: string, password: string, overrideDevice = false): Promise<LoginResult> => {
+    async (email: string, password: string, overrideDevice = false, totpCode?: string): Promise<LoginResult> => {
       const devId = getOrCreateDeviceId();
       const devName = detectDeviceName();
 
@@ -148,10 +149,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             deviceId: devId,
             deviceName: devName,
             overrideDevice,
+            totpCode,
           }),
         });
 
         const data = await res.json();
+
+        // 0. TOTP 2FA Verification Needed
+        if (data.requiresTotp) {
+          return {
+            success: false,
+            requiresTotp: true,
+            error: data.error,
+            message: data.message || 'رمز التحقق الثنائي (TOTP) مطلوب للمسؤول.',
+          };
+        }
 
         // 1. Rate Limit 429
         if (res.status === 429) {

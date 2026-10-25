@@ -19,6 +19,8 @@ function LoginForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [totpCode, setTotpCode] = useState('');
+  const [requiresTotp, setRequiresTotp] = useState(false);
   const [error, setError] = useState(urlError ? decodeURIComponent(urlError) : '');
   const [loading, setLoading] = useState(false);
 
@@ -71,10 +73,13 @@ function LoginForm() {
 
     setLoading(true);
     try {
-      const res = await login(email, password, overrideDevice);
+      const res = await login(email, password, overrideDevice, totpCode);
       if (res.success) {
         setShowReplacementModal(false);
         router.push(redirectPath);
+      } else if (res.requiresTotp) {
+        setRequiresTotp(true);
+        setError(res.error || res.message || 'يرجى إدخال رمز التحقق الثنائي (TOTP)');
       } else if (res.requiresReplacement) {
         // Active session on another device detected (Phase C2)
         setCurrentActiveDevice(res.currentActiveDevice || null);
@@ -249,6 +254,49 @@ function LoginForm() {
                 />
               </div>
             </div>
+
+            {/* TOTP 2FA Verification Field (Rendered when required for Admin) */}
+            {requiresTotp && (
+              <div className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 animate-fadeIn">
+                <label
+                  htmlFor="totpCode"
+                  className="block text-sm font-bold text-amber-900 dark:text-amber-200 mb-1.5"
+                >
+                  {language === 'ar' ? 'رمز التحقق الثنائي (TOTP)' : 'Two-Factor Auth Code'}
+                </label>
+                <p className="text-xs text-amber-700 dark:text-amber-300 mb-2">
+                  {language === 'ar'
+                    ? 'أدخل الرمز المكون من 6 أرقام من تطبيق Authenticator (مثل Google Authenticator)'
+                    : 'Enter the 6-digit code from your authenticator app'}
+                </p>
+                <div className="relative">
+                  <div
+                    className={`absolute inset-y-0 ${
+                      language === 'ar' ? 'right-0 pr-3' : 'left-0 pl-3'
+                    } flex items-center pointer-events-none`}
+                  >
+                    <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                  </div>
+                  <input
+                    id="totpCode"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={totpCode}
+                    onChange={(e) => {
+                      setTotpCode(e.target.value.replace(/\D/g, ''));
+                      setError('');
+                    }}
+                    placeholder="123456"
+                    className={`w-full ${
+                      language === 'ar' ? 'pr-10 pl-4' : 'pl-10 pr-4'
+                    } py-3 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 text-center text-lg font-mono font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-amber-500`}
+                    dir="ltr"
+                    autoFocus
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Login Button */}
             <button

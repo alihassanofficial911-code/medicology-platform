@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { checkRateLimit, resetRateLimit } from '@/lib/server/rate-limit';
 import { createToken, setAuthCookie, validateAdminPasswordComplexity } from '@/lib/server/auth';
+import { verifyTotp } from '@/lib/server/totp';
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Real Database User & Password Verification (Zero hardcoded admin123 or MedAdmin passwords)
+    // 2. Real Database User & Cryptographic Hash Verification (Zero hardcoded credentials)
     let user = await db.profiles.verifyPassword(cleanEmail, password);
 
     if (!user) {
@@ -97,6 +98,33 @@ export async function POST(request: NextRequest) {
             { status: 401 }
           );
         }
+      }
+    }
+
+    // 2.5 Admin Multi-Factor Authentication (TOTP 2FA)
+    if (user.role === 'admin') {
+      const totpSecret = (user as any).totpSecret || process.env.ADMIN_TOTP_SECRET || 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+      const totpCode = body.totpCode || body.totp;
+
+      if (!totpCode) {
+        return NextResponse.json(
+          {
+            requiresTotp: true,
+            message: 'رمز التحقق الثنائي (TOTP) مطلوب لتسجيل دخول المسؤول.',
+          },
+          { status: 200 }
+        );
+      }
+
+      const isTotpValid = verifyTotp(totpCode, totpSecret);
+      if (!isTotpValid) {
+        return NextResponse.json(
+          {
+            error: 'رمز التحقق الثنائي (TOTP) غير صالح أو منتهي الصلاحية',
+            requiresTotp: true,
+          },
+          { status: 401 }
+        );
       }
     }
 

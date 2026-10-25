@@ -96,4 +96,4 @@ npm start
 👉 **`http://localhost:3000`**
 
 لوحة تحكم الأدمن:
-👉 **`http://localhost:3000/admin`** (كلمة المرور: `admin123`)
+👉 **`http://localhost:3000/admin`** (تتطلب تسجيل الدخول بحساب مسؤول عبر `/login`)

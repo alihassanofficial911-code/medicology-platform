@@ -14,16 +14,16 @@ export function middleware(request: NextRequest) {
   const cspDirectives = [
     `default-src 'self'`,
     `script-src ${scriptDirectives}`,
-    `style-src 'self' 'unsafe-inline'`,
-    `img-src 'self' data: blob: https://i.ytimg.com`,
-    `font-src 'self' data:`,
+    `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
+    `img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com`,
+    `font-src 'self' data: https://fonts.gstatic.com`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `frame-ancestors 'none'`,
     `form-action 'self'`,
-    `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com`,
+    `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accept.paymob.com https://*.paymob.com`,
     `media-src 'self' blob: https://www.youtube-nocookie.com`,
-    `connect-src 'self' https://*.supabase.co https://*.sentry.io https://www.youtube.com https://www.youtube-nocookie.com https://*.google-analytics.com`,
+    `connect-src 'self' https://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://www.youtube.com https://www.youtube-nocookie.com https://accept.paymob.com https://*.paymob.com`,
   ];
 
   const contentSecurityPolicyHeaderValue = cspDirectives.join('; ');
