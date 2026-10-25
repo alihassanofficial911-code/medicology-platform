@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
       subjectId,
       chapterId,
       includeAnswers: true, // Admin can see answers & rationales
+      isAdmin: true,
     });
 
     return NextResponse.json({ success: true, questions, total });
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest) {
         reviewerTitle: body.reviewerTitle,
         allowPublicReviewerName: Boolean(body.allowPublicReviewerName),
         status: body.status || 'approved',
+        reviewedAt: body.reviewedAt,
         source: body.source,
       });
       if (!reviewed) {

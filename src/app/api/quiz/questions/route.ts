@@ -50,6 +50,7 @@ export async function GET(request: NextRequest) {
       limit,
       offset: 0,
       includeAnswers: false, // Strict content protection
+      isAdmin,
     });
 
     const response = NextResponse.json({

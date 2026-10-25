@@ -25,7 +25,7 @@ export interface Question {
   source?: string;
   reviewedBy?: string;
   reviewedAt?: string;
-  reviewStatus?: 'unreviewed' | 'pending' | 'approved';
+  reviewStatus?: 'unreviewed' | 'in_review' | 'approved' | 'pending';
   reviewerTitle?: string;
   allowPublicReviewerName?: boolean;
   totalAttempts?: number;

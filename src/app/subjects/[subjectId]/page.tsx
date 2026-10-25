@@ -327,9 +327,13 @@ export default function SubjectDetailPage() {
         {subject.chapters.map((chapter) => {
           const chapterQuestions = getQuestionsByChapter(subjectId, chapter.id);
           const chapterQCount = chapterQuestions.length;
-          const easyCount = chapterQuestions.filter((q) => q.difficulty === 'easy').length;
-          const mediumCount = chapterQuestions.filter((q) => q.difficulty === 'medium').length;
-          const hardCount = chapterQuestions.filter((q) => q.difficulty === 'hard').length;
+          const calibratedQuestions = chapterQuestions.filter(
+            (q) => q.difficultySource === 'calibrated' && (q.totalAttempts || 0) >= 30
+          );
+          const isCalibrated = calibratedQuestions.length > 0;
+          const easyCount = calibratedQuestions.filter((q) => (q.calibratedDifficulty || q.difficulty) === 'easy').length;
+          const mediumCount = calibratedQuestions.filter((q) => (q.calibratedDifficulty || q.difficulty) === 'medium').length;
+          const hardCount = calibratedQuestions.filter((q) => (q.calibratedDifficulty || q.difficulty) === 'hard').length;
 
           return (
             <div key={chapter.id} className="card p-5">
@@ -343,16 +347,26 @@ export default function SubjectDetailPage() {
                       {chapter.nameEn}
                     </p>
                   ) : null}
-                  <div className="flex gap-3 mt-2">
-                    <span className="text-xs bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full">
-                      {language === 'ar' ? `سهل: ${easyCount}` : `Easy: ${easyCount}`}
-                    </span>
-                    <span className="text-xs bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 px-2 py-0.5 rounded-full">
-                      {language === 'ar' ? `متوسط: ${mediumCount}` : `Medium: ${mediumCount}`}
-                    </span>
-                    <span className="text-xs bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 px-2 py-0.5 rounded-full">
-                      {language === 'ar' ? `صعب: ${hardCount}` : `Hard: ${hardCount}`}
-                    </span>
+                  <div className="flex flex-wrap gap-2 mt-2 items-center">
+                    {isCalibrated ? (
+                      <>
+                        <span className="text-xs bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full">
+                          {language === 'ar' ? `سهل (معاير): ${easyCount}` : `Easy (Calibrated): ${easyCount}`}
+                        </span>
+                        <span className="text-xs bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 px-2 py-0.5 rounded-full">
+                          {language === 'ar' ? `متوسط (معاير): ${mediumCount}` : `Medium (Calibrated): ${mediumCount}`}
+                        </span>
+                        <span className="text-xs bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 px-2 py-0.5 rounded-full">
+                          {language === 'ar' ? `صعب (معاير): ${hardCount}` : `Hard (Calibrated): ${hardCount}`}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-2.5 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
+                        {language === 'ar'
+                          ? 'صعوبة تقديرية (قيد المعايرة من محاولات الطلاب)'
+                          : 'Heuristic difficulty (under student calibration)'}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <div className="text-center px-4">

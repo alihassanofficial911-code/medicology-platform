@@ -282,14 +282,15 @@ export default function AdminPage() {
   });
   const [contentAuditLoading, setContentAuditLoading] = useState(false);
 
-  // Question Human Review State (Phase 7)
+  // Question Human Review State (Phase 7 & Content Integrity)
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
   const [reviewTargetQuestion, setReviewTargetQuestion] = useState<Question | null>(null);
   const [reviewFormData, setReviewFormData] = useState({
     reviewerName: '',
     reviewerTitle: 'استشاري / مدرس بكلية الطب',
     allowPublicReviewerName: true,
-    status: 'approved' as 'approved' | 'unreviewed',
+    status: 'approved' as 'approved' | 'in_review' | 'unreviewed',
+    reviewedAt: new Date().toISOString().split('T')[0],
     source: '',
   });
 
@@ -494,6 +495,7 @@ export default function AdminPage() {
       reviewerTitle: q.reviewerTitle || 'استشاري / مدرس بكلية الطب',
       allowPublicReviewerName: q.allowPublicReviewerName ?? true,
       status: (q.reviewStatus as any) || (q.reviewedBy ? 'approved' : 'unreviewed'),
+      reviewedAt: q.reviewedAt ? q.reviewedAt.split('T')[0] : new Date().toISOString().split('T')[0],
       source: q.source || '',
     });
     setIsReviewModalOpen(true);
@@ -513,6 +515,7 @@ export default function AdminPage() {
           reviewerTitle: reviewFormData.reviewerTitle,
           allowPublicReviewerName: reviewFormData.allowPublicReviewerName,
           status: reviewFormData.status,
+          reviewedAt: reviewFormData.reviewedAt,
           source: reviewFormData.source,
         }),
       });
@@ -525,7 +528,7 @@ export default function AdminPage() {
           allowPublicReviewerName: reviewFormData.allowPublicReviewerName,
           reviewStatus: reviewFormData.status,
           source: reviewFormData.source,
-          reviewedAt: new Date().toISOString(),
+          reviewedAt: reviewFormData.reviewedAt || new Date().toISOString(),
         });
       } else {
         alert(data.error || 'فشل حفظ المراجعة');
@@ -4323,6 +4326,30 @@ export default function AdminPage() {
                   placeholder="مثال: امتحانات قصر العيني 2024 / Davidson 24th ed"
                   className="input w-full py-2 px-3 text-xs rounded-xl"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">حالة المراجعة والنشر:</label>
+                  <select
+                    value={reviewFormData.status}
+                    onChange={(e) => setReviewFormData({ ...reviewFormData, status: e.target.value as any })}
+                    className="input w-full py-2 px-3 text-xs rounded-xl font-bold bg-white dark:bg-slate-900"
+                  >
+                    <option value="approved">✅ معتمد للنشر (Approved - يظهر للطلاب)</option>
+                    <option value="in_review">⏳ قيد المراجعة (In Review - محجوب عن الطلاب)</option>
+                    <option value="unreviewed">❌ غير مراجع (Unreviewed - محجوب عن الطلاب)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">تاريخ المراجعة الطبية:</label>
+                  <input
+                    type="date"
+                    value={reviewFormData.reviewedAt}
+                    onChange={(e) => setReviewFormData({ ...reviewFormData, reviewedAt: e.target.value })}
+                    className="input w-full py-2 px-3 text-xs rounded-xl"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800">

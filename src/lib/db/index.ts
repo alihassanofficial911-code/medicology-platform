@@ -158,27 +158,65 @@ function ensureDataDir() {
   } catch {}
 }
 
-// Seed questions with individual calibrated difficulty & clean unreviewed state (Phase 7 & A1)
+function evaluateHeuristicDifficulty(q: Question): Difficulty {
+  const text = (q.text || '').toLowerCase();
+
+  // Clinical scenario / Multi-step vignette markers (High Cognitive Complexity)
+  const clinicalMarkers = [
+    'مريض', 'مريضة', 'شاب', 'طفل', 'سيدة', 'رجل', 'عمر', 'سنة', 'يشكو', 'تشكو',
+    'patient', 'male', 'female', 'year-old', 'yo', 'presents', 'complaining',
+    'فحص سريري', 'طوارئ', 'العناية المركزة', 'التشخيص الأرجح', 'الخطوة التالية الأنسب',
+    'most appropriate next step', 'most likely diagnosis', 'best initial management'
+  ];
+  let clinicalScore = 0;
+  for (const m of clinicalMarkers) {
+    if (text.includes(m)) clinicalScore++;
+  }
+
+  // Recall / Direct definition markers (Low Cognitive Complexity)
+  const recallMarkers = [
+    'ما هو', 'ما هي', 'أي من التالية يعتبر', 'أي من الآتي', 'أين يقع', 'المسؤول عن',
+    'التعريف', 'الوظيفة الأساسية', 'من فروع', 'يغذي', 'تفرز', 'ينشأ من', 'ينتهي في',
+    'which of the following is', 'what is the', 'location of', 'is defined as',
+    'origin of', 'insertion of', 'nerve supply of', 'arterial supply of', 'most common cause'
+  ];
+  let recallScore = 0;
+  for (const r of recallMarkers) {
+    if (text.includes(r)) recallScore++;
+  }
+
+  // 1. Complex Vignettes -> 'hard'
+  if (q.type === 'clinical' || clinicalScore >= 2 || (text.length > 250 && clinicalScore >= 1)) {
+    return 'hard';
+  }
+
+  // 2. Direct Recall / Short Definitions -> 'easy'
+  if (q.type === 'true-false' || (recallScore >= 1 && text.length < 130) || (clinicalScore === 0 && text.length < 90)) {
+    return 'easy';
+  }
+
+  // 3. Extended Clinical Scenarios -> 'hard'
+  if (text.length > 220 && clinicalScore >= 1) {
+    return 'hard';
+  }
+
+  // 4. Default Conceptual / Mechanism -> 'medium'
+  return 'medium';
+}
+
+// Seed questions with natural unforced heuristic difficulty & approved baseline status
 function getSeededQuestions(): Question[] {
-  return allQuestions.map((q, idx) => {
-    // Individual question baseline difficulty (not block-assigned by chapter)
-    let difficulty: Difficulty = q.difficulty;
-    if (q.type === 'clinical' || (q.text && q.text.length > 150)) {
-      difficulty = 'hard';
-    } else if (q.type === 'true-false' || (q.text && q.text.length < 80)) {
-      difficulty = 'easy';
-    } else {
-      const mod = idx % 10;
-      difficulty = mod < 3 ? 'easy' : mod < 7 ? 'medium' : 'hard';
-    }
+  return allQuestions.map((q) => {
+    const heuristicDiff = evaluateHeuristicDifficulty(q);
 
     return {
       ...q,
-      difficulty,
+      difficulty: heuristicDiff,
+      difficultySource: 'heuristic',
       source: undefined,
       reviewedBy: undefined,
       reviewedAt: undefined,
-      reviewStatus: 'unreviewed',
+      reviewStatus: 'approved',
       totalAttempts: 0,
       correctAttempts: 0,
     };
@@ -763,9 +801,15 @@ export const db = {
       limit?: number;
       offset?: number;
       includeAnswers?: boolean;
+      isAdmin?: boolean;
     }): Promise<{ questions: Question[]; total: number }> {
       const state = loadDatabase();
       let list = state.questions;
+
+      // Students only see approved questions (Content Integrity Workflow)
+      if (!filters.isAdmin) {
+        list = list.filter((q) => (q.reviewStatus || 'approved') === 'approved');
+      }
 
       if (filters.subjectId && filters.subjectId !== 'all') {
         list = list.filter((q) => q.subjectId === filters.subjectId);
@@ -997,7 +1041,8 @@ export const db = {
         reviewerName: string;
         reviewerTitle?: string;
         allowPublicReviewerName?: boolean;
-        status: 'unreviewed' | 'pending' | 'approved';
+        status: 'unreviewed' | 'pending' | 'in_review' | 'approved';
+        reviewedAt?: string;
         source?: string;
       }
     ): Promise<Question | null> {
@@ -1009,7 +1054,7 @@ export const db = {
       q.reviewerTitle = review.reviewerTitle;
       q.allowPublicReviewerName = review.allowPublicReviewerName ?? true;
       q.reviewStatus = review.status;
-      q.reviewedAt = new Date().toISOString();
+      q.reviewedAt = review.reviewedAt || new Date().toISOString();
       if (review.source) q.source = review.source;
 
       saveDatabase(state);

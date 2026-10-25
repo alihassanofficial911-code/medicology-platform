@@ -11,12 +11,14 @@ import * as Sentry from '@sentry/nextjs';
 const EMAIL_REGEX = /[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/gi;
 const EGYPT_PHONE_REGEX = /(\+?20|0)?1[0125][0-9]{8}/g;
 const BEARER_AUTH_REGEX = /Bearer\s+([A-Za-z0-9_\-\.]+)/gi;
+const CREDIT_CARD_REGEX = /\b(?:\d[ -]*?){13,16}\b/g;
 
 function scrubPIIString(str: string): string {
   return str
     .replace(BEARER_AUTH_REGEX, 'Bearer [REDACTED_AUTH]')
     .replace(EMAIL_REGEX, '[REDACTED_EMAIL]')
-    .replace(EGYPT_PHONE_REGEX, '[REDACTED_PHONE]');
+    .replace(EGYPT_PHONE_REGEX, '[REDACTED_PHONE]')
+    .replace(CREDIT_CARD_REGEX, '[REDACTED_CARD]');
 }
 
 Sentry.init({

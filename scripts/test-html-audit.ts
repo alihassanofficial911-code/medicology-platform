@@ -139,6 +139,13 @@ async function runHTMLAudit() {
     );
   }
 
+  // 7. Audit /admin Protected Route
+  console.log('7. Auditing /admin Route for Complete Elimination of Password Gates...');
+  const adminHtml = await fetchHTML(`${BASE_URL}/admin`);
+  assert(!adminHtml.includes('admin123'), 'Admin Route Audit', 'Absence of "admin123" in live HTML', 'HTML contains "admin123"');
+  assert(!adminHtml.includes('الافتراضية للتجربة'), 'Admin Route Audit', 'Absence of "الافتراضية للتجربة" in live HTML', 'HTML contains default password text');
+  assert(adminHtml.includes('منطقة إدارية محمية') || adminHtml.includes('403'), 'Admin Route Audit', 'Displays 403 Forbidden screen to unauthenticated visitors', 'Did not display 403 Forbidden screen');
+
   // 4. Print Summary Table
   console.log('\n========================================================================');
   console.log('                       AUDIT TEST RESULTS                               ');
