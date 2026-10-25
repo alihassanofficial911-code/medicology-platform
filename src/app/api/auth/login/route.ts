@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { checkRateLimit, resetRateLimit } from '@/lib/server/rate-limit';
 import { createToken, setAuthCookie, validateAdminPasswordComplexity } from '@/lib/server/auth';
-import { verifyTotp } from '@/lib/server/totp';
+import {
+  verifyTotp,
+  verifyTotpWithReplayProtection,
+  verifyAndConsumeRecoveryCode,
+  checkTotpRateLimit,
+  resetTotpRateLimit,
+} from '@/lib/server/totp';
 
 export async function POST(request: NextRequest) {
   try {
@@ -101,10 +107,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2.5 Admin Multi-Factor Authentication (TOTP 2FA)
+    // 2.5 Admin Multi-Factor Authentication (TOTP 2FA + Replay Prevention + Dual Lockout)
     if (user.role === 'admin') {
-      const totpSecret = (user as any).totpSecret || process.env.ADMIN_TOTP_SECRET || 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
-      const totpCode = body.totpCode || body.totp;
+      const totpSecret =
+        (user as any).totpSecret || process.env.ADMIN_TOTP_SECRET || 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+      const totpCode = (body.totpCode || body.totp || body.recoveryCode || '').trim();
 
       if (!totpCode) {
         return NextResponse.json(
@@ -116,16 +123,69 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const isTotpValid = verifyTotp(totpCode, totpSecret);
-      if (!isTotpValid) {
+      // Check Dual Lockout (IP + Account compound key to prevent denial-of-service on legitimate admin)
+      const totpRateCheck = checkTotpRateLimit(cleanEmail, ip);
+      if (!totpRateCheck.allowed) {
         return NextResponse.json(
           {
-            error: 'رمز التحقق الثنائي (TOTP) غير صالح أو منتهي الصلاحية',
+            error: totpRateCheck.error,
+            blocked: true,
+            retryAfterSeconds: totpRateCheck.retryAfterSeconds,
+          },
+          { status: 429 }
+        );
+      }
+
+      let authSuccess = false;
+
+      // Check single-use recovery code if format matches (XXXX-XXXX)
+      const recoveryCodeHashes = (user as any).recoveryCodeHashes || [];
+      if (/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/.test(totpCode) && recoveryCodeHashes.length > 0) {
+        const recoveryResult = verifyAndConsumeRecoveryCode(totpCode, recoveryCodeHashes);
+        if (recoveryResult.valid) {
+          authSuccess = true;
+          await db.profiles.update(user.id, {
+            recoveryCodeHashes: recoveryResult.remainingHashes,
+          } as any);
+        }
+      }
+
+      // If not a recovery code, verify TOTP with strict replay attack protection
+      if (!authSuccess) {
+        const replayCheck = verifyTotpWithReplayProtection(
+          totpCode,
+          totpSecret,
+          (user as any).lastTotpStep || 0
+        );
+
+        if (replayCheck.valid && replayCheck.timeStep) {
+          authSuccess = true;
+          await db.profiles.update(user.id, {
+            lastTotpStep: replayCheck.timeStep,
+          } as any);
+        } else if (replayCheck.error === 'TOKEN_ALREADY_USED') {
+          return NextResponse.json(
+            {
+              error: 'تم استخدام هذا الرمز بالفعل. يرجى الانتظار 30 ثانية لتوليد رمز جديد.',
+              requiresTotp: true,
+            },
+            { status: 401 }
+          );
+        }
+      }
+
+      if (!authSuccess) {
+        return NextResponse.json(
+          {
+            error: 'رمز التحقق الثنائي (أو رمز الاسترداد) غير صالح أو منتهي الصلاحية',
             requiresTotp: true,
           },
           { status: 401 }
         );
       }
+
+      // Clear TOTP rate limit on successful authentication
+      resetTotpRateLimit(cleanEmail, ip);
     }
 
     // 3. Clear rate limit on successful authentication

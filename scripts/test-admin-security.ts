@@ -87,11 +87,13 @@ async function runSecurityAudit() {
   // 4. Test Live Endpoints (if server is reachable)
   console.log(`4. Testing Live API Endpoints at ${BASE_URL}...`);
   try {
-    const healthCheck = await fetch(`${BASE_URL}/api/health`, { signal: AbortSignal.timeout(2000) });
-    if (healthCheck.ok) {
-      const healthData = await healthCheck.json();
-      assert(Boolean(healthData.version?.commit), 'Health endpoint returns git commit hash');
-      assert(Boolean(healthData.version?.buildTime), 'Health endpoint returns build timestamp');
+    // 4.1 Minimal Public Health Response (Privacy & Zero Information Leakage)
+    const publicHealthCheck = await fetch(`${BASE_URL}/api/health`, { signal: AbortSignal.timeout(2000) });
+    if (publicHealthCheck.ok) {
+      const publicData = await publicHealthCheck.json();
+      assert(publicData.status === 'ok', 'Public /api/health returns { status: "ok" }');
+      assert(!publicData.version, 'Public /api/health strictly hides version & commit hash from anonymous visitors');
+      assert(!publicData.database, 'Public /api/health strictly hides database mode & student counts from anonymous visitors');
 
       // A: Reject admin123
       const loginRes = await fetch(`${BASE_URL}/api/auth/login`, {

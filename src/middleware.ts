@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
 
 export function middleware(request: NextRequest) {
   // Generate cryptographically random base64 nonce per request
@@ -23,7 +24,7 @@ export function middleware(request: NextRequest) {
     `form-action 'self'`,
     `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accept.paymob.com https://*.paymob.com`,
     `media-src 'self' blob: https://www.youtube-nocookie.com`,
-    `connect-src 'self' https://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://www.youtube.com https://www.youtube-nocookie.com https://accept.paymob.com https://*.paymob.com`,
+    `connect-src 'self' https://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io https://sentry.io https://www.youtube.com https://www.youtube-nocookie.com https://accept.paymob.com https://*.paymob.com`,
   ];
 
   const contentSecurityPolicyHeaderValue = cspDirectives.join('; ');
@@ -31,6 +32,78 @@ export function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('content-security-policy', contentSecurityPolicyHeaderValue);
+
+  // Server-Side Route Guard: Block non-admin access to /admin at the HTTP boundary
+  // Non-admins receive an immediate HTTP 403 response with ZERO admin client JS bundles transmitted.
+  if (request.nextUrl.pathname.startsWith('/admin')) {
+    const token =
+      request.cookies.get('med_token')?.value || request.cookies.get('sb-access-token')?.value;
+    let isAdmin = false;
+
+    if (token) {
+      try {
+        const parts = token.split('.');
+        if (parts.length === 3) {
+          const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+          const jwtSecret =
+            process.env.JWT_SECRET || 'med-bank-production-jwt-key-egypt-2026-secure';
+
+          if (payload.role === 'admin' && (!payload.exp || Date.now() / 1000 < payload.exp)) {
+            const expectedSig = crypto
+              .createHmac('sha256', jwtSecret)
+              .update(`${parts[0]}.${parts[1]}`)
+              .digest('base64url');
+
+            const sigBuf = Buffer.from(parts[2]);
+            const expBuf = Buffer.from(expectedSig);
+            if (sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)) {
+              isAdmin = true;
+            }
+          }
+        }
+      } catch {}
+    }
+
+    if (!isAdmin) {
+      return new NextResponse(
+        `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <title>403 Forbidden - منطقة إدارية محمية</title>
+  <meta name="robots" content="noindex, nofollow, nocache">
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+    .card { background: #1e293b; border: 1px solid rgba(239,68,68,0.3); border-radius: 1rem; padding: 2.5rem; max-width: 420px; text-align: center; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
+    .badge { background: rgba(239,68,68,0.2); color: #f87171; border-radius: 9999px; width: 4rem; height: 4rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; font-size: 1.5rem; font-weight: bold; border: 1px solid rgba(239,68,68,0.3); }
+    h1 { font-size: 1.25rem; margin: 0 0 0.75rem; font-weight: bold; }
+    p { font-size: 0.875rem; color: #94a3b8; line-height: 1.6; margin: 0 0 1.5rem; }
+    a { display: inline-block; background: #2563eb; color: #fff; padding: 0.625rem 1.25rem; border-radius: 0.75rem; text-decoration: none; font-size: 0.875rem; font-weight: bold; }
+    a:hover { background: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">403</div>
+    <h1>منطقة إدارية محمية (HTTP 403)</h1>
+    <p>غير مصرح بالوصول إلى لوحة التحكم الإدارية. يتطلب الدخول جلسة مسؤول موثقة وموقعة خادمياً مع التحقق الثنائي (TOTP).</p>
+    <a href="/login">تسجيل الدخول كمسؤول</a>
+  </div>
+</body>
+</html>`,
+        {
+          status: 403,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'X-Robots-Tag': 'noindex, nofollow, nocache',
+            'Content-Security-Policy': contentSecurityPolicyHeaderValue,
+            'X-Content-Type-Options': 'nosniff',
+            'X-Frame-Options': 'DENY',
+          },
+        }
+      );
+    }
+  }
 
   const response = NextResponse.next({
     request: {

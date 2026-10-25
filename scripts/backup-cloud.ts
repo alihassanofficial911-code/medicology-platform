@@ -20,9 +20,23 @@ function ensureDir(dir: string) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 }
 
-// AES-256-GCM Encryption Helper
-function encryptPayload(buffer: Buffer, keyString: string): { iv: string; authTag: string; encrypted: Buffer } {
-  const key = crypto.createHash('sha256').update(keyString).digest();
+// Memory-hard KDF (scrypt, RFC 7914) or direct 32-byte raw key
+function deriveEncryptionKey(passphraseOrKey: string, salt: Buffer): Buffer {
+  if (/^[0-9a-fA-F]{64}$/.test(passphraseOrKey)) {
+    return Buffer.from(passphraseOrKey, 'hex');
+  }
+  return crypto.scryptSync(passphraseOrKey, salt, 32, {
+    N: 32768,
+    r: 8,
+    p: 1,
+    maxmem: 64 * 1024 * 1024,
+  });
+}
+
+// AES-256-GCM Authenticated Encryption with scrypt Key Derivation
+function encryptPayload(buffer: Buffer, keyString: string): { salt: string; iv: string; authTag: string; encrypted: Buffer } {
+  const salt = crypto.randomBytes(16);
+  const key = deriveEncryptionKey(keyString, salt);
   const iv = crypto.randomBytes(12); // 96-bit IV for AES-GCM
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   
@@ -30,6 +44,7 @@ function encryptPayload(buffer: Buffer, keyString: string): { iv: string; authTa
   const authTag = cipher.getAuthTag();
 
   return {
+    salt: salt.toString('hex'),
     iv: iv.toString('hex'),
     authTag: authTag.toString('hex'),
     encrypted,
@@ -120,17 +135,19 @@ async function runCloudBackup() {
 
   // Encryption
   const encKey = process.env.BACKUP_ENCRYPTION_KEY || 'MED_QB_DEFAULT_SECURE_ENCRYPTION_KEY_2026';
-  const { iv, authTag, encrypted } = encryptPayload(rawContent, encKey);
+  const { salt, iv, authTag, encrypted } = encryptPayload(rawContent, encKey);
   const encSha256 = crypto.createHash('sha256').update(encrypted).digest('hex');
 
   // Manifest envelope
   const manifest = {
-    version: '2.0',
+    version: '3.0',
     timestamp: new Date().toISOString(),
     sourceType,
     rawSize: rawContent.length,
     rawSha256,
     cipher: 'aes-256-gcm',
+    kdf: 'scrypt-N32768-r8-p1',
+    salt,
     iv,
     authTag,
     encryptedSize: encrypted.length,

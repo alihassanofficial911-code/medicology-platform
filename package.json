@@ -7,7 +7,8 @@
     "build": "node scripts/generate-build-info.js && next build",
     "start": "next start",
     "predeploy": "npx tsx scripts/run-predeploy-checks.ts",
-    "lint": "next lint"
+    "lint": "next lint",
+    "check:env": "npx tsx scripts/check-env.ts"
   },
   "dependencies": {
     "@sentry/nextjs": "^11.9.0",

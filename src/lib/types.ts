@@ -363,6 +363,7 @@ export interface SiteSettings {
   maxDeviceSwitchesPerMonth: number;
   refundMaxQuestionsThreshold: number;
   maintenanceMode?: boolean;
+  questionVisibilityMode?: 'approved_only' | 'show_all_with_badge';
 }
 
 // ============================================

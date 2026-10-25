@@ -1,19 +1,42 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import buildInfo from '@/lib/build-info.json';
+import { authenticateRequest } from '@/lib/server/auth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const startTime = Date.now();
   try {
+    const auth = await authenticateRequest(request);
+    const isAdmin = auth?.user?.role === 'admin';
+
+    // 1. Minimal Public Health Response (Privacy & Information Security)
+    if (!isAdmin) {
+      return NextResponse.json({ status: 'ok' }, { status: 200 });
+    }
+
+    // 2. Admin-Only Detailed Telemetry & Operational Health
     const memory = process.memoryUsage();
     const siteSettings = await db.siteSettings.get();
     const questionsCount = (await db.questions.findMany({ limit: 1 })).total;
     const students = await db.profiles.getAllStudents();
 
+    const hasSupabaseUrl = Boolean(
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+        !process.env.NEXT_PUBLIC_SUPABASE_URL.includes('your-project')
+    );
+    const hasSupabaseKey = Boolean(
+      process.env.SUPABASE_SERVICE_ROLE_KEY &&
+        !process.env.SUPABASE_SERVICE_ROLE_KEY.includes('your-service')
+    );
+    const isSupabaseConfigured = hasSupabaseUrl && hasSupabaseKey;
+
+    const dbMode = isSupabaseConfigured ? 'supabase_postgres' : 'local_json';
+    const dbStatus = isSupabaseConfigured ? 'connected' : 'not_configured';
+
     return NextResponse.json({
-      status: 'healthy',
+      status: 'ok',
       timestamp: new Date().toISOString(),
       version: {
         commit: buildInfo.commit,
@@ -27,8 +50,9 @@ export async function GET() {
         heapTotalMb: Math.round((memory.heapTotal / (1024 * 1024)) * 100) / 100,
       },
       database: {
-        status: 'connected',
-        mode: process.env.NODE_ENV === 'production' ? 'supabase_postgres' : 'internal_json',
+        status: dbStatus,
+        mode: dbMode,
+        isConfigured: isSupabaseConfigured,
         totalQuestions: questionsCount,
         totalStudents: students.length,
       },
@@ -43,7 +67,6 @@ export async function GET() {
     return NextResponse.json(
       {
         status: 'degraded',
-        timestamp: new Date().toISOString(),
         error: error.message || 'Health check error',
         responseTimeMs: Date.now() - startTime,
       },

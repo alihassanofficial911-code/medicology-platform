@@ -33,16 +33,17 @@ async function testRestoreCycle() {
   const originalParsed = JSON.parse(originalRaw.toString('utf8'));
   console.log(`1. Source Database: ${originalParsed.questions?.length} questions, SHA-256: ${originalHash.substring(0, 16)}...`);
 
-  // 2. Encrypt using AES-256-GCM
+  // 2. Encrypt using AES-256-GCM with memory-hard scrypt KDF (or raw 32-byte key)
   const encKey = process.env.BACKUP_ENCRYPTION_KEY || 'MED_QB_DEFAULT_SECURE_ENCRYPTION_KEY_2026';
-  const keyBuffer = crypto.createHash('sha256').update(encKey).digest();
+  const salt = crypto.randomBytes(16);
+  const keyBuffer = crypto.scryptSync(encKey, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', keyBuffer, iv);
   const encrypted = Buffer.concat([cipher.update(originalRaw), cipher.final()]);
   const authTag = cipher.getAuthTag();
   const encryptedHash = crypto.createHash('sha256').update(encrypted).digest('hex');
 
-  console.log(`2. Encrypted with AES-256-GCM: ${(encrypted.length / 1024).toFixed(2)} KB, AuthTag: ${authTag.toString('hex')}`);
+  console.log(`2. Encrypted with AES-256-GCM + scrypt (N=32768, r=8): ${(encrypted.length / 1024).toFixed(2)} KB, AuthTag: ${authTag.toString('hex')}`);
 
   // 3. Simulate Disaster Recovery: Clean directory & Restore
   if (fs.existsSync(RESTORE_TARGET_DIR)) {
@@ -52,8 +53,9 @@ async function testRestoreCycle() {
 
   console.log(`3. Initiating Restoration into isolated disaster target: ${RESTORE_TARGET_DIR}...`);
 
-  // Decrypt
-  const decipher = crypto.createDecipheriv('aes-256-gcm', keyBuffer, iv);
+  // Decrypt using exact salt and scrypt KDF
+  const decipherKey = crypto.scryptSync(encKey, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  const decipher = crypto.createDecipheriv('aes-256-gcm', decipherKey, iv);
   decipher.setAuthTag(authTag);
   const decrypted = Buffer.concat([decipher.update(encrypted), decipher.final()]);
   const decryptedHash = crypto.createHash('sha256').update(decrypted).digest('hex');

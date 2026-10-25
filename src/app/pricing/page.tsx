@@ -816,7 +816,7 @@ export default function PricingPage() {
             </p>
 
             {/* Plan Summary */}
-            <div className="p-4 bg-primary-50 dark:bg-primary-950/40 rounded-2xl border border-primary-100 dark:border-primary-900/60 mb-6 flex justify-between items-center">
+            <div className="p-4 bg-primary-50 dark:bg-primary-950/40 rounded-2xl border border-primary-100 dark:border-primary-900/60 mb-4 flex justify-between items-center">
               <div>
                 <h4 className="font-bold text-sm text-slate-900 dark:text-white">
                   {checkoutPlan.title}
@@ -830,6 +830,21 @@ export default function PricingPage() {
                   {checkoutPlan.price}
                 </span>
                 <span className="text-xs font-bold text-slate-500 mx-1">{language === 'ar' ? 'ج.م' : 'EGP'}</span>
+              </div>
+            </div>
+
+            {/* Academic Transparency Alert Before Payment */}
+            <div className="mb-6 p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl flex items-start gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+              <span className="text-base leading-none">⚠️</span>
+              <div>
+                <strong className="block font-bold mb-0.5">
+                  {language === 'ar' ? 'تنبيه الشفافية الأكاديمية قبل الدفع:' : 'Academic Transparency Notice:'}
+                </strong>
+                <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                  {language === 'ar'
+                    ? 'يخضع بنك الأسئلة لمراجعة وتدقيق طبي دوري من أساتذة الطب. الأسئلة الموسومة بشارة "قيد المراجعة الطبية" متاحة للتدريب المسبق ولكنها قيد التدقيق النهائي قبل اعتمادها رسمياً.'
+                    : 'The question bank undergoes continuous medical peer review. Questions marked with "In Medical Review" are accessible for practice but are currently undergoing final faculty verification.'}
+                </p>
               </div>
             </div>
 

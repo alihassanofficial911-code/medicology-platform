@@ -197,7 +197,16 @@ export default function QuizSessionPage() {
       <div className="max-w-3xl mx-auto px-4 py-6">
         <div className="card p-6 mb-4 question-enter">
           {/* Badges */}
-          <div className="flex flex-wrap gap-2 mb-4">
+          <div className="flex flex-wrap gap-2 mb-4 items-center">
+            {currentQuestion.reviewStatus === 'approved' ? (
+              <span className="text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                {language === 'ar' ? '✅ معتمد طبياً' : '✅ Medically Approved'}
+              </span>
+            ) : (
+              <span className="text-xs px-2.5 py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                {language === 'ar' ? '⏳ قيد المراجعة الطبية' : '⏳ In Medical Review'}
+              </span>
+            )}
             <span
               title="صعوبة تقديرية أولية، تتم معايرتها تدريجياً عبر نسب إجابات الطلاب الحقيقية"
               className={`text-xs px-2.5 py-1 rounded-full font-medium ${getDifficultyColor(currentQuestion.difficulty)}`}

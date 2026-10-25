@@ -310,6 +310,7 @@ function getInitialDatabase(): DatabaseSchema {
       dailyAnswerLimitTrial: 20, // 20 answers/day for trial guests
       maxDeviceSwitchesPerMonth: 5, // Raised to 5 switches per 30 days
       refundMaxQuestionsThreshold: 100, // Max 100 answered questions for refund eligibility
+      questionVisibilityMode: 'show_all_with_badge', // 'approved_only' | 'show_all_with_badge'
     },
   };
 }
@@ -806,9 +807,12 @@ export const db = {
       const state = loadDatabase();
       let list = state.questions;
 
-      // Students only see approved questions (Content Integrity Workflow)
-      if (!filters.isAdmin) {
-        list = list.filter((q) => (q.reviewStatus || 'approved') === 'approved');
+      // Content Integrity Visibility Mode:
+      // 'approved_only': strictly hide unapproved questions from non-admins.
+      // 'show_all_with_badge': allow students to see all questions, with unapproved questions flagged with a clear badge.
+      const visibilityMode = state.siteSettings.questionVisibilityMode || 'show_all_with_badge';
+      if (!filters.isAdmin && visibilityMode === 'approved_only') {
+        list = list.filter((q) => q.reviewStatus === 'approved');
       }
 
       if (filters.subjectId && filters.subjectId !== 'all') {
@@ -836,6 +840,7 @@ export const db = {
           return {
             ...q,
             difficulty: q.calibratedDifficulty || q.difficulty,
+            reviewStatus: q.reviewStatus || 'unreviewed',
             source: isApprovedHumanReview ? q.source : undefined,
             reviewedBy: isApprovedHumanReview ? q.reviewedBy : undefined,
             reviewedAt: isApprovedHumanReview ? q.reviewedAt : undefined,
@@ -852,6 +857,7 @@ export const db = {
           correctAnswer: -1, // Hidden
           explanation: undefined, // Hidden until answered
           difficulty: q.calibratedDifficulty || q.difficulty,
+          reviewStatus: q.reviewStatus || 'unreviewed',
           reference: q.reference,
           university: q.university,
           year: q.year,

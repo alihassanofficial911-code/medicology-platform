@@ -300,10 +300,12 @@ export default function AdminPage() {
     academicClaimsVisible: boolean;
     sourcesSectionVisible: boolean;
     freeTrialQuestionsPerSubject: number;
+    questionVisibilityMode?: 'approved_only' | 'show_all_with_badge';
   }>({
     academicClaimsVisible: false, // Default false (Phase A1)
     sourcesSectionVisible: false, // Default false (Phase A1)
     freeTrialQuestionsPerSubject: 5,
+    questionVisibilityMode: 'show_all_with_badge',
   });
 
   // Forced Admin Password Change State (Phase A3)
@@ -643,6 +645,21 @@ export default function AdminPage() {
         body: JSON.stringify(updated),
       });
       showToast('تم حفظ إعدادات العرض في الموقع بنجاح');
+    } catch {
+      showToast('فشل حفظ الإعدادات');
+    }
+  };
+
+  const handleUpdateVisibilityMode = async (mode: 'approved_only' | 'show_all_with_badge') => {
+    const updated = { ...siteSettings, questionVisibilityMode: mode };
+    setSiteSettings(updated);
+    try {
+      await fetch('/api/admin/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated),
+      });
+      showToast(`تم تغيير سياسة ظهور الأسئلة إلى: ${mode === 'approved_only' ? 'المعتمد فقط' : 'إظهار الكل مع شارة التنبيه'}`);
     } catch {
       showToast('فشل حفظ الإعدادات');
     }
@@ -1836,6 +1853,46 @@ export default function AdminPage() {
                   >
                     {siteSettings.sourcesSectionVisible ? 'مفعّل ويظهر' : 'مخفي حالياً'}
                   </button>
+                </div>
+
+                <div className="md:col-span-2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <span>سياسة ظهور واعتماد الأسئلة للطلاب</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 font-normal">
+                          الشفافية الأكاديمية
+                        </span>
+                      </h4>
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        اختر ما إذا كان الطالب يرى فقط الأسئلة المعتمدة بشرياً، أم تتاح كافة الأسئلة مع شارة "قيد المراجعة الطبية" وتنبيه قبل الدفع:
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateVisibilityMode('approved_only')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          (siteSettings.questionVisibilityMode || 'show_all_with_badge') === 'approved_only'
+                            ? 'bg-primary-600 text-white shadow-sm'
+                            : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        إظهار المعتمد فقط (Approved Only)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateVisibilityMode('show_all_with_badge')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                          (siteSettings.questionVisibilityMode || 'show_all_with_badge') === 'show_all_with_badge'
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        إظهار الكل مع شارة "قيد المراجعة" + تنبيه الدفع
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>

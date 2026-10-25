@@ -477,11 +477,20 @@ async function runTests() {
   // Test 14: Health Check Endpoint (/api/health)
   // -------------------------------------------------------------
   console.log('\nTest 14: Health Check Endpoint (/api/health)');
-  const resHealth = await getHealth();
-  const healthData = await resHealth.json();
-  assert(resHealth.status === 200, 'GET /api/health returns 200 OK');
-  assert(healthData.status === 'healthy', 'Health check reports status = "healthy"');
-  assert(healthData.database?.totalQuestions >= 3200, `Health check reports total questions: ${healthData.database?.totalQuestions}`);
+  const reqHealthPublic = new NextRequest('http://localhost:3000/api/health');
+  const resHealthPublic = await getHealth(reqHealthPublic);
+  const publicData = await resHealthPublic.json();
+  assert(resHealthPublic.status === 200, 'GET /api/health (public) returns 200 OK');
+  assert(publicData.status === 'ok', 'Public health check reports status = "ok"');
+  assert(!publicData.database, 'Public health check strictly hides database details');
+
+  const reqHealthAdmin = new NextRequest('http://localhost:3000/api/health', {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  const resHealthAdmin = await getHealth(reqHealthAdmin);
+  const adminData = await resHealthAdmin.json();
+  assert(adminData.status === 'ok', 'Admin health check reports status = "ok"');
+  assert(adminData.database?.totalQuestions >= 3200, `Admin health check reports total questions: ${adminData.database?.totalQuestions}`);
 
   // -------------------------------------------------------------
   // Test 15: Production Startup Guard Check & Password Complexity
