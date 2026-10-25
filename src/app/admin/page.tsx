@@ -41,11 +41,15 @@ import {
   UserCheck,
   UserX,
   RotateCcw,
+  Video as VideoIcon,
+  Play,
+  ExternalLink,
 } from 'lucide-react';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
-import { Question, QuestionType, Difficulty, YearLevel, SubscriptionPlanType, QuestionReport, StudentTestimonial, RefundRequest } from '@/lib/types';
+import { Question, QuestionType, Difficulty, YearLevel, SubscriptionPlanType, QuestionReport, StudentTestimonial, RefundRequest, Video } from '@/lib/types';
+import { getVideoProvider } from '@/lib/video/providers';
 import { getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel } from '@/lib/utils';
 import { universities } from '@/lib/sample-data';
 import { getAllQuestionReports, updateReportStatus } from '@/lib/question-interactions';
@@ -67,8 +71,186 @@ export default function AdminPage() {
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'plans' | 'subscriptions' | 'codes' | 'content' | 'reports' | 'testimonials' | 'payments' | 'security' | 'refunds' | 'audit'
+    'overview' | 'plans' | 'subscriptions' | 'codes' | 'content' | 'reports' | 'testimonials' | 'payments' | 'security' | 'refunds' | 'audit' | 'videos'
   >('overview');
+
+  // Video Lectures Management State
+  const [adminVideos, setAdminVideos] = useState<Video[]>([]);
+  const [adminVideosLoading, setAdminVideosLoading] = useState(false);
+  const [videoSubjectFilter, setVideoSubjectFilter] = useState('all');
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
+  const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
+  const [videoFormError, setVideoFormError] = useState('');
+  const [videoFormSaving, setVideoFormSaving] = useState(false);
+  const [videoForm, setVideoForm] = useState({
+    urlOrId: '',
+    provider: 'youtube' as 'youtube' | 'bunny' | 'cloudflare',
+    titleAr: '',
+    titleEn: '',
+    subjectId: 'anatomy',
+    chapterId: '',
+    descriptionAr: '',
+    descriptionEn: '',
+    durationMinutes: 15,
+    isFreePreview: false,
+    isPublished: true,
+    transcriptAr: '',
+    transcriptEn: '',
+    thumbnailUrl: '',
+    displayOrder: 1,
+    linkedQuestionIds: [] as string[],
+  });
+
+  const fetchAdminVideos = async () => {
+    try {
+      setAdminVideosLoading(true);
+      const res = await fetch('/api/admin/videos');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          setAdminVideos(data.videos || []);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching admin videos:', err);
+    } finally {
+      setAdminVideosLoading(false);
+    }
+  };
+
+  const openCreateVideoModal = () => {
+    setEditingVideoId(null);
+    setVideoFormError('');
+    setVideoForm({
+      urlOrId: '',
+      provider: 'youtube',
+      titleAr: '',
+      titleEn: '',
+      subjectId: 'anatomy',
+      chapterId: '',
+      descriptionAr: '',
+      descriptionEn: '',
+      durationMinutes: 15,
+      isFreePreview: false,
+      isPublished: true,
+      transcriptAr: '',
+      transcriptEn: '',
+      thumbnailUrl: '',
+      displayOrder: adminVideos.length + 1,
+      linkedQuestionIds: [],
+    });
+    setIsVideoModalOpen(true);
+  };
+
+  const openEditVideoModal = (v: Video) => {
+    setEditingVideoId(v.id);
+    setVideoFormError('');
+    setVideoForm({
+      urlOrId: v.providerVideoId,
+      provider: v.provider,
+      titleAr: v.titleAr,
+      titleEn: v.titleEn,
+      subjectId: v.subjectId,
+      chapterId: v.chapterId || '',
+      descriptionAr: v.descriptionAr || '',
+      descriptionEn: v.descriptionEn || '',
+      durationMinutes: Math.ceil(v.durationSeconds / 60) || 10,
+      isFreePreview: Boolean(v.isFreePreview),
+      isPublished: Boolean(v.isPublished),
+      transcriptAr: v.transcriptAr || '',
+      transcriptEn: v.transcriptEn || '',
+      thumbnailUrl: v.thumbnailUrl || '',
+      displayOrder: v.displayOrder || 1,
+      linkedQuestionIds: v.linkedQuestionIds || [],
+    });
+    setIsVideoModalOpen(true);
+  };
+
+  const handleSaveVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVideoFormError('');
+
+    if (!videoForm.titleAr.trim() || !videoForm.titleEn.trim()) {
+      setVideoFormError('يرجى إدخال عنوان المحاضرة باللغتين العربية والإنجليزية');
+      return;
+    }
+
+    if (!videoForm.urlOrId.trim()) {
+      setVideoFormError('يرجى إدخال رابط يوتيوب أو المعرّف المكوّن من 11 خانة');
+      return;
+    }
+
+    const adapter = getVideoProvider(videoForm.provider);
+    const extractedId = adapter.extractVideoId(videoForm.urlOrId);
+
+    if (!extractedId || !adapter.isValidVideoId(extractedId)) {
+      setVideoFormError('معرّف يوتيوب غير صالح. يجب أن يتكون المعرّف من 11 خانة تماماً (مثال: dQw4w9WgXcQ).');
+      return;
+    }
+
+    try {
+      setVideoFormSaving(true);
+      const payload = {
+        urlOrId: videoForm.urlOrId,
+        provider: videoForm.provider,
+        titleAr: videoForm.titleAr,
+        titleEn: videoForm.titleEn,
+        subjectId: videoForm.subjectId,
+        chapterId: videoForm.chapterId || undefined,
+        descriptionAr: videoForm.descriptionAr || undefined,
+        descriptionEn: videoForm.descriptionEn || undefined,
+        durationSeconds: (Number(videoForm.durationMinutes) || 1) * 60,
+        isFreePreview: videoForm.isFreePreview,
+        isPublished: videoForm.isPublished,
+        transcriptAr: videoForm.transcriptAr || undefined,
+        transcriptEn: videoForm.transcriptEn || undefined,
+        thumbnailUrl: videoForm.thumbnailUrl || undefined,
+        displayOrder: Number(videoForm.displayOrder) || 1,
+        linkedQuestionIds: videoForm.linkedQuestionIds,
+      };
+
+      const url = editingVideoId ? `/api/admin/videos/${editingVideoId}` : '/api/admin/videos';
+      const method = editingVideoId ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setVideoFormError(data.error || 'حدث خطأ أثناء حفظ المحاضرة');
+        return;
+      }
+
+      setIsVideoModalOpen(false);
+      await fetchAdminVideos();
+    } catch (err: any) {
+      console.error(err);
+      setVideoFormError('فشل الاتصال بالخادم لحفظ المحاضرة');
+    } finally {
+      setVideoFormSaving(false);
+    }
+  };
+
+  const handleDeleteVideo = async (videoId: string, title: string) => {
+    if (!window.confirm(`هل أنت متأكد من حذف محاضرة "${title}"؟`)) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/admin/videos/${videoId}`, { method: 'DELETE' });
+      if (res.ok) {
+        setAdminVideos((prev) => prev.filter((v) => v.id !== videoId));
+      } else {
+        alert('تعذر حذف الفيديو');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('فشل الاتصال بالخادم لحذف الفيديو');
+    }
+  };
 
   // Security & Scraping Prevention State (Phase 1 & Pre-launch)
   const [securityData, setSecurityData] = useState<{ suspendedUsers: any[]; topConsumers: any[] }>({
@@ -1194,6 +1376,18 @@ export default function AdminPage() {
           >
             <Layers className="w-4 h-4 text-indigo-500" />
             <span>تدقيق الصعوبة والمحتوى ({contentAuditData.imbalancedChaptersCount})</span>
+          </button>
+
+          <button
+            onClick={() => { setActiveTab('videos'); fetchAdminVideos(); }}
+            className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${
+              activeTab === 'videos'
+                ? 'bg-rose-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <VideoIcon className="w-4 h-4 text-rose-500" />
+            <span>إدارة الفيديوهات والشروحات ({adminVideos.length})</span>
           </button>
         </div>
       </div>
@@ -2867,7 +3061,472 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+
+        {/* ======================================================== */}
+        {/* TAB: VIDEO LECTURES MANAGEMENT */}
+        {/* ======================================================== */}
+        {activeTab === 'videos' && (
+          <div className="space-y-6 animate-fade-in">
+            {/* Header and Controls */}
+            <div className="card p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <VideoIcon className="w-6 h-6 text-rose-600" />
+                    <h3 className="font-bold text-xl">إدارة محاضرات الفيديو والشروحات السريرية</h3>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    إدارة شروحات المواد عبر يوتيوب (فيديوهات غير مدرجة) مع تحكم كامل في الصلاحيات والمعاينات المجانية.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={openCreateVideoModal}
+                    className="btn-primary text-xs sm:text-sm font-bold flex items-center gap-2 px-4 py-2.5 shadow-md"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>إضافة فيديو جديد</span>
+                  </button>
+                  <button
+                    onClick={fetchAdminVideos}
+                    disabled={adminVideosLoading}
+                    className="btn-secondary text-xs sm:text-sm p-2.5"
+                    title="تحديث القائمة"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${adminVideosLoading ? 'animate-spin' : ''}`} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Mandatory Admin Warning Banner */}
+              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs sm:text-sm space-y-1 mb-4">
+                <div className="flex items-center gap-2 font-bold">
+                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                  <span>تنبيه إلزامي لإعدادات الفيديو في YouTube Studio:</span>
+                </div>
+                <ul className="list-disc list-inside space-y-0.5 text-xs text-amber-800 dark:text-amber-300 pr-2">
+                  <li>يجب ضبط مستوى الرؤية كـ <strong>(غير مدرج - Unlisted)</strong> حتى لا يظهر في البحث العام ليوتيوب.</li>
+                  <li>يجب تفعيل خيار <strong>(السماح بالتضمين - Allow embedding)</strong> ليعمل داخل المشغل.</li>
+                  <li>يجب ألا يكون الفيديو <strong>(مخصصاً للأطفال - Not made for kids)</strong> ليعمل مشغل IFrame بدون قيود.</li>
+                </ul>
+              </div>
+
+              {/* YouTube Technical Disclaimer */}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
+                ℹ️ <strong>إخلاء مسؤولية أمني:</strong> يقوم النظام بحفظ معرّف الفيديو (11 خانة) فقط وليس الرابط الكامل، ولا يرسله نهائياً في كود الصفحة للزوار أو غير المشتركين. يوتيوب حل استضافة اقتصادي وعالي السرعة في مصر، ولكنه لا يوفر تشفير DRM مانعاً للنسخ بنسبة 100%. التصميم مبني بـ Provider Adapter يسمح بالتحويل إلى Bunny Stream أو Cloudflare Stream مستقبلاً دون تعديل الواجهة.
+              </div>
+
+              {/* Subject Filter */}
+              <div className="flex items-center gap-3 pt-2">
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">تصفية حسب المادة:</label>
+                <select
+                  value={videoSubjectFilter}
+                  onChange={(e) => setVideoSubjectFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="all">كل المواد ({adminVideos.length})</option>
+                  {subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nameAr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Video List Table */}
+            <div className="card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
+                    <tr>
+                      <th className="py-3 px-4 font-bold">الترتيب</th>
+                      <th className="py-3 px-4 font-bold">المادة</th>
+                      <th className="py-3 px-4 font-bold">عنوان المحاضرة</th>
+                      <th className="py-3 px-4 font-bold">المزوّد والمعرّف</th>
+                      <th className="py-3 px-4 font-bold">المدة</th>
+                      <th className="py-3 px-4 font-bold">نوع الوصول</th>
+                      <th className="py-3 px-4 font-bold">حالة النشر</th>
+                      <th className="py-3 px-4 font-bold text-center">إجراءات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {adminVideos
+                      .filter((v) => videoSubjectFilter === 'all' || v.subjectId === videoSubjectFilter)
+                      .map((v) => {
+                        const subjectObj = subjects.find((s) => s.id === v.subjectId);
+                        return (
+                          <tr key={v.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
+                            <td className="py-3 px-4 font-mono font-bold text-slate-500">
+                              #{v.displayOrder || 1}
+                            </td>
+                            <td className="py-3 px-4 font-medium text-slate-800 dark:text-slate-200">
+                              {subjectObj ? subjectObj.nameAr : v.subjectId}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="font-bold text-slate-900 dark:text-white max-w-xs truncate">
+                                {v.titleAr}
+                              </div>
+                              <div className="text-[11px] text-slate-500 font-sans max-w-xs truncate">
+                                {v.titleEn}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 font-mono">
+                              <span className="inline-block px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                {v.provider}: {v.providerVideoId}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
+                              {Math.ceil(v.durationSeconds / 60)} دقيقة
+                            </td>
+                            <td className="py-3 px-4">
+                              {v.isFreePreview ? (
+                                <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                  معاينة مجانية
+                                </span>
+                              ) : (
+                                <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 dark:bg-primary-950/60 dark:text-primary-300 border border-primary-200 dark:border-primary-800">
+                                  مشمول بالاشتراك
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4">
+                              {v.isPublished ? (
+                                <span className="text-emerald-600 dark:text-emerald-400 font-bold">منشور ✅</span>
+                              ) : (
+                                <span className="text-amber-600 dark:text-amber-400 font-bold">مسودة ⏸️</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-center">
+                              <div className="flex items-center justify-center gap-1.5">
+                                <Link
+                                  href={`/videos/${v.id}`}
+                                  target="_blank"
+                                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-primary-600"
+                                  title="معاينة في الموقع"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </Link>
+                                <button
+                                  onClick={() => openEditVideoModal(v)}
+                                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
+                                  title="تعديل المحاضرة"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteVideo(v.id, v.titleAr)}
+                                  className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600"
+                                  title="حذف المحاضرة"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+
+              {adminVideos.length === 0 && !adminVideosLoading && (
+                <div className="p-8 text-center text-slate-500">
+                  لا توجد محاضرات فيديو مضافة حالياً. اضغط &quot;إضافة فيديو جديد&quot; للبدء.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* ======================================================== */}
+      {/* MODAL: ADD / EDIT VIDEO LECTURE */}
+      {/* ======================================================== */}
+      {isVideoModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setIsVideoModalOpen(false)}
+              className="absolute top-5 left-5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <VideoIcon className="w-6 h-6 text-rose-600" />
+              <span>{editingVideoId ? '✏️ تعديل محاضرة الفيديو' : '➕ إضافة محاضرة فيديو جديدة'}</span>
+            </h3>
+
+            {/* Mandatory Warning Banner */}
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs mb-5 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold">
+                <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                <span>شروط يوتيوب لعمل المشغل بسلاسة:</span>
+              </div>
+              <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                تأكد في YouTube Studio من ضبط الفيديو كـ <strong>(غير مدرج - Unlisted)</strong>، وتفعيل <strong>(السماح بالتضمين - Allow embedding)</strong>، وألا يكون مخصصاً للأطفال.
+              </p>
+            </div>
+
+            {videoFormError && (
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs mb-4">
+                {videoFormError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveVideo} className="space-y-4 text-xs sm:text-sm">
+              {/* URL or Video ID with Real-Time Extractor & Live Preview */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                <label className="block font-bold text-slate-800 dark:text-slate-200">
+                  رابط يوتيوب أو المعرّف (يدعم youtu.be, watch?v=, embed, shorts أو 11 خانة):
+                </label>
+                <input
+                  type="text"
+                  value={videoForm.urlOrId}
+                  onChange={(e) => setVideoForm({ ...videoForm, urlOrId: e.target.value })}
+                  placeholder="https://www.youtube.com/watch?v=dQw4w9WgXcQ أو dQw4w9WgXcQ"
+                  dir="ltr"
+                  className="input-field w-full font-mono text-xs"
+                  required
+                />
+
+                {/* Real-time Extractor Status */}
+                {(() => {
+                  const adapter = getVideoProvider(videoForm.provider);
+                  const extracted = adapter.extractVideoId(videoForm.urlOrId);
+                  const isValid = extracted ? adapter.isValidVideoId(extracted) : false;
+
+                  if (!videoForm.urlOrId.trim()) return null;
+
+                  return (
+                    <div className="space-y-3 pt-1">
+                      <div className="flex items-center justify-between text-xs font-mono">
+                        <span>
+                          المعرّف المستخرج:{' '}
+                          <strong className={isValid ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}>
+                            {extracted || 'غير صالح'}
+                          </strong>
+                        </span>
+                        <span>
+                          {isValid ? (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-bold">صيغة صحيحة (11 خانة) ✅</span>
+                          ) : (
+                            <span className="text-red-500 font-bold">صيغة غير صحيحة ❌</span>
+                          )}
+                        </span>
+                      </div>
+
+                      {/* Live Preview IFrame */}
+                      {isValid && extracted && (
+                        <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-slate-700 shadow-md">
+                          <iframe
+                            src={`https://www.youtube-nocookie.com/embed/${extracted}?rel=0&modestbranding=1`}
+                            title="Admin Preview"
+                            className="w-full h-full border-0"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Title Ar & En */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">عنوان المحاضرة (بالعربية):</label>
+                  <input
+                    type="text"
+                    value={videoForm.titleAr}
+                    onChange={(e) => setVideoForm({ ...videoForm, titleAr: e.target.value })}
+                    placeholder="مثال: تشريح الضفيرة العضدية"
+                    className="input-field w-full"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">عنوان المحاضرة (بالإنجليزية):</label>
+                  <input
+                    type="text"
+                    value={videoForm.titleEn}
+                    onChange={(e) => setVideoForm({ ...videoForm, titleEn: e.target.value })}
+                    placeholder="e.g. Brachial Plexus Clinical Anatomy"
+                    className="input-field w-full font-sans"
+                    dir="ltr"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Subject & Chapter */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">المادة الطبية:</label>
+                  <select
+                    value={videoForm.subjectId}
+                    onChange={(e) => {
+                      const subj = subjects.find((s) => s.id === e.target.value);
+                      setVideoForm({
+                        ...videoForm,
+                        subjectId: e.target.value,
+                        chapterId: subj && subj.chapters.length > 0 ? subj.chapters[0].id : '',
+                      });
+                    }}
+                    className="input-field w-full"
+                  >
+                    {subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nameAr} ({s.nameEn})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">الباب / الفصل (اختياري):</label>
+                  <select
+                    value={videoForm.chapterId}
+                    onChange={(e) => setVideoForm({ ...videoForm, chapterId: e.target.value })}
+                    className="input-field w-full"
+                  >
+                    <option value="">بدون باب محدد (المادة كاملة)</option>
+                    {subjects
+                      .find((s) => s.id === videoForm.subjectId)
+                      ?.chapters.map((ch) => (
+                        <option key={ch.id} value={ch.id}>
+                          {ch.nameAr}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Duration & Order */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">المدة التقديرية (بالدقائق):</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="300"
+                    value={videoForm.durationMinutes}
+                    onChange={(e) => setVideoForm({ ...videoForm, durationMinutes: parseInt(e.target.value) || 1 })}
+                    className="input-field w-full"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">ترتيب العرض:</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={videoForm.displayOrder}
+                    onChange={(e) => setVideoForm({ ...videoForm, displayOrder: parseInt(e.target.value) || 1 })}
+                    className="input-field w-full"
+                  />
+                </div>
+              </div>
+
+              {/* Checkboxes: Free Preview & Published */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={videoForm.isFreePreview}
+                    onChange={(e) => setVideoForm({ ...videoForm, isFreePreview: e.target.checked })}
+                    className="w-4 h-4 rounded text-primary-600"
+                  />
+                  <div>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">معاينة مجانية (Free Preview)</span>
+                    <p className="text-[11px] text-slate-500">متاحة لجميع الطلاب والزوار بدون اشتراك</p>
+                  </div>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={videoForm.isPublished}
+                    onChange={(e) => setVideoForm({ ...videoForm, isPublished: e.target.checked })}
+                    className="w-4 h-4 rounded text-primary-600"
+                  />
+                  <div>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">نشر المحاضرة (Published)</span>
+                    <p className="text-[11px] text-slate-500">تظهر للطلاب في قائمة المحاضرات</p>
+                  </div>
+                </label>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block font-semibold mb-1">الوصف السريري للمحاضرة:</label>
+                <textarea
+                  rows={2}
+                  value={videoForm.descriptionAr}
+                  onChange={(e) => setVideoForm({ ...videoForm, descriptionAr: e.target.value })}
+                  placeholder="نبذة عن النقاط السريرية الأساسية المشروحة في الفيديو..."
+                  className="input-field w-full"
+                />
+              </div>
+
+              {/* Arabic Transcript */}
+              <div>
+                <label className="block font-semibold mb-1">التفريغ النصي للشرح الطبي (Transcript):</label>
+                <textarea
+                  rows={4}
+                  value={videoForm.transcriptAr}
+                  onChange={(e) => setVideoForm({ ...videoForm, transcriptAr: e.target.value })}
+                  placeholder="أدخل نص المحاضرة أو النقاط المفتاحية والتفريغ الطبي..."
+                  className="input-field w-full leading-relaxed"
+                />
+              </div>
+
+              {/* Custom Thumbnail URL */}
+              <div>
+                <label className="block font-semibold mb-1">
+                  رابط صورة البوستر المخصص (Custom Thumbnail URL):
+                </label>
+                <input
+                  type="text"
+                  value={videoForm.thumbnailUrl}
+                  onChange={(e) => setVideoForm({ ...videoForm, thumbnailUrl: e.target.value })}
+                  placeholder="/images/video-placeholders/custom.svg (يحمي معرّف يوتيوب من التسريب)"
+                  className="input-field w-full font-mono text-xs"
+                  dir="ltr"
+                />
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  استخدام بوستر مخصص يمنع المتصفح من طلب صور img.youtube.com التي تكشف معرّف الفيديو في الشبكة لغير المشتركين.
+                </p>
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setIsVideoModalOpen(false)}
+                  className="btn-secondary px-5 py-2"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  disabled={videoFormSaving}
+                  className="btn-primary px-6 py-2 font-bold flex items-center gap-2"
+                >
+                  {videoFormSaving ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  <span>{editingVideoId ? 'حفظ التعديلات' : 'إضافة المحاضرة'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ======================================================== */}
       {/* MODAL: ADD / EDIT QUESTION */}

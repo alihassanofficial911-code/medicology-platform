@@ -1,0 +1,127 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAdminRequest } from '@/lib/server/auth';
+import { db } from '@/lib/db';
+import { getVideoProvider } from '@/lib/video/providers';
+import { VideoProvider } from '@/lib/types';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Admin Videos API
+ * GET /api/admin/videos - List all videos including drafts
+ * POST /api/admin/videos - Create new video with automatic URL parsing & validation
+ */
+export async function GET(request: NextRequest) {
+  try {
+    const adminAuth = await requireAdminRequest(request);
+    if (!adminAuth) {
+      return NextResponse.json({ error: 'غير مصرح لك بالوصول لإدارة الفيديوهات' }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const subjectId = searchParams.get('subjectId') || undefined;
+    const chapterId = searchParams.get('chapterId') || undefined;
+
+    const videos = await db.videos.getAll({
+      subjectId,
+      chapterId,
+      publishedOnly: false, // Admin sees everything
+    });
+
+    return NextResponse.json({
+      success: true,
+      videos,
+      total: videos.length,
+    });
+  } catch (error: any) {
+    console.error('Error fetching admin videos:', error);
+    return NextResponse.json({ error: 'فشل جلب قائمة الفيديوهات الإدارية' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const adminAuth = await requireAdminRequest(request);
+    if (!adminAuth) {
+      return NextResponse.json({ error: 'غير مصرح لك بإضافة فيديوهات' }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const {
+      urlOrId,
+      provider = 'youtube',
+      titleAr,
+      titleEn,
+      subjectId,
+      chapterId,
+      descriptionAr,
+      descriptionEn,
+      durationSeconds = 0,
+      isFreePreview = false,
+      isPublished = true,
+      linkedQuestionIds = [],
+      transcriptAr,
+      transcriptEn,
+      thumbnailUrl,
+      displayOrder = 0,
+    } = body;
+
+    if (!titleAr || !titleEn || !subjectId) {
+      return NextResponse.json(
+        { error: 'العنوان بالعربية والإنجليزية والمادة حقول إلزامية' },
+        { status: 400 }
+      );
+    }
+
+    if (!urlOrId) {
+      return NextResponse.json(
+        { error: 'رابط الفيديو أو المعرّف مطلوب' },
+        { status: 400 }
+      );
+    }
+
+    const adapter = getVideoProvider(provider as VideoProvider);
+    const extractedId = adapter.extractVideoId(urlOrId);
+
+    if (!extractedId || !adapter.isValidVideoId(extractedId)) {
+      return NextResponse.json(
+        {
+          error:
+            provider === 'youtube'
+              ? 'صيغة رابط أو معرّف يوتيوب غير صالحة. يجب أن يتكون المعرّف من 11 خانة (مثل dQw4w9WgXcQ).'
+              : 'معرّف الفيديو غير صالح للمزوّد المختار.',
+        },
+        { status: 400 }
+      );
+    }
+
+    // Save only extracted 11-char ID, never the raw full URL
+    const newVideo = await db.videos.create({
+      subjectId,
+      chapterId: chapterId || undefined,
+      titleAr: titleAr.trim(),
+      titleEn: titleEn.trim(),
+      descriptionAr: descriptionAr?.trim() || undefined,
+      descriptionEn: descriptionEn?.trim() || undefined,
+      provider: provider as VideoProvider,
+      providerVideoId: extractedId, // STRICT: Clean 11-char ID only
+      thumbnailUrl: thumbnailUrl?.trim() || undefined,
+      durationSeconds: Number(durationSeconds) || 0,
+      displayOrder: Number(displayOrder) || 0,
+      isFreePreview: Boolean(isFreePreview),
+      isPublished: Boolean(isPublished),
+      linkedQuestionIds: Array.isArray(linkedQuestionIds) ? linkedQuestionIds : [],
+      transcriptAr: transcriptAr?.trim() || undefined,
+      transcriptEn: transcriptEn?.trim() || undefined,
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: 'تم إضافة المحاضرة بنجاح!',
+      video: newVideo,
+    });
+  } catch (error: any) {
+    console.error('Error creating video:', error);
+    return NextResponse.json({ error: 'فشل حفظ المحاضرة الجديدة' }, { status: 500 });
+  }
+}

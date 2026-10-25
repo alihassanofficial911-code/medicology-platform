@@ -250,6 +250,47 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- ------------------------------------------------------------------------------
+-- 16. VIDEOS TABLE (Clinical & Academic Video Lectures with Multi-provider support)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.videos (
+    id TEXT PRIMARY KEY,
+    subject_id TEXT NOT NULL REFERENCES public.subjects(id) ON DELETE CASCADE,
+    chapter_id TEXT REFERENCES public.chapters(id) ON DELETE SET NULL,
+    title_ar TEXT NOT NULL,
+    title_en TEXT NOT NULL,
+    description_ar TEXT,
+    description_en TEXT,
+    provider TEXT NOT NULL DEFAULT 'youtube' CHECK (provider IN ('youtube', 'bunny', 'cloudflare')),
+    provider_video_id TEXT NOT NULL,
+    thumbnail_url TEXT,
+    transcript_ar TEXT,
+    transcript_en TEXT,
+    duration_seconds INTEGER DEFAULT 0,
+    display_order INTEGER DEFAULT 0,
+    is_free_preview BOOLEAN DEFAULT FALSE,
+    is_published BOOLEAN DEFAULT TRUE,
+    linked_question_ids JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ------------------------------------------------------------------------------
+-- 17. VIDEO PROGRESS TABLE (Resume position & completion tracking per student)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.video_progress (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    video_id TEXT NOT NULL REFERENCES public.videos(id) ON DELETE CASCADE,
+    last_position_seconds INTEGER DEFAULT 0,
+    completed BOOLEAN DEFAULT FALSE,
+    completed_at TIMESTAMPTZ,
+    total_watch_seconds INTEGER DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (user_id, video_id)
+);
+
 -- ==============================================================================
 -- INDEXES FOR MAXIMUM QUERY PERFORMANCE
 -- ==============================================================================
@@ -261,6 +302,8 @@ CREATE INDEX IF NOT EXISTS idx_mistakes_due ON public.mistakes(user_id, next_rev
 CREATE INDEX IF NOT EXISTS idx_subscriptions_user_status ON public.subscriptions(user_id, status);
 CREATE INDEX IF NOT EXISTS idx_devices_user ON public.devices(user_id);
 CREATE INDEX IF NOT EXISTS idx_payments_status ON public.payments(status);
+CREATE INDEX IF NOT EXISTS idx_videos_subject ON public.videos(subject_id);
+CREATE INDEX IF NOT EXISTS idx_video_progress_user ON public.video_progress(user_id);
 
 -- ==============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
@@ -281,6 +324,8 @@ ALTER TABLE public.redemptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.testimonials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.site_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.videos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.video_progress ENABLE ROW LEVEL SECURITY;
 
 -- Helper function to check if current user is admin
 CREATE OR REPLACE FUNCTION public.is_admin()
@@ -402,6 +447,17 @@ CREATE POLICY "Public read site settings" ON public.site_settings
 
 CREATE POLICY "Admins update site settings" ON public.site_settings
     FOR ALL USING (public.is_admin());
+
+-- Videos (Published videos viewable by all, admins manage all)
+CREATE POLICY "Public can view published videos" ON public.videos
+    FOR SELECT USING (is_published = TRUE OR public.is_admin());
+
+CREATE POLICY "Admins manage all videos" ON public.videos
+    FOR ALL USING (public.is_admin());
+
+-- Video Progress (Students manage their own progress, admins can view)
+CREATE POLICY "Users manage own video progress" ON public.video_progress
+    FOR ALL USING (auth.uid() = user_id OR public.is_admin());
 
 -- Initial Default Site Settings (Hidden by default until verified real data is configured)
 INSERT INTO public.site_settings (key, value)

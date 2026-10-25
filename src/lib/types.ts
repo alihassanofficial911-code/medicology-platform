@@ -365,3 +365,67 @@ export interface SiteSettings {
   maintenanceMode?: boolean;
 }
 
+// ============================================
+// نظام محاضرات الفيديو التفاعلية (Video System)
+// ============================================
+
+export type VideoProvider = 'youtube' | 'bunny' | 'cloudflare';
+
+export interface Video {
+  id: string;
+  subjectId: string;
+  chapterId?: string;
+  titleAr: string;
+  titleEn: string;
+  descriptionAr?: string;
+  descriptionEn?: string;
+  provider: VideoProvider;
+  providerVideoId: string; // 11-char ID for YouTube
+  thumbnailUrl?: string; // Custom thumbnail (keeps provider ID hidden)
+  transcriptAr?: string;
+  transcriptEn?: string;
+  durationSeconds: number;
+  displayOrder: number;
+  isFreePreview: boolean; // Accessible for trial students / visitors
+  isPublished: boolean;
+  linkedQuestionIds?: string[]; // IDs of questions linked to this lecture
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface VideoProgress {
+  id: string;
+  userId: string;
+  videoId: string;
+  lastPositionSeconds: number;
+  completed: boolean;
+  completedAt?: string;
+  totalWatchSeconds: number;
+  updatedAt: string;
+}
+
+export interface PublicVideoInfo {
+  id: string;
+  subjectId: string;
+  chapterId?: string;
+  titleAr: string;
+  titleEn: string;
+  descriptionAr?: string;
+  descriptionEn?: string;
+  provider: VideoProvider;
+  thumbnailUrl?: string;
+  durationSeconds: number;
+  displayOrder: number;
+  isFreePreview: boolean;
+  isPublished: boolean;
+  linkedQuestionIds?: string[];
+  providerVideoId?: string | null; // Withheld from non-subscribers unless isFreePreview is true
+  hasAccess?: boolean;
+  userProgress?: {
+    lastPositionSeconds: number;
+    completed: boolean;
+    totalWatchSeconds?: number;
+  };
+}
+
+

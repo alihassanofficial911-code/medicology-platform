@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { BookOpen, ClipboardCheck, Settings2, ChevronDown, ChevronUp, Sparkles, Lock, CheckCircle2 } from 'lucide-react';
+import { BookOpen, ClipboardCheck, Settings2, ChevronDown, ChevronUp, Sparkles, Lock, CheckCircle2, Play, Video as VideoIcon, Clock } from 'lucide-react';
 import { getDifficultyLabel, getFromStorage } from '@/lib/utils';
 import ProgressBar from '@/components/ui/ProgressBar';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { PublicVideoInfo } from '@/lib/types';
+import { placeholderVideos } from '@/lib/video/sample-videos';
 
 export default function SubjectDetailPage() {
   const params = useParams();
@@ -27,6 +29,40 @@ export default function SubjectDetailPage() {
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('all');
   const [selectedCount, setSelectedCount] = useState<number>(10);
   const [selectedMode, setSelectedMode] = useState<'practice' | 'exam'>('practice');
+  const [subjectVideos, setSubjectVideos] = useState<PublicVideoInfo[]>(() =>
+    placeholderVideos
+      .filter((v) => v.subjectId === subjectId && v.isPublished)
+      .map((v) => ({
+        ...v,
+        providerVideoId: v.isFreePreview ? v.providerVideoId : null,
+        hasAccess: v.isFreePreview,
+      }))
+  );
+  const [loadingVideos, setLoadingVideos] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchVideos() {
+      try {
+        setLoadingVideos(true);
+        const res = await fetch(`/api/videos?subjectId=${subjectId}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && isMounted) {
+            setSubjectVideos(data.videos || []);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching subject videos:', err);
+      } finally {
+        if (isMounted) setLoadingVideos(false);
+      }
+    }
+    fetchVideos();
+    return () => {
+      isMounted = false;
+    };
+  }, [subjectId]);
 
   if (!subject) {
     return (
@@ -202,6 +238,86 @@ export default function SubjectDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Video Lectures Section */}
+      {subjectVideos.length > 0 && (
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-bold flex items-center gap-2">
+              <VideoIcon className="w-5 h-5 text-primary-600" />
+              {language === 'ar' ? '🎥 شروحات ومحاضرات الفيديو السريرية' : '🎥 Clinical Video Lectures'}
+            </h2>
+            <span className="text-xs text-slate-500 font-medium">
+              {subjectVideos.length} {language === 'ar' ? 'محاضرة متاحة' : 'lectures available'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {subjectVideos.map((vid) => (
+              <div
+                key={vid.id}
+                className="card p-4 sm:p-5 flex flex-col justify-between hover:border-primary-400 dark:hover:border-primary-600 transition-all group"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    {vid.isFreePreview ? (
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        {language === 'ar' ? 'معاينة مجانية' : 'Free Preview'}
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300 border border-primary-200 dark:border-primary-800">
+                        {language === 'ar' ? 'مشمول بالاشتراك' : 'Subscribed'}
+                      </span>
+                    )}
+
+                    <span className="flex items-center gap-1 text-xs text-slate-500">
+                      <Clock className="w-3.5 h-3.5" />
+                      {Math.ceil(vid.durationSeconds / 60)} {language === 'ar' ? 'دقيقة' : 'min'}
+                    </span>
+                  </div>
+
+                  <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover:text-primary-600 transition-colors line-clamp-2 mb-1">
+                    {language === 'ar' ? vid.titleAr : vid.titleEn}
+                  </h3>
+
+                  {vid.descriptionAr && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3">
+                      {language === 'ar' ? vid.descriptionAr : vid.descriptionEn}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                  {vid.userProgress?.completed ? (
+                    <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {language === 'ar' ? 'مكتمل' : 'Completed'}
+                    </span>
+                  ) : vid.userProgress?.lastPositionSeconds ? (
+                    <span className="text-xs text-slate-500">
+                      {language === 'ar'
+                        ? `تمت مشاهدة دقيقة ${Math.floor(vid.userProgress.lastPositionSeconds / 60)}`
+                        : `Watched ${Math.floor(vid.userProgress.lastPositionSeconds / 60)}m`}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-slate-400">
+                      {language === 'ar' ? 'لم تبدأ بعد' : 'Not started'}
+                    </span>
+                  )}
+
+                  <Link
+                    href={`/videos/${vid.id}`}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold transition-colors shadow-sm"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    {language === 'ar' ? 'شاهد المحاضرة' : 'Watch Lecture'}
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Chapters */}
       <h2 className="text-xl font-bold mb-4">
