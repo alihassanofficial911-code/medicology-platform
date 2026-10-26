@@ -153,3 +153,45 @@ GRANT EXECUTE ON FUNCTION public.get_video_play_info(TEXT) TO anon, authenticate
 
 * تم التحقق من حذف كافة مستخدمي الاختبار المؤقتين (Student A, Student B, Admin) من جدول `auth.users`، ومسحت سجلاتهم التابعة تلقائياً عبر قيود `ON DELETE CASCADE`.
 * تم تنظيف وحذف الأسئلة والمواد والفيديوهات التجريبية (`sub_rls_*`, `q_rls_*`, `vid_rls_*`)، وقاعدة بيانات Staging نظيفة وخالية من أي مخلفات اختبارية.
+
+---
+
+## 6. تقرير معالجة تحذيرات Security Advisor الـ 12
+
+### 6.1 تحليل التحذيرات وتشخيصها:
+أطلق نظام Supabase Security Advisor عدد 12 تحذيراً حول أربع دوال معرفة في مخطط `public`:
+1. `is_admin()`
+2. `current_user_year()`
+3. `has_active_subject_subscription(sub_id TEXT)`
+4. `protect_profile_sensitive_columns()`
+
+**أسباب التحذيرات الـ 12:**
+1. **مسار البحث غير المثبت (`Function search_path mutable`):** الدوال مُعرفة بصلاحية `SECURITY DEFINER` دون تحديد `SET search_path = ''`، مما يتيح نظرياً هجمات حقن المسار (Search Path Hijacking).
+2. **التعرض عبر PostgREST Data API:** وجود الدوال الثلاث الأولى في مخطط `public` جعل PostgREST يعرضها كـ RPC عامة مفتوحة للجميع على `/rest/v1/rpc/<func>`.
+3. **صلاحيات التنفيذ العامة (`Public Execution Granted`):** عدم سحب صلاحية التنفيذ من دور `PUBLIC`.
+
+### 6.2 نتائج الفحص الميداني التجريبي لتعرض الدوال قبل الإصلاح (اختُبر فعلياً):
+تم فحص الاستدعاء المباشر عبر `scripts/test-rpc-exposure.ts`، وجاءت النتائج الحقيقية كما يلي:
+* `POST /rest/v1/rpc/is_admin` (Anon): استجاب بـ `HTTP 200 OK: false` (معرض للعامة).
+* `POST /rest/v1/rpc/is_admin` (Student): استجاب بـ `HTTP 200 OK: false` (معرض للطلاب).
+* `POST /rest/v1/rpc/current_user_year` (Anon): استجاب بـ `HTTP 200 OK: 1` (معرض للعامة).
+* `POST /rest/v1/rpc/current_user_year` (Student): استجاب بـ `HTTP 200 OK: 1` (معرض للطلاب).
+* `POST /rest/v1/rpc/has_active_subject_subscription` (Anon): استجاب بـ `HTTP 200 OK: false` (معرض للعامة).
+* `POST /rest/v1/rpc/has_active_subject_subscription` (Student): استجاب بـ `HTTP 200 OK: false` (معرض للطلاب).
+* `POST /rest/v1/rpc/protect_profile_sensitive_columns`: استجاب بـ `HTTP 404 (PGRST202)` لعدم إمكانية استدعاء دوال الـ Trigger كـ RPC بدون وسائط، لكنه يحمل تحذير search_path mutable.
+
+### 6.3 حزمة الإصلاح المعتمدة في Migration جديدة:
+تم حفظ الحل الكامل في:
+[`supabase/migrations/20261026_security_advisor_fixes.sql`](file:///C:/Users/TARGET/.gemini/antigravity/scratch/med-question-bank/supabase/migrations/20261026_security_advisor_fixes.sql)
+
+**الإجراءات الفنية المنفذة في الـ Migration:**
+1. **إنشاء مخطط `private` معزول:** غير مدرج في إعدادات PostgREST Data API، ونقل الدوال المساعدة الثلاث إليه (`private.is_admin`, `private.current_user_year`, `private.has_active_subject_subscription`).
+2. **تثبيت مسار البحث:** إضافة `SET search_path = ''` مع تأهيل كافة الكائنات (`public.profiles`, `auth.uid()`, `pg_catalog.now()`).
+3. **تقييد الصلاحيات:**
+   * `REVOKE EXECUTE ON FUNCTION private.<func> FROM PUBLIC;`
+   * منح `USAGE ON SCHEMA private` و `GRANT EXECUTE` حصرياً لأدوار السياسات (`anon`, `authenticated`, `service_role`).
+   * سحب صلاحية تنفيذ دالة الـ Trigger `public.protect_profile_sensitive_columns` من `PUBLIC, anon, authenticated` وقصرها على `postgres, service_role`.
+4. **تأمين الامتيازات الافتراضية المستقبلية:**
+   * `ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;`
+   * `ALTER DEFAULT PRIVILEGES IN SCHEMA private REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;`
+
