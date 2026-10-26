@@ -8,7 +8,8 @@
     "start": "next start",
     "predeploy": "npx tsx scripts/run-predeploy-checks.ts",
     "lint": "next lint",
-    "check:env": "npx tsx scripts/check-env.ts"
+    "check:env": "npx tsx scripts/check-env.ts",
+    "test:rls": "npx tsx scripts/test-live-rls.ts"
   },
   "dependencies": {
     "@sentry/nextjs": "^11.9.0",
