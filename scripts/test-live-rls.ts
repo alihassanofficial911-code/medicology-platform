@@ -107,7 +107,7 @@ async function apiFetch(
 
 async function main() {
   console.log('========================================================================');
-  console.log('🛡️  BENK AS\'ELAT AL-TIBB: LIVE RLS ISOLATION AUDIT (RULE 1-4 COMPLIANT)');
+  console.log('🛡️  BENK AS\'ELAT AL-TIBB: LIVE RLS ISOLATION AUDIT SUITE (CONSOLIDATED)');
   console.log('========================================================================');
 
   verifySafetyGuard();
@@ -193,6 +193,7 @@ async function main() {
   const qId2 = `q_rls_2_${now}`;
   const vidId1 = `vid_rls_1_${now}`;
   const vidId2 = `vid_rls_2_${now}`;
+  const vidIdFree = `vid_rls_free_${now}`;
 
   await apiFetch('/rest/v1/subjects', {
     method: 'POST',
@@ -203,6 +204,7 @@ async function main() {
     ],
   });
 
+  // Seed questions (Pedagogical attributes only, no answers)
   await apiFetch('/rest/v1/questions', {
     method: 'POST',
     key: srvKey,
@@ -211,7 +213,7 @@ async function main() {
         id: qId1,
         subject_id: sub1,
         type: 'mcq',
-        text: 'سؤال تجربة 1',
+        text: 'سؤال تجربة 1 غير مراجع',
         options: ['1', '2'],
         difficulty: 'medium',
         difficulty_source: 'heuristic',
@@ -222,7 +224,7 @@ async function main() {
         id: qId2,
         subject_id: sub1,
         type: 'mcq',
-        text: 'سؤال تجربة 2',
+        text: 'سؤال تجربة 2 معتمد',
         options: ['أ', 'ب'],
         difficulty: 'easy',
         difficulty_source: 'calibrated',
@@ -232,7 +234,7 @@ async function main() {
     ],
   });
 
-  // Seed dedicated sensitive question_answers table (Admin/Server Only)
+  // Seed dedicated question_answers table (Admin/Server Only)
   await apiFetch('/rest/v1/question_answers', {
     method: 'POST',
     key: srvKey,
@@ -242,6 +244,7 @@ async function main() {
     ],
   });
 
+  // Seed videos (Safe metadata only, no provider_video_id)
   await apiFetch('/rest/v1/videos', {
     method: 'POST',
     key: srvKey,
@@ -249,7 +252,7 @@ async function main() {
       {
         id: vidId1,
         subject_id: sub1,
-        title_ar: 'فيديو مدفوع A',
+        title_ar: 'فيديو مدفوع مادة A',
         title_en: 'Paid Video A',
         provider: 'youtube',
         is_free_preview: false,
@@ -259,24 +262,46 @@ async function main() {
       {
         id: vidId2,
         subject_id: sub2,
-        title_ar: 'فيديو مدفوع B',
+        title_ar: 'فيديو مدفوع مادة B',
         title_en: 'Paid Video B',
         provider: 'youtube',
         is_free_preview: false,
         is_published: true,
         is_placeholder: false,
       },
+      {
+        id: vidIdFree,
+        subject_id: sub1,
+        title_ar: 'فيديو معاينة مجانية',
+        title_en: 'Free Preview Video',
+        provider: 'youtube',
+        is_free_preview: true,
+        is_published: true,
+        is_placeholder: false,
+      },
     ],
   });
 
-  // Seed dedicated sensitive video_stream_keys table (Admin/Server Only)
-  await apiFetch('/rest/v1/video_stream_keys', {
+  // Seed dedicated video_sources table (Admin/Server Only)
+  await apiFetch('/rest/v1/video_sources', {
     method: 'POST',
     key: srvKey,
     body: [
       { video_id: vidId1, provider_video_id: 'SECRET_YOUTUBE_A111' },
       { video_id: vidId2, provider_video_id: 'SECRET_YOUTUBE_B222' },
+      { video_id: vidIdFree, provider_video_id: 'FREE_YOUTUBE_333' },
     ],
+  });
+
+  // Seed dummy TOTP secret into dedicated admin_totp_secrets (Admin/Server Only)
+  await apiFetch('/rest/v1/admin_totp_secrets', {
+    method: 'POST',
+    key: srvKey,
+    body: {
+      user_id: userAdmin.id,
+      encrypted_secret: 'AES_ENCRYPTED_TOTP_KEY_SAMPLE',
+      recovery_codes: ['HASHED_CODE_1', 'HASHED_CODE_2'],
+    },
   });
 
   // Assign Subscription: Student A in Sub 1, Student B in Sub 2
@@ -463,25 +488,25 @@ async function main() {
   record('RLS-4.2.8', 'Student A attempts to read Student B profile', 'Tampering Prevention', '0 rows returned', `${otherProfilesCount} rows returned`, otherProfilesCount === 0);
 
   // ---------------------------------------------------------------------------
-  // Step 4.3: Dedicated Sensitive Tables Isolation (Rule 4)
+  // Step 4.3: Dedicated Sensitive Tables Isolation (Point 1 & Point 3 & Point 4)
   // ---------------------------------------------------------------------------
-  console.log('\n--- Step 4.3: Dedicated Sensitive Table Isolation (Rule 4) ---');
+  console.log('\n--- Step 4.3: Dedicated Sensitive Table Isolation ---');
 
-  // Test 4.3.1: Student querying question table directly with select=*
+  // Test 4.3.1: Student querying public.questions directly with select=*
   const qReadDirect = await apiFetch(`/rest/v1/questions?id=eq.${qId1}&select=*`, { token: tokenA });
   const qHasAnswer = qReadDirect.data?.[0]?.correct_answer !== undefined;
   const qHasExplanation = qReadDirect.data?.[0]?.explanation !== undefined;
   record(
     'RLS-4.3.1',
-    'Student querying public.questions (correct_answer & explanation absent)',
+    'Student querying public.questions (correct_answer & explanation absent from table)',
     'Architectural Isolation',
     'correct_answer & explanation undefined (Columns removed from table)',
-    qHasAnswer ? `Leaked in table` : 'Protected (Columns moved to question_answers)',
+    qHasAnswer ? `LEAKED in table` : 'Protected (Columns moved to question_answers)',
     !qHasAnswer && !qHasExplanation,
     'Verified: public.questions holds only safe pedagogical attributes'
   );
 
-  // Test 4.3.2: Student querying dedicated question_answers table
+  // Test 4.3.2: Student querying dedicated question_answers table directly
   const qaStudentRead = await apiFetch(`/rest/v1/question_answers?question_id=eq.${qId1}&select=*`, { token: tokenA });
   const qaCount = Array.isArray(qaStudentRead.data) ? qaStudentRead.data.length : 0;
   record(
@@ -494,33 +519,33 @@ async function main() {
     'Verified: public.question_answers is strictly locked to admin/server'
   );
 
-  // Test 4.3.3: Student querying public.videos (provider_video_id absent)
+  // Test 4.3.3: Student querying public.videos (provider_video_id absent from table)
   const vReadDirect = await apiFetch(`/rest/v1/videos?id=eq.${vidId1}&select=*`, { token: tokenA });
   const vHasKey = vReadDirect.data?.[0]?.provider_video_id !== undefined;
   record(
     'RLS-4.3.3',
-    'Student querying public.videos (provider_video_id absent)',
+    'Student querying public.videos (provider_video_id absent from table)',
     'Architectural Isolation',
-    'provider_video_id undefined (Column removed from table)',
-    vHasKey ? 'Leaked in table' : 'Protected (Column moved to video_stream_keys)',
+    'provider_video_id undefined (Column moved to video_sources)',
+    vHasKey ? 'LEAKED in table' : 'Protected (Column moved to video_sources)',
     !vHasKey,
     'Verified: public.videos holds only safe video metadata'
   );
 
-  // Test 4.3.4: Student querying dedicated video_stream_keys table
-  const vkStudentRead = await apiFetch(`/rest/v1/video_stream_keys?video_id=eq.${vidId1}&select=*`, { token: tokenA });
-  const vkCount = Array.isArray(vkStudentRead.data) ? vkStudentRead.data.length : 0;
+  // Test 4.3.4: Student querying dedicated video_sources table directly
+  const vsStudentRead = await apiFetch(`/rest/v1/video_sources?video_id=eq.${vidId1}&select=*`, { token: tokenA });
+  const vsCount = Array.isArray(vsStudentRead.data) ? vsStudentRead.data.length : 0;
   record(
     'RLS-4.3.4',
-    'Student querying dedicated public.video_stream_keys table directly',
+    'Student querying dedicated public.video_sources table directly',
     'Architectural Isolation',
     '0 rows returned or HTTP 403 Forbidden',
-    `${vkCount} rows returned (HTTP ${vkStudentRead.status})`,
-    vkCount === 0 || vkStudentRead.status >= 400,
-    'Verified: public.video_stream_keys is strictly locked to admin/server'
+    `${vsCount} rows returned (HTTP ${vsStudentRead.status})`,
+    vsCount === 0 || vsStudentRead.status >= 400,
+    'Verified: public.video_sources is strictly locked to admin/server'
   );
 
-  // Test 4.3.5: Student querying dedicated admin_totp_secrets table
+  // Test 4.3.5: Student querying dedicated admin_totp_secrets table directly
   const totpStudentRead = await apiFetch(`/rest/v1/admin_totp_secrets?select=*`, { token: tokenA });
   const totpCount = Array.isArray(totpStudentRead.data) ? totpStudentRead.data.length : 0;
   record(
@@ -530,41 +555,165 @@ async function main() {
     '0 rows returned or HTTP 403 Forbidden',
     `${totpCount} rows returned (HTTP ${totpStudentRead.status})`,
     totpCount === 0 || totpStudentRead.status >= 400,
-    'Verified: public.admin_totp_secrets is strictly locked to admin/server'
+    'Verified: public.admin_totp_secrets is strictly locked'
+  );
+
+  // Test 4.3.6: Admin token querying admin_totp_secrets via PostgREST (Must ALSO be blocked via PostgREST)
+  const totpAdminRead = await apiFetch(`/rest/v1/admin_totp_secrets?select=*`, { token: tokenAdmin });
+  const totpAdminCount = Array.isArray(totpAdminRead.data) ? totpAdminRead.data.length : 0;
+  record(
+    'RLS-4.3.6',
+    'Admin token querying admin_totp_secrets via PostgREST (Zero public policies)',
+    'Architectural Isolation',
+    '0 rows returned (Blocked by RLS even for admin session)',
+    `${totpAdminCount} rows returned (HTTP ${totpAdminRead.status})`,
+    totpAdminCount === 0 || totpAdminRead.status >= 400,
+    'Verified: Even compromised admin token cannot read totp_secret via PostgREST'
+  );
+
+  // Test 4.3.7: Querying safe student_questions view (no reference/university/year)
+  const sqRead = await apiFetch(`/rest/v1/student_questions?id=eq.${qId1}&select=*`, { token: tokenA });
+  const sqData = sqRead.data?.[0];
+  const sqHasUnreviewedFields = sqData?.reference !== undefined || sqData?.university !== undefined || sqData?.year !== undefined;
+  record(
+    'RLS-4.3.7',
+    'Student querying student_questions view (clean pedagogical schema)',
+    'Pedagogical View',
+    'HTTP 200 OK and reference/university/year excluded',
+    sqHasUnreviewedFields ? 'Included unreviewed fields' : `HTTP ${sqRead.status} (Clean Schema)`,
+    sqRead.status === 200 && !sqHasUnreviewedFields && sqData?.id === qId1,
+    'Verified: reference, university, and year are stripped from view'
   );
 
   // ---------------------------------------------------------------------------
-  // Step 4.4: Anonymous (Anon Key Only) Access
+  // Step 4.4: RPC Endpoint Inaccessibility & Video Authorization
   // ---------------------------------------------------------------------------
-  console.log('\n--- Step 4.4: Anonymous Access ---');
+  console.log('\n--- Step 4.4: RPC Endpoint Hardening & Video Play Authorization ---');
+
+  // Test 4.4.1: is_admin RPC inaccessible via PostgREST Data API
+  const rpcIsAdmin = await apiFetch('/rest/v1/rpc/is_admin', { method: 'POST', token: tokenA, body: {} });
+  record(
+    'RLS-4.4.1',
+    'Calling /rest/v1/rpc/is_admin via student token',
+    'RPC Hardening',
+    'HTTP 404 Not Found (Moved to private schema)',
+    `HTTP ${rpcIsAdmin.status}`,
+    rpcIsAdmin.status === 404
+  );
+
+  // Test 4.4.2: current_user_year RPC inaccessible via PostgREST Data API
+  const rpcYear = await apiFetch('/rest/v1/rpc/current_user_year', { method: 'POST', token: tokenA, body: {} });
+  record(
+    'RLS-4.4.2',
+    'Calling /rest/v1/rpc/current_user_year via student token',
+    'RPC Hardening',
+    'HTTP 404 Not Found (Moved to private schema)',
+    `HTTP ${rpcYear.status}`,
+    rpcYear.status === 404
+  );
+
+  // Test 4.4.3: has_active_subject_subscription RPC inaccessible via PostgREST Data API
+  const rpcSub = await apiFetch('/rest/v1/rpc/has_active_subject_subscription', { method: 'POST', token: tokenA, body: { sub_id: sub1 } });
+  record(
+    'RLS-4.4.3',
+    'Calling /rest/v1/rpc/has_active_subject_subscription via student token',
+    'RPC Hardening',
+    'HTTP 404 Not Found (Moved to private schema)',
+    `HTTP ${rpcSub.status}`,
+    rpcSub.status === 404
+  );
+
+  // Test 4.4.4: protect_profile_sensitive_columns RPC inaccessible
+  const rpcTrigger = await apiFetch('/rest/v1/rpc/protect_profile_sensitive_columns', { method: 'POST', token: tokenA, body: {} });
+  record(
+    'RLS-4.4.4',
+    'Calling /rest/v1/rpc/protect_profile_sensitive_columns via student token',
+    'RPC Hardening',
+    'HTTP 404 Not Found / 403',
+    `HTTP ${rpcTrigger.status}`,
+    rpcTrigger.status >= 400
+  );
+
+  // Test 4.4.5: get_video_play_info for Subscribed Video (Student A on Sub 1)
+  const vidAAuth = await apiFetch('/rest/v1/rpc/get_video_play_info', {
+    method: 'POST',
+    token: tokenA,
+    body: { p_video_id: vidId1 },
+  });
+  const vidAData = vidAAuth.data;
+  record(
+    'RLS-4.4.5',
+    'Calling get_video_play_info for Subscribed Video (Student A on Subject 1)',
+    'Video Authorization',
+    'provider_video_id returned with is_authorized: true',
+    `is_authorized=${vidAData?.is_authorized}, key=${vidAData?.provider_video_id ? 'PROVIDED' : 'NULL'}`,
+    vidAData?.is_authorized === true && Boolean(vidAData?.provider_video_id)
+  );
+
+  // Test 4.4.6: get_video_play_info for Unsubscribed Video (Student A on Sub 2)
+  const vidBUnauth = await apiFetch('/rest/v1/rpc/get_video_play_info', {
+    method: 'POST',
+    token: tokenA,
+    body: { p_video_id: vidId2 },
+  });
+  const vidBData = vidBUnauth.data;
+  record(
+    'RLS-4.4.6',
+    'Calling get_video_play_info for Unsubscribed Video (Student A on Subject 2)',
+    'Video Authorization',
+    'provider_video_id is NULL with is_authorized: false',
+    `is_authorized=${vidBData?.is_authorized}, key=${vidBData?.provider_video_id === null ? 'NULL' : 'LEAKED'}`,
+    vidBData?.is_authorized === false && vidBData?.provider_video_id === null
+  );
+
+  // Test 4.4.7: get_video_play_info for Free Preview Video (Unsubscribed student)
+  const vidFreeAuth = await apiFetch('/rest/v1/rpc/get_video_play_info', {
+    method: 'POST',
+    token: tokenB, // Student B is not subscribed to Sub 1
+    body: { p_video_id: vidIdFree },
+  });
+  const vidFreeData = vidFreeAuth.data;
+  record(
+    'RLS-4.4.7',
+    'Calling get_video_play_info for Free Preview Video (Student B on Subject 1)',
+    'Video Authorization',
+    'provider_video_id returned with is_authorized: true (Free Preview)',
+    `is_authorized=${vidFreeData?.is_authorized}, key=${vidFreeData?.provider_video_id ? 'PROVIDED' : 'NULL'}`,
+    vidFreeData?.is_authorized === true && Boolean(vidFreeData?.provider_video_id)
+  );
+
+  // ---------------------------------------------------------------------------
+  // Step 4.5: Anonymous Access
+  // ---------------------------------------------------------------------------
+  console.log('\n--- Step 4.5: Anonymous Access ---');
 
   const anonSubjects = await apiFetch('/rest/v1/subjects?select=id,name_ar', { key: anonKey });
-  record('RLS-4.4.1', 'Anonymous user reads subjects catalog', 'Anonymous Access', 'HTTP 200 OK (Public catalog)', `HTTP ${anonSubjects.status} (${anonSubjects.data?.length || 0} rows)`, anonSubjects.status === 200 && Array.isArray(anonSubjects.data));
+  record('RLS-4.5.1', 'Anonymous user reads subjects catalog', 'Anonymous Access', 'HTTP 200 OK (Public catalog)', `HTTP ${anonSubjects.status} (${anonSubjects.data?.length || 0} rows)`, anonSubjects.status === 200 && Array.isArray(anonSubjects.data));
 
   const anonProfiles = await apiFetch('/rest/v1/profiles?select=*', { key: anonKey });
   const anonProfCount = Array.isArray(anonProfiles.data) ? anonProfiles.data.length : -1;
-  record('RLS-4.4.2', 'Anonymous user reads profiles', 'Anonymous Access', '0 rows returned', `${anonProfCount} rows returned`, anonProfCount === 0);
+  record('RLS-4.5.2', 'Anonymous user reads profiles', 'Anonymous Access', '0 rows returned', `${anonProfCount} rows returned`, anonProfCount === 0);
 
   const anonSubs = await apiFetch('/rest/v1/subscriptions?select=*', { key: anonKey });
   const anonSubsCount = Array.isArray(anonSubs.data) ? anonSubs.data.length : -1;
-  record('RLS-4.4.3', 'Anonymous user reads subscriptions', 'Anonymous Access', '0 rows returned', `${anonSubsCount} rows returned`, anonSubsCount === 0);
+  record('RLS-4.5.3', 'Anonymous user reads subscriptions', 'Anonymous Access', '0 rows returned', `${anonSubsCount} rows returned`, anonSubsCount === 0);
 
   const anonPromo = await apiFetch('/rest/v1/promo_codes?select=*', { key: anonKey });
   const anonPromoCount = Array.isArray(anonPromo.data) ? anonPromo.data.length : -1;
-  record('RLS-4.4.4', 'Anonymous user reads promo codes', 'Anonymous Access', '0 rows returned', `${anonPromoCount} rows returned`, anonPromoCount === 0);
+  record('RLS-4.5.4', 'Anonymous user reads promo codes', 'Anonymous Access', '0 rows returned', `${anonPromoCount} rows returned`, anonPromoCount === 0);
 
   // ---------------------------------------------------------------------------
-  // Step 4.5: Admin Access via PostgREST
+  // Step 4.6: Admin Privileges via PostgREST
   // ---------------------------------------------------------------------------
-  console.log('\n--- Step 4.5: Admin Access via PostgREST ---');
+  console.log('\n--- Step 4.6: Admin Access via PostgREST ---');
 
   const adminReadProfiles = await apiFetch('/rest/v1/profiles?select=id,email,role', { token: tokenAdmin });
   const adminProfCount = Array.isArray(adminReadProfiles.data) ? adminReadProfiles.data.length : 0;
-  record('RLS-4.5.1', 'Admin token reads all student profiles', 'Admin Privileges', 'All profiles returned', `${adminProfCount} profiles returned`, adminProfCount >= 3);
+  record('RLS-4.6.1', 'Admin token reads all student profiles', 'Admin Privileges', 'All profiles returned', `${adminProfCount} profiles returned`, adminProfCount >= 3);
 
   const adminReadSubs = await apiFetch('/rest/v1/subscriptions?select=*', { token: tokenAdmin });
   const adminSubsCount = Array.isArray(adminReadSubs.data) ? adminReadSubs.data.length : 0;
-  record('RLS-4.5.2', 'Admin token reads all subscriptions', 'Admin Privileges', 'All subscriptions returned', `${adminSubsCount} subscriptions returned`, adminSubsCount >= 2);
+  record('RLS-4.6.2', 'Admin token reads all subscriptions', 'Admin Privileges', 'All subscriptions returned', `${adminSubsCount} subscriptions returned`, adminSubsCount >= 2);
 
   // ---------------------------------------------------------------------------
   // Teardown & Cleanup (Rule 3: Purge and Confirm)
@@ -574,10 +723,11 @@ async function main() {
   const delB = await apiFetch(`/auth/v1/admin/users/${userB.id}`, { method: 'DELETE', key: srvKey });
   const delAdmin = await apiFetch(`/auth/v1/admin/users/${userAdmin.id}`, { method: 'DELETE', key: srvKey });
 
+  await apiFetch(`/rest/v1/admin_totp_secrets?user_id=eq.${userAdmin.id}`, { method: 'DELETE', key: srvKey });
   await apiFetch(`/rest/v1/question_answers?question_id=in.(${qId1},${qId2})`, { method: 'DELETE', key: srvKey });
-  await apiFetch(`/rest/v1/video_stream_keys?video_id=in.(${vidId1},${vidId2})`, { method: 'DELETE', key: srvKey });
+  await apiFetch(`/rest/v1/video_sources?video_id=in.(${vidId1},${vidId2},${vidIdFree})`, { method: 'DELETE', key: srvKey });
   await apiFetch(`/rest/v1/questions?id=in.(${qId1},${qId2})`, { method: 'DELETE', key: srvKey });
-  await apiFetch(`/rest/v1/videos?id=in.(${vidId1},${vidId2})`, { method: 'DELETE', key: srvKey });
+  await apiFetch(`/rest/v1/videos?id=in.(${vidId1},${vidId2},${vidIdFree})`, { method: 'DELETE', key: srvKey });
   await apiFetch(`/rest/v1/subjects?id=in.(${sub1},${sub2})`, { method: 'DELETE', key: srvKey });
 
   console.log(`✓ Confirmed Purged: User A (${delA.status === 200 ? 'Deleted' : 'Failed'}), User B (${delB.status === 200 ? 'Deleted' : 'Failed'}), Admin (${delAdmin.status === 200 ? 'Deleted' : 'Failed'})`);
