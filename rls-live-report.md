@@ -78,32 +78,30 @@
 ## 3. تفاصيل الثغرات المكتشفة وخطة العلاج الفوري
 
 ### الثغرة الأولى: تسريب `correct_answer` و `explanation` عبر PostgREST المباشر
-* **السبب:** سياسة RLS لجدول `questions` تسمح بالـ `SELECT` لجميع الصفوف النشطة. بما أن RLS في PostgreSQL تعمل على مستوى الصفوف (Row-Level) وليس الأعمدة (Column-Level)، فإن استعلام `select=*` المباشر يعيد الإجابة والتفسير للطالب قبل حل السؤال.
-* **الحل المعماري المعتمد:**
-  1. سحب صلاحية قراءة هذين العمودين من الأدوار العامة عبر أمر SQL:
-     `REVOKE SELECT (correct_answer, explanation) ON public.questions FROM anon, authenticated;`
-  2. إنشاء عرض آمن `public.student_questions` بخاصية `security_invoker = true` يحتوي فقط على الأعمدة التعليمية العامة بدون الإجابة.
-  3. حصر كشف الإجابة في مسار الخادم المصادق `/api/quiz/check-answer` بعد تسجيل محاولة الحل.
+* **السبب:** وجود عمودي الإجابة والتفسير داخل جدول `public.questions` المتاح للطلاب.
+* **الحل المعماري المعتمد (القاعدة 4):**
+  1. إنشاء جدول منفصل تماماً ومحمي: `public.question_answers` (خاص بالأدمن والسيرفر فقط).
+  2. حذف عمودي `correct_answer` و `explanation` نهائياً من جدول `public.questions` ليصبح جدولاً بيداغوجياً آمناً لا يحتوي أي إجابات إطلاقاً.
+  3. حظر وصول الطلاب لجدول `question_answers` عبر RLS بنسبة 100%، وحصر التحقق بدالة مشفرة `private.check_question_answer` أو مسار السيرفر `/api/quiz/check-answer`.
 
 ### الثغرة الثانية: تسريب `provider_video_id` للفيديوهات المدفوعة لغير المشتركين
-* **السبب:** سياسة جدول `videos` تسمح بقراءة الفيديوهات المنشورة، مما يكشف معرّف يوتيوب/باني للفيديو حتى لو لم يكن الطالب مشتركاً في المادة.
-* **الحل المعماري المعتمد:**
-  1. سحب صلاحية قراءة العمود الحساس من المتصفح:
-     `REVOKE SELECT (provider_video_id) ON public.videos FROM anon, authenticated;`
-  2. توفير دالة آمنة مشفرة `public.get_video_play_info(video_id)` تتحقق أولاً مما إذا كان الفيديو مجانياً (`is_free_preview = true`) أو كان الطالب يملك اشتراكاً نشطاً في المادة عبر `has_active_subject_subscription`، وتعيد المعرّف في هذه الحالة فقط، أو تعيد `NULL` لغير المصرح لهم.
+* **السبب:** وجود معرّف الفيديو داخل جدول `public.videos` المفتوح للقراءة.
+* **الحل المعماري المعتمد (القاعدة 4):**
+  1. إنشاء جدول منفصل تماماً ومحمي: `public.video_stream_keys` (خاص بالأدمن والسيرفر فقط).
+  2. حذف عمود `provider_video_id` نهائياً من جدول `public.videos`.
+  3. حصر استرجاع معرّف التشغيل بدالة `private.get_video_play_info` التي تتحقق من الاشتراك والمعاينة المجانية في مخطط `private`.
 
 ### الثغرة الثالثة: عزل مفاتيح المصادقة الثنائية `totp_secret`
-* **الحل المعماري المعتمد:**
-  1. تم إنشاء جدول خاص بالخادم والأدمن فقط: `public.admin_totp_secrets`.
-  2. تفعيل RLS عليه وحصره بالأدمن: `CREATE POLICY "admin_totp_secrets_admin_only" ON public.admin_totp_secrets FOR ALL USING (public.is_admin());`.
-  3. حذف العمودين `totp_secret` و `recovery_codes` تماماً من جدول `public.profiles`.
+* **الحل المعماري المعتمد (القاعدة 4):**
+  1. إنشاء جدول منفصل: `public.admin_totp_secrets` (محمي بـ RLS ومقصور على الأدمن فقط).
+  2. حذف عمودي `totp_secret` و `recovery_codes` تماماً من جدول `public.profiles`.
 
 ---
 
 ## 4. ملف الترقية الأمنية الجاهز للتطبيق (Migration)
 
-تم حفظ التعديلات في ملف ترقية مستقل وقابل لإعادة التشغيل الآمن في:
-[`supabase/migrations/20261026_rls_hardening.sql`](file:///C:/Users/TARGET/.gemini/antigravity/scratch/med-question-bank/supabase/migrations/20261026_rls_hardening.sql)
+تم حفظ التعديلات في ملف ترقية شامل وقابل لإعادة التشغيل الآمن في:
+[`supabase/migrations/20261026_isolate_sensitive_tables.sql`](file:///C:/Users/TARGET/.gemini/antigravity/scratch/med-question-bank/supabase/migrations/20261026_isolate_sensitive_tables.sql)
 
 ```sql
 -- 1. جدول معزول لأسرار TOTP خاص بالأدمن والسيرفر فقط
