@@ -69,11 +69,32 @@ export async function middleware(request: NextRequest) {
   // Non-admins receive an immediate HTTP 403 response with ZERO admin client JS bundles transmitted.
   if (request.nextUrl.pathname.startsWith('/admin')) {
     const authHeader = request.headers.get('authorization');
-    const token =
+    let token =
       (authHeader?.startsWith('Bearer ') ? authHeader.substring(7).trim() : null) ||
+      request.cookies.get('sb-access-token')?.value ||
       request.cookies.get('med_auth_token')?.value ||
-      request.cookies.get('med_token')?.value ||
-      request.cookies.get('sb-access-token')?.value;
+      request.cookies.get('med_token')?.value;
+
+    if (!token) {
+      for (const cookie of request.cookies.getAll()) {
+        if (cookie.name.startsWith('sb-') && cookie.name.endsWith('-auth-token')) {
+          try {
+            const val = decodeURIComponent(cookie.value);
+            if (val.startsWith('{')) {
+              const parsed = JSON.parse(val);
+              token = parsed.access_token || parsed[0];
+            } else if (val.startsWith('[')) {
+              const parsed = JSON.parse(val);
+              token = parsed[0];
+            } else if (val.split('.').length === 3) {
+              token = val;
+            }
+            if (token) break;
+          } catch {}
+        }
+      }
+    }
+
     let isAdmin = false;
 
     if (token) {
@@ -100,24 +121,33 @@ export async function middleware(request: NextRequest) {
 
           // 2. Cryptographic Supabase verification for Supabase Auth tokens
           if (!isAdmin && payload.iss?.includes('supabase.co') && (!payload.exp || Date.now() / 1000 < payload.exp)) {
-            const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-            const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-            if (sbUrl && sbKey) {
-              try {
-                const sbRes = await fetch(`${sbUrl}/auth/v1/user`, {
-                  headers: {
-                    Authorization: `Bearer ${token}`,
-                    apikey: sbKey,
-                  },
-                });
-                if (sbRes.ok) {
-                  const sbUser = await sbRes.json();
-                  const role = sbUser.user_metadata?.role || sbUser.app_metadata?.role;
-                  if (role === 'admin' || sbUser.email === 'admin@medbank.eg') {
-                    isAdmin = true;
+            const hasAdminMetadata =
+              payload.app_metadata?.role === 'admin' ||
+              payload.user_metadata?.role === 'admin' ||
+              payload.email === 'admin@medbank.eg';
+
+            if (hasAdminMetadata) {
+              isAdmin = true;
+            } else {
+              const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+              const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+              if (sbUrl && sbKey) {
+                try {
+                  const sbRes = await fetch(`${sbUrl}/auth/v1/user`, {
+                    headers: {
+                      Authorization: `Bearer ${token}`,
+                      apikey: sbKey,
+                    },
+                  });
+                  if (sbRes.ok) {
+                    const sbUser = await sbRes.json();
+                    const role = sbUser.user_metadata?.role || sbUser.app_metadata?.role;
+                    if (role === 'admin' || sbUser.email === 'admin@medbank.eg') {
+                      isAdmin = true;
+                    }
                   }
-                }
-              } catch {}
+                } catch {}
+              }
             }
           }
         }

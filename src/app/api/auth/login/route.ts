@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { checkRateLimit, resetRateLimit } from '@/lib/server/rate-limit';
 import { createToken, setAuthCookie, validateAdminPasswordComplexity } from '@/lib/server/auth';
+import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 import {
   verifyTotp,
   verifyTotpWithReplayProtection,
@@ -15,7 +16,48 @@ export async function POST(request: NextRequest) {
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
     const userAgent = request.headers.get('user-agent') || 'Browser';
     const body = await request.json();
-    const { email, password, deviceId, deviceName, overrideDevice } = body;
+    const { email, password, accessToken, deviceId, deviceName, overrideDevice, totpCode } = body;
+
+    // Direct token session establishment (Sets HTTP cookies for Supabase-authenticated sessions)
+    if (accessToken) {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        const { data: { user: sbUser }, error: sbErr } = await supabaseAdmin.auth.getUser(accessToken);
+        if (sbUser && !sbErr) {
+          const profile = await db.profiles.findById(sbUser.id);
+          const activeDeviceId = deviceId || `dev_${Math.random().toString(36).substring(2, 10)}`;
+          const activeDeviceName = deviceName || 'متصفح الطالب الحالي';
+
+          const deviceResult = await db.devices.registerDevice(
+            sbUser.id,
+            activeDeviceId,
+            activeDeviceName,
+            ip,
+            userAgent,
+            Boolean(overrideDevice),
+            profile?.role || 'student'
+          );
+
+          const response = NextResponse.json({
+            success: true,
+            token: accessToken,
+            user: {
+              id: sbUser.id,
+              name: profile?.name || sbUser.user_metadata?.full_name || 'مستخدم',
+              email: sbUser.email,
+              role: profile?.role || 'student',
+              isAdmin: profile?.role === 'admin',
+              yearLevel: profile?.yearLevel || 1,
+              university: profile?.university,
+              streak: profile?.streak || 0,
+              activeDevices: deviceResult.activeDevices,
+            },
+          });
+
+          setAuthCookie(response, accessToken);
+          return response;
+        }
+      }
+    }
 
     if (!email || !password) {
       return NextResponse.json(

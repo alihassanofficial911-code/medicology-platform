@@ -106,29 +106,33 @@ export function verifyToken(token: string): AuthSession | null {
 }
 
 /**
- * Set secure HTTP-only session cookie
+ * Set secure HTTP-only and client session cookies
  */
 export function setAuthCookie(response: NextResponse, token: string, maxAgeHours: number = 72) {
-  response.cookies.set('med_auth_token', token, {
-    httpOnly: true,
+  const common = {
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    sameSite: 'lax' as const,
     path: '/',
     maxAge: maxAgeHours * 3600,
-  });
+  };
+  response.cookies.set('med_auth_token', token, { ...common, httpOnly: true });
+  response.cookies.set('med_token', token, { ...common, httpOnly: true });
+  response.cookies.set('sb-access-token', token, { ...common, httpOnly: false });
 }
 
 /**
- * Clear session cookie on logout
+ * Clear session cookies on logout
  */
 export function clearAuthCookie(response: NextResponse) {
-  response.cookies.set('med_auth_token', '', {
-    httpOnly: true,
+  const common = {
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    sameSite: 'lax' as const,
     path: '/',
     maxAge: 0,
-  });
+  };
+  response.cookies.set('med_auth_token', '', { ...common, httpOnly: true });
+  response.cookies.set('med_token', '', { ...common, httpOnly: true });
+  response.cookies.set('sb-access-token', '', { ...common, httpOnly: false });
 }
 
 /**

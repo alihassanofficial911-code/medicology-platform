@@ -498,6 +498,20 @@ export const db = {
     },
 
     async verifyPassword(email: string, plainPass: string): Promise<UserProfile | null> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: signInData, error: signInError } = await supabaseAdmin.auth.signInWithPassword({
+            email,
+            password: plainPass,
+          });
+          if (!signInError && signInData?.user) {
+            return await db.profiles.findById(signInData.user.id);
+          }
+        } catch (err) {
+          console.warn('Supabase auth verifyPassword warning:', err);
+        }
+      }
+
       const state = loadDatabase();
       const u = state.users.find((user) => user.email.toLowerCase() === email.toLowerCase());
       if (!u) return null;
@@ -1626,14 +1640,14 @@ export const db = {
       if (userId) {
         const profile = await db.profiles.findById(userId);
         if (profile?.role === 'admin') return true;
-        if (profile?.subscriptionTier === 'ultimate' || (profile as any)?.subscription_tier === 'ultimate') return true;
+        if ((profile as any)?.subscriptionTier === 'ultimate' || (profile as any)?.subscription_tier === 'ultimate') return true;
       }
 
       const active = await db.subscriptions.getActive(userId);
       if (active.length === 0) return false;
 
       for (const sub of active) {
-        if (sub.planType === 'monthly_all' || sub.planType === 'pro' || sub.planType === 'ultimate') return true;
+        if (sub.planType === 'monthly_all' || (sub.planType as any) === 'pro' || (sub.planType as any) === 'ultimate') return true;
         if (sub.planType === 'yearly_year' && sub.yearLevel === yearLevel) return true;
         if (sub.planType === 'single_subject' && sub.subjectId === subjectId) return true;
       }

@@ -20,6 +20,7 @@ interface AuthContextType {
   user: UserProfile | null;
   isLoggedIn: boolean;
   isAdmin: boolean;
+  isLoading: boolean;
   rateLimitState: { isBlocked: boolean; remainingSeconds: number };
   login: (email: string, password: string, overrideDevice?: boolean, totpCode?: string) => Promise<LoginResult>;
   loginAsGuest: () => void;
@@ -30,6 +31,26 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+// Helper to set client-side auth cookies readable by Next.js Server Components and Middleware
+export function setClientAuthCookies(token: string, maxAgeSeconds = 72 * 3600) {
+  if (typeof document === 'undefined') return;
+  const isSecure = typeof window !== 'undefined' && window.location.protocol === 'https:';
+  const secureFlag = isSecure ? '; Secure' : '';
+  const cookieOptions = `; path=/; max-age=${maxAgeSeconds}; SameSite=Lax${secureFlag}`;
+  document.cookie = `sb-access-token=${token}${cookieOptions}`;
+  document.cookie = `med_auth_token=${token}${cookieOptions}`;
+  document.cookie = `med_token=${token}${cookieOptions}`;
+}
+
+// Helper to clear client-side auth cookies on logout
+export function clearClientAuthCookies() {
+  if (typeof document === 'undefined') return;
+  const expired = '; path=/; max-age=0; SameSite=Lax';
+  document.cookie = `sb-access-token=${expired}`;
+  document.cookie = `med_auth_token=${expired}`;
+  document.cookie = `med_token=${expired}`;
+}
 
 // Helper to get or generate persistent device identifier
 function getOrCreateDeviceId(): string {
@@ -134,6 +155,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       supabase.auth.getSession().then((res: any) => {
         const session = res?.data?.session;
         if (session?.user) {
+          if (session.access_token) {
+            setClientAuthCookies(session.access_token);
+          }
           syncUserProfile(session.user).then(() => setMounted(true));
         } else {
           revalidateServerSession();
@@ -142,8 +166,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const { data } = supabase.auth.onAuthStateChange(async (event: any, session: any) => {
         if (session?.user) {
+          if (session.access_token) {
+            setClientAuthCookies(session.access_token);
+          }
           await syncUserProfile(session.user);
         } else if (event === 'SIGNED_OUT') {
+          clearClientAuthCookies();
           setUser(null);
         }
       });
@@ -186,6 +214,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           });
 
           if (!sbError && sbData?.session?.user) {
+            if (sbData.session.access_token) {
+              setClientAuthCookies(sbData.session.access_token);
+            }
             // Check if profile exists and role
             const userProfile = await syncUserProfile(sbData.session.user);
 
@@ -196,6 +227,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               body: JSON.stringify({
                 email,
                 password,
+                accessToken: sbData.session.access_token,
                 deviceId: devId,
                 deviceName: devName,
                 overrideDevice,
@@ -277,6 +309,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
+        if (data.token) {
+          setClientAuthCookies(data.token);
+        }
+
         setRateLimitState({ isBlocked: false, remainingSeconds: 0 });
         setUser(data.user);
         return { success: true };
@@ -316,6 +352,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      clearClientAuthCookies();
       if (isSupabaseConfigured && supabase) {
         await supabase.auth.signOut();
       }
@@ -363,6 +400,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isLoggedIn: !!user,
         isAdmin,
+        isLoading: !mounted,
         rateLimitState,
         login,
         loginAsGuest,

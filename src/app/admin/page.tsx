@@ -57,13 +57,24 @@ import { getAllQuestionReports, updateReportStatus } from '@/lib/question-intera
 import { getStoredTestimonials, saveTestimonials } from '@/lib/data/testimonials';
 
 export default function AdminPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, isLoading } = useAuth();
   const isAdmin = user?.role === 'admin';
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<
     'overview' | 'plans' | 'subscriptions' | 'codes' | 'content' | 'reports' | 'testimonials' | 'payments' | 'security' | 'refunds' | 'audit' | 'videos'
   >('overview');
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-900 text-white" dir="rtl">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-slate-400">جارٍ التحقق من الصلاحيات الإدارية...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!user || user.role !== 'admin') {
     return (
