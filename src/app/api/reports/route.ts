@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticateRequest, requireAdminRequest } from '@/lib/server/auth';
+import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,9 +10,33 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
     }
 
+    if (isSupabaseServerConfigured && supabaseAdmin) {
+      const { data, error } = await supabaseAdmin
+        .from('question_reports')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && data) {
+        const mappedReports = data.map((r: any) => ({
+          id: r.id,
+          questionId: r.question_id,
+          subjectId: 'general',
+          userEmail: r.user_email || 'student@medbank.eg',
+          userName: r.user_name || 'طالب',
+          reason: r.reason,
+          details: r.details,
+          status: r.status,
+          adminNote: r.admin_note,
+          createdAt: r.created_at,
+          resolvedAt: r.resolved_at,
+        }));
+        return NextResponse.json({ success: true, reports: mappedReports });
+      }
+    }
+
     const reports = await db.reports.getAll();
     return NextResponse.json({ success: true, reports });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: 'Failed to fetch reports' }, { status: 500 });
   }
 }
@@ -26,21 +51,58 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing report fields' }, { status: 400 });
     }
 
-    const report = await db.reports.create({
-      questionId,
-      subjectId: subjectId || 'general',
-      reason,
-      details,
-      userEmail: auth?.user?.email || userEmail || 'student@medbank.eg',
-      userName: auth?.user?.name || userName || 'طالب منصة بنك أسئلة الطب',
-    });
+    const finalEmail = auth?.user?.email || userEmail || 'student@medbank.eg';
+    const finalName = auth?.user?.name || userName || 'طالب منصة بنك أسئلة الطب';
+
+    let savedReport = null;
+
+    if (isSupabaseServerConfigured && supabaseAdmin) {
+      const { data, error } = await supabaseAdmin
+        .from('question_reports')
+        .insert({
+          question_id: questionId,
+          user_id: auth?.user?.id || null,
+          user_email: finalEmail,
+          user_name: finalName,
+          reason,
+          details,
+          status: 'pending',
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        savedReport = {
+          id: data.id,
+          questionId: data.question_id,
+          subjectId: subjectId || 'general',
+          userEmail: data.user_email,
+          userName: data.user_name,
+          reason: data.reason,
+          details: data.details,
+          status: data.status,
+          createdAt: data.created_at,
+        };
+      }
+    }
+
+    if (!savedReport) {
+      savedReport = await db.reports.create({
+        questionId,
+        subjectId: subjectId || 'general',
+        reason,
+        details,
+        userEmail: finalEmail,
+        userName: finalName,
+      });
+    }
 
     return NextResponse.json({
       success: true,
       message: 'تم استلام ملاحظتك الطبية بنجاح وسيقوم الفريق الأكاديمي بمراجعتها.',
-      report,
+      report: savedReport,
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: 'Failed to submit report' }, { status: 500 });
   }
 }
@@ -59,9 +121,20 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid parameters' }, { status: 400 });
     }
 
+    if (isSupabaseServerConfigured && supabaseAdmin) {
+      await supabaseAdmin
+        .from('question_reports')
+        .update({
+          status,
+          admin_note: adminNote || null,
+          resolved_at: status === 'resolved' ? new Date().toISOString() : null,
+        })
+        .eq('id', id);
+    }
+
     const updated = await db.reports.updateStatus(id, status, adminNote);
-    return NextResponse.json({ success: updated });
-  } catch (err) {
+    return NextResponse.json({ success: true, updated });
+  } catch {
     return NextResponse.json({ error: 'Failed to update report' }, { status: 500 });
   }
 }

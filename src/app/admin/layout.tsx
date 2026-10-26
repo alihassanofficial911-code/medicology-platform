@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { verifyToken } from '@/lib/server/auth';
+import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'لوحة الإدارة | بنك أسئلة الطب',
@@ -11,17 +12,42 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   const cookieStore = cookies();
+  const headerList = headers();
+  const authHeader = headerList.get('authorization');
   const token =
+    (authHeader?.startsWith('Bearer ') ? authHeader.substring(7).trim() : null) ||
     cookieStore.get('med_auth_token')?.value ||
     cookieStore.get('med_token')?.value ||
     cookieStore.get('sb-access-token')?.value;
-  const session = token ? verifyToken(token) : null;
+
+  let session = token ? verifyToken(token) : null;
+
+  if (!session && token && isSupabaseServerConfigured && supabaseAdmin) {
+    try {
+      const { data: { user } } = await supabaseAdmin.auth.getUser(token);
+      if (user) {
+        const { data: profile } = await supabaseAdmin
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (profile?.role === 'admin') {
+          session = {
+            userId: user.id,
+            email: user.email || '',
+            role: 'admin',
+            exp: Math.floor(Date.now() / 1000) + 3600,
+          };
+        }
+      }
+    } catch {}
+  }
 
   // Strict Server Component Guard: Zero admin client bundles sent if non-admin
   if (!session || session.role !== 'admin') {

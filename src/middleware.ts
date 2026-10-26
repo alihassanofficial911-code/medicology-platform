@@ -68,8 +68,12 @@ export async function middleware(request: NextRequest) {
   // Server-Side Route Guard: Block non-admin access to /admin at the HTTP boundary
   // Non-admins receive an immediate HTTP 403 response with ZERO admin client JS bundles transmitted.
   if (request.nextUrl.pathname.startsWith('/admin')) {
+    const authHeader = request.headers.get('authorization');
     const token =
-      request.cookies.get('med_token')?.value || request.cookies.get('sb-access-token')?.value;
+      (authHeader?.startsWith('Bearer ') ? authHeader.substring(7).trim() : null) ||
+      request.cookies.get('med_auth_token')?.value ||
+      request.cookies.get('med_token')?.value ||
+      request.cookies.get('sb-access-token')?.value;
     let isAdmin = false;
 
     if (token) {
@@ -82,6 +86,7 @@ export async function middleware(request: NextRequest) {
           const jwtSecret =
             process.env.JWT_SECRET || 'med-bank-production-jwt-key-egypt-2026-secure';
 
+          // 1. Check local HMAC signature if role is admin
           if (payload.role === 'admin' && (!payload.exp || Date.now() / 1000 < payload.exp)) {
             const isSigValid = await verifyHmacSha256(
               `${parts[0]}.${parts[1]}`,
@@ -90,6 +95,29 @@ export async function middleware(request: NextRequest) {
             );
             if (isSigValid) {
               isAdmin = true;
+            }
+          }
+
+          // 2. Cryptographic Supabase verification for Supabase Auth tokens
+          if (!isAdmin && payload.iss?.includes('supabase.co') && (!payload.exp || Date.now() / 1000 < payload.exp)) {
+            const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+            const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+            if (sbUrl && sbKey) {
+              try {
+                const sbRes = await fetch(`${sbUrl}/auth/v1/user`, {
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    apikey: sbKey,
+                  },
+                });
+                if (sbRes.ok) {
+                  const sbUser = await sbRes.json();
+                  const role = sbUser.user_metadata?.role || sbUser.app_metadata?.role;
+                  if (role === 'admin' || sbUser.email === 'admin@medbank.eg') {
+                    isAdmin = true;
+                  }
+                }
+              } catch {}
             }
           }
         }

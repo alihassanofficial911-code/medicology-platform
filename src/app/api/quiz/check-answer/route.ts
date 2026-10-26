@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { checkRateLimit } from '@/lib/server/rate-limit';
 import { getVisitorIdentity, attachVisitorCookie } from '@/lib/server/visitor';
+import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 // Track rapid answer checks to detect suspicious question scraping (e.g. >20 requests in 10 seconds)
 const suspiciousVelocityTracker = new Map<string, number[]>();
@@ -114,6 +115,39 @@ export async function POST(request: NextRequest) {
         sessionId: sessionId || visitor.visitorId,
         timeSpentSeconds: timeSpentSeconds || 0,
       });
+
+      // 4. Update Spaced Repetition (Leitner 4-box system) in Supabase user_mistakes
+      if (userId && isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: existing } = await supabaseAdmin
+            .from('user_mistakes')
+            .select('leitner_level')
+            .eq('user_id', userId)
+            .eq('question_id', questionId)
+            .maybeSingle();
+
+          let nextLevel = 1;
+          if (result.isCorrect) {
+            nextLevel = existing ? Math.min(4, (existing.leitner_level || 1) + 1) : 2;
+          } else {
+            nextLevel = 1; // Incorrect resets to daily review
+          }
+
+          const intervals: Record<number, number> = { 1: 1, 2: 3, 3: 7, 4: 14 };
+          const daysToAdd = intervals[nextLevel] || 1;
+          const nextDate = new Date(Date.now() + daysToAdd * 24 * 60 * 60 * 1000).toISOString();
+
+          await supabaseAdmin.from('user_mistakes').upsert({
+            user_id: userId,
+            question_id: questionId,
+            leitner_level: nextLevel,
+            next_review_date: nextDate,
+            last_reviewed_at: new Date().toISOString(),
+          }, { onConflict: 'user_id,question_id' });
+        } catch (leitnerErr) {
+          console.warn('Leitner sync warning:', leitnerErr);
+        }
+      }
     }
 
     const response = NextResponse.json({

@@ -66,9 +66,30 @@ const RechartsBarChart = dynamic(
 
 export default function StatsPage() {
   const { language } = useLanguage();
-  const history = getFromStorage<any[]>('quiz-history', []);
+  const [remoteSessions, setRemoteSessions] = useState<any[]>([]);
+  const localHistory = getFromStorage<any[]>('quiz-history', []);
   const mistakes = getFromStorage<string[]>('mistakes', []);
   const favorites = getFromStorage<string[]>('favorites', []);
+
+  // Fetch live sessions from Supabase via /api/stats/progress
+  React.useEffect(() => {
+    fetch('/api/stats/progress')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.sessions && Array.isArray(data.sessions) && data.sessions.length > 0) {
+          setRemoteSessions(data.sessions);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const history = useMemo(() => {
+    if (remoteSessions.length > 0) {
+      const ids = new Set(remoteSessions.map((s) => s.id));
+      return [...remoteSessions, ...localHistory.filter((h) => !ids.has(h.id))];
+    }
+    return localHistory;
+  }, [remoteSessions, localHistory]);
 
   const stats = useMemo(() => {
     const totalSolved = history.reduce((sum, h) => sum + (h.totalQuestions || 0), 0);

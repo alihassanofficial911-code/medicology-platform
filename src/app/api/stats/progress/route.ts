@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/server/auth';
 import { db } from '@/lib/db';
+import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 export async function GET(request: NextRequest) {
   try {
@@ -10,21 +11,63 @@ export async function GET(request: NextRequest) {
     }
 
     const userId = auth.user.id;
-    const stats = await db.attempts.getUserStats(userId);
-    const mistakes = await db.mistakes.getUserMistakes(userId);
+    let stats: any = await db.attempts.getUserStats(userId);
+    let mistakes = await db.mistakes.getUserMistakes(userId);
     const notes = await db.notes.getAll(userId);
+    let sessions: any[] = [];
+
+    if (isSupabaseServerConfigured && supabaseAdmin) {
+      try {
+        const [statsRes, sessRes, mistRes] = await Promise.all([
+          supabaseAdmin.from('user_stats').select('*').eq('user_id', userId).maybeSingle(),
+          supabaseAdmin.from('quiz_sessions').select('*').eq('user_id', userId).order('started_at', { ascending: false }).limit(20),
+          supabaseAdmin.from('user_mistakes').select('*').eq('user_id', userId),
+        ]);
+
+        if (statsRes.data) {
+          stats = {
+            ...stats,
+            totalSolved: statsRes.data.total_questions_solved ?? stats.totalSolved,
+            totalQuestionsSolved: statsRes.data.total_questions_solved ?? stats.totalSolved,
+            totalCorrect: statsRes.data.total_correct ?? stats.totalCorrect,
+            totalWrong: statsRes.data.total_wrong ?? stats.totalWrong,
+            streak: statsRes.data.streak ?? auth.user.streak ?? 0,
+            longestStreak: statsRes.data.longest_streak ?? auth.user.streak ?? 0,
+          };
+        }
+
+        if (sessRes.data) {
+          sessions = sessRes.data.map((s: any) => ({
+            id: s.id,
+            subjectId: s.subject_id || s.module_id,
+            totalQuestions: s.total_questions,
+            correctAnswers: s.correct_answers,
+            wrongAnswers: s.wrong_answers,
+            score: Number(s.score),
+            date: s.started_at,
+          }));
+        }
+
+        if (mistRes.data && mistRes.data.length > 0) {
+          mistakes = mistRes.data.map((m: any) => m.question_id);
+        }
+      } catch (err) {
+        console.warn('Could not read user_stats from Supabase:', err);
+      }
+    }
 
     return NextResponse.json({
       success: true,
       stats,
       mistakes,
       notes,
+      sessions,
       user: {
-        streak: auth.user.streak,
+        streak: stats.streak || auth.user.streak,
         targetExamDate: auth.user.lastLoginDate,
       },
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json({ error: 'Failed to fetch progress' }, { status: 500 });
   }
 }

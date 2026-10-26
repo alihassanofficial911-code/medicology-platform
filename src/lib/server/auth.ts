@@ -134,20 +134,52 @@ export function clearAuthCookie(response: NextResponse) {
 /**
  * Extract auth session from request headers (Authorization: Bearer <token>) or cookies
  */
-export function getAuthSessionFromRequest(request: NextRequest): AuthSession | null {
+export async function getAuthSessionFromRequest(request: NextRequest): Promise<AuthSession | null> {
+  let token: string | null = null;
+
   // 1. Check Authorization header
   const authHeader = request.headers.get('authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7).trim();
-    const session = verifyToken(token);
-    if (session) return session;
+    token = authHeader.substring(7).trim();
   }
 
-  // 2. Check HTTP-only Cookie
-  const cookie = request.cookies.get('med_auth_token');
-  if (cookie?.value) {
-    const session = verifyToken(cookie.value);
-    if (session) return session;
+  // 2. Check HTTP-only Cookie or Supabase cookies
+  if (!token) {
+    const cookie =
+      request.cookies.get('med_auth_token') ||
+      request.cookies.get('sb-access-token');
+    if (cookie?.value) {
+      token = cookie.value;
+    }
+  }
+
+  if (!token) return null;
+
+  // A. Check local HMAC JWT
+  const session = verifyToken(token);
+  if (session) return session;
+
+  // B. Fallback: Verify Supabase Auth Token
+  if (isSupabaseServerConfigured && supabaseAdmin) {
+    try {
+      const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+      if (user && !error) {
+        const { data: profile } = await supabaseAdmin
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        return {
+          userId: user.id,
+          email: user.email || '',
+          role: (profile?.role as 'student' | 'admin') || (user.app_metadata?.role as 'student' | 'admin') || 'student',
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        };
+      }
+    } catch {
+      return null;
+    }
   }
 
   return null;
@@ -157,7 +189,7 @@ export function getAuthSessionFromRequest(request: NextRequest): AuthSession | n
  * Require valid authenticated user (Unified Supabase Auth and internal session)
  */
 export async function authenticateRequest(request: NextRequest): Promise<{ session: AuthSession; user: UserProfile } | null> {
-  const session = getAuthSessionFromRequest(request);
+  const session = await getAuthSessionFromRequest(request);
   if (!session) return null;
 
   const user = await db.profiles.findById(session.userId);

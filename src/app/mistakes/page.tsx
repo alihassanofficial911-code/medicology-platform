@@ -19,6 +19,18 @@ export default function MistakesPage() {
   const [filterBox, setFilterBox] = useState<'all' | 'due' | '1' | '2' | '3' | '4'>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  // Sync with live Supabase database for authenticated students
+  React.useEffect(() => {
+    fetch('/api/stats/progress')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.mistakes && Array.isArray(data.mistakes) && data.mistakes.length > 0) {
+          setMistakeIds((prev) => Array.from(new Set([...prev, ...data.mistakes])));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const spacedItems = useMemo(() => getSpacedRepetitionItems(), [mistakeIds]);
 
   const dueCount = useMemo(() => {

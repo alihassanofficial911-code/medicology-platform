@@ -375,6 +375,37 @@ export const db = {
   // -----------------------------------------------------------
   profiles: {
     async findById(id: string): Promise<UserProfile | null> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: p } = await supabaseAdmin
+            .from('profiles')
+            .select('*')
+            .eq('id', id)
+            .maybeSingle();
+
+          if (p) {
+            return {
+              id: p.id,
+              name: p.full_name || p.name || 'مستخدم',
+              email: p.email,
+              role: (p.role as 'student' | 'admin') || 'student',
+              yearLevel: (p.year_level as YearLevel) || 1,
+              university: p.university || 'كلية الطب البشري',
+              createdAt: p.created_at || new Date().toISOString(),
+              lastLoginDate: p.last_active_at || p.created_at || new Date().toISOString(),
+              streak: p.streak_count || 0,
+              isSuspended: p.status === 'banned' || Boolean(p.is_suspended),
+              suspensionReason: p.suspension_reason || undefined,
+              dailyAnswerCount: 0,
+              dailyAnswerDate: new Date().toISOString().split('T')[0],
+              apiRequestsCount: 0,
+            };
+          }
+        } catch (err) {
+          console.warn('Supabase findById error:', err);
+        }
+      }
+
       const state = loadDatabase();
       const u = state.users.find((user) => user.id === id);
       if (!u) return null;
@@ -383,6 +414,37 @@ export const db = {
     },
 
     async findByEmail(email: string): Promise<(UserProfile & { passwordHash?: string }) | null> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: p } = await supabaseAdmin
+            .from('profiles')
+            .select('*')
+            .ilike('email', email)
+            .maybeSingle();
+
+          if (p) {
+            return {
+              id: p.id,
+              name: p.full_name || p.name || 'مستخدم',
+              email: p.email,
+              role: (p.role as 'student' | 'admin') || 'student',
+              yearLevel: (p.year_level as YearLevel) || 1,
+              university: p.university || 'كلية الطب البشري',
+              createdAt: p.created_at || new Date().toISOString(),
+              lastLoginDate: p.last_active_at || p.created_at || new Date().toISOString(),
+              streak: p.streak_count || 0,
+              isSuspended: p.status === 'banned' || Boolean(p.is_suspended),
+              suspensionReason: p.suspension_reason || undefined,
+              dailyAnswerCount: 0,
+              dailyAnswerDate: new Date().toISOString().split('T')[0],
+              apiRequestsCount: 0,
+            };
+          }
+        } catch (err) {
+          console.warn('Supabase findByEmail error:', err);
+        }
+      }
+
       const state = loadDatabase();
       const u = state.users.find((user) => user.email.toLowerCase() === email.toLowerCase());
       if (!u) return null;
@@ -463,39 +525,73 @@ export const db = {
     async suspendUser(userId: string, reason: string): Promise<boolean> {
       const state = loadDatabase();
       const u = state.users.find((user) => user.id === userId);
-      if (!u) return false;
-      u.isSuspended = true;
-      u.suspensionReason = reason;
-      u.suspendedAt = new Date().toISOString();
+      if (u) {
+        u.isSuspended = true;
+        u.suspensionReason = reason;
+        u.suspendedAt = new Date().toISOString();
 
-      state.suspensionAlerts.unshift({
-        id: 'susp_' + Date.now().toString(36),
-        userId: u.id,
-        userEmail: u.email,
-        userName: u.name,
-        reason,
-        createdAt: new Date().toISOString(),
-      });
+        state.suspensionAlerts.unshift({
+          id: 'susp_' + Date.now().toString(36),
+          userId: u.id,
+          userEmail: u.email,
+          userName: u.name,
+          reason,
+          createdAt: new Date().toISOString(),
+        });
+        saveDatabase(state);
+      }
 
-      saveDatabase(state);
-      return true;
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          await supabaseAdmin
+            .from('profiles')
+            .update({
+              is_suspended: true,
+              status: 'banned',
+              suspension_reason: reason,
+              suspended_at: new Date().toISOString(),
+            })
+            .eq('id', userId);
+        } catch (err) {
+          console.warn('Supabase suspendUser sync warning:', err);
+        }
+      }
+
+      return Boolean(u || (isSupabaseServerConfigured && supabaseAdmin));
     },
 
     async unsuspendUser(userId: string): Promise<boolean> {
       const state = loadDatabase();
       const u = state.users.find((user) => user.id === userId);
-      if (!u) return false;
-      u.isSuspended = false;
-      u.suspensionReason = undefined;
-      u.suspendedAt = undefined;
+      if (u) {
+        u.isSuspended = false;
+        u.suspensionReason = undefined;
+        u.suspendedAt = undefined;
 
-      const alert = state.suspensionAlerts.find((a) => a.userId === userId && !a.resolvedAt);
-      if (alert) {
-        alert.resolvedAt = new Date().toISOString();
+        const alert = state.suspensionAlerts.find((a) => a.userId === userId && !a.resolvedAt);
+        if (alert) {
+          alert.resolvedAt = new Date().toISOString();
+        }
+        saveDatabase(state);
       }
 
-      saveDatabase(state);
-      return true;
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          await supabaseAdmin
+            .from('profiles')
+            .update({
+              is_suspended: false,
+              status: 'active',
+              suspension_reason: null,
+              suspended_at: null,
+            })
+            .eq('id', userId);
+        } catch (err) {
+          console.warn('Supabase unsuspendUser sync warning:', err);
+        }
+      }
+
+      return Boolean(u || (isSupabaseServerConfigured && supabaseAdmin));
     },
 
     async getSuspendedUsers(): Promise<Array<{ user: UserProfile; alert?: any }>> {
@@ -924,14 +1020,46 @@ export const db = {
       isAlreadySolved?: boolean;
     }> {
       const state = loadDatabase();
-      const q = state.questions.find((item) => item.id === questionId);
+      let q = state.questions.find((item) => item.id === questionId);
+
+      if (!q && isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: sbQ } = await supabaseAdmin
+            .from('questions')
+            .select('*')
+            .eq('id', questionId)
+            .maybeSingle();
+
+          if (sbQ) {
+            q = {
+              id: sbQ.id,
+              subjectId: sbQ.subject_id || sbQ.module_id || 'general',
+              chapterId: sbQ.chapter_id || 'chapter_1',
+              year: sbQ.year_level || 1,
+              textAr: sbQ.text || sbQ.question_text || '',
+              textEn: sbQ.question_text || '',
+              options: sbQ.options || [],
+              correctAnswer: sbQ.correct_option ?? sbQ.correct_answer ?? 0,
+              explanationAr: sbQ.explanation || '',
+              explanationEn: sbQ.explanation || '',
+              difficulty: sbQ.difficulty || 'medium',
+              type: sbQ.type || 'mcq',
+              reference: sbQ.reference || '',
+              isClinical: Boolean(sbQ.is_clinical),
+              isImageBased: Boolean(sbQ.is_image_based),
+              isFreeTrial: Boolean(sbQ.is_free_trial),
+            } as any;
+          }
+        } catch {}
+      }
+
       if (!q) {
         return { allowed: false, errorCode: 'QUESTION_NOT_FOUND', message: 'السؤال غير موجود' };
       }
 
       const userId = options?.userId;
       const userIp = options?.ipAddress || '127.0.0.1';
-      const user = userId ? state.users.find((u) => u.id === userId) : null;
+      const user = userId ? await db.profiles.findById(userId) : null;
 
       // 1. Account Suspension Check
       if (user?.isSuspended) {
@@ -944,7 +1072,9 @@ export const db = {
 
       // 2. Subscription & Free Trial Verification
       let hasSubscription = false;
-      if (userId) {
+      if (user?.role === 'admin') {
+        hasSubscription = true;
+      } else if (userId) {
         hasSubscription = await db.subscriptions.hasAccess(userId, q.subjectId, q.year);
       }
 
@@ -1193,6 +1323,8 @@ export const db = {
     async bulkImport(importedQuestions: Array<Omit<Question, 'id'>>): Promise<number> {
       const state = loadDatabase();
       let count = 0;
+      const sbRows: any[] = [];
+
       for (const q of importedQuestions) {
         const newId = `${q.subjectId}-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 5)}`;
         state.questions.unshift({
@@ -1205,9 +1337,42 @@ export const db = {
           totalAttempts: 0,
           correctAttempts: 0,
         });
+
+        sbRows.push({
+          id: newId,
+          subject_id: q.subjectId,
+          module_id: q.subjectId,
+          chapter_id: q.chapterId || null,
+          type: q.type || 'mcq',
+          text: q.text,
+          question_text: q.text,
+          options: q.options || [],
+          correct_answer: typeof q.correctAnswer === 'number' ? q.correctAnswer : 0,
+          correct_option: typeof q.correctAnswer === 'number' ? q.correctAnswer : 0,
+          explanation: q.explanation || '',
+          difficulty: q.difficulty || 'medium',
+          reference: q.reference || null,
+          university: q.university || 'cairo',
+          year: q.year || 2024,
+          image_url: q.imageUrl || null,
+          source: q.source || null,
+          is_active: true,
+          is_free_trial: false,
+        });
+
         count += 1;
       }
+
       saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin && sbRows.length > 0) {
+        try {
+          await supabaseAdmin.from('questions').insert(sbRows);
+        } catch (sbErr) {
+          console.warn('Supabase bulkImport warning:', sbErr);
+        }
+      }
+
       return count;
     },
   },
@@ -1410,6 +1575,40 @@ export const db = {
   // -----------------------------------------------------------
   subscriptions: {
     async getActive(userId: string): Promise<UserSubscription[]> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: subs } = await supabaseAdmin
+            .from('subscriptions')
+            .select('*')
+            .eq('user_id', userId)
+            .eq('status', 'active');
+
+          if (subs && subs.length > 0) {
+            const now = Date.now();
+            const validSubs = subs.filter((s: any) => !s.end_date || new Date(s.end_date).getTime() > now);
+            if (validSubs.length > 0) {
+              return validSubs.map((s: any) => ({
+                id: s.id,
+                userId: s.user_id,
+                userName: '',
+                userEmail: '',
+                planType: s.plan_type,
+                planTitleAr: 'اشتراك مفعل',
+                subjectId: s.subject_id || undefined,
+                yearLevel: s.year_level || undefined,
+                startDate: s.start_date || new Date().toISOString(),
+                endDate: s.end_date || new Date(Date.now() + 864000000).toISOString(),
+                status: 'active',
+                paymentMethod: s.payment_method || 'code',
+                pricePaid: Number(s.price_paid || 0),
+              }));
+            }
+          }
+        } catch (err) {
+          console.warn('Supabase getActive subscriptions error:', err);
+        }
+      }
+
       const state = loadDatabase();
       const now = new Date().getTime();
       return state.subscriptions.filter(
@@ -1424,11 +1623,17 @@ export const db = {
     },
 
     async hasAccess(userId: string, subjectId?: string, yearLevel?: number): Promise<boolean> {
+      if (userId) {
+        const profile = await db.profiles.findById(userId);
+        if (profile?.role === 'admin') return true;
+        if (profile?.subscriptionTier === 'ultimate' || (profile as any)?.subscription_tier === 'ultimate') return true;
+      }
+
       const active = await db.subscriptions.getActive(userId);
       if (active.length === 0) return false;
 
       for (const sub of active) {
-        if (sub.planType === 'monthly_all') return true;
+        if (sub.planType === 'monthly_all' || sub.planType === 'pro' || sub.planType === 'ultimate') return true;
         if (sub.planType === 'yearly_year' && sub.yearLevel === yearLevel) return true;
         if (sub.planType === 'single_subject' && sub.subjectId === subjectId) return true;
       }
@@ -1552,6 +1757,59 @@ export const db = {
       codeStr: string,
       userId?: string
     ): Promise<{ valid: boolean; code?: ActivationCode; message: string }> {
+      // 1. Check Supabase Live Database First
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: sbPromo } = await supabaseAdmin
+            .from('promo_codes')
+            .select('*')
+            .ilike('code', codeStr.trim())
+            .maybeSingle();
+
+          if (sbPromo) {
+            if (!sbPromo.is_active) {
+              return { valid: false, message: 'هذا الكود غير مفعّل حالياً' };
+            }
+            if (sbPromo.times_used >= sbPromo.max_uses) {
+              return { valid: false, message: 'وصل هذا الكود للحد الأقصى لمرات الاستخدام' };
+            }
+            if (sbPromo.expires_at && new Date(sbPromo.expires_at).getTime() < Date.now()) {
+              return { valid: false, message: 'انتهت صلاحية هذا الكود' };
+            }
+
+            if (userId) {
+              const { data: existingRedemption } = await supabaseAdmin
+                .from('redemptions')
+                .select('id')
+                .eq('promo_code_id', sbPromo.id)
+                .eq('user_id', userId)
+                .maybeSingle();
+
+              if (existingRedemption) {
+                return { valid: false, message: 'لقد استخدمت هذا الكود مسبقاً' };
+              }
+            }
+
+            const mappedCode: ActivationCode = {
+              code: sbPromo.code,
+              planType: sbPromo.plan_type as SubscriptionPlanType,
+              subjectId: sbPromo.subject_id || undefined,
+              yearLevel: sbPromo.year_level || undefined,
+              discountPercent: sbPromo.discount_percent,
+              durationDays: sbPromo.duration_days,
+              maxUses: sbPromo.max_uses,
+              usedCount: sbPromo.times_used || 0,
+              expiresAt: sbPromo.expires_at || undefined,
+              isActive: sbPromo.is_active,
+              description: sbPromo.description || '',
+            };
+            return { valid: true, code: mappedCode, message: 'كود صحيح وفعال' };
+          }
+        } catch (err) {
+          console.warn('Supabase promo validation warning:', err);
+        }
+      }
+
       const state = loadDatabase();
       const code = state.promoCodes.find((c) => c.code.toUpperCase() === codeStr.trim().toUpperCase());
 
@@ -1627,6 +1885,57 @@ export const db = {
 
       state.subscriptions.unshift(sub);
       saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: sbPromo } = await supabaseAdmin
+            .from('promo_codes')
+            .select('id, times_used, plan_type, subject_id, year_level')
+            .ilike('code', code.code)
+            .maybeSingle();
+
+          if (sbPromo) {
+            // 1. Increment usage
+            await supabaseAdmin
+              .from('promo_codes')
+              .update({ times_used: (sbPromo.times_used || 0) + 1 })
+              .eq('id', sbPromo.id);
+
+            // 2. Record redemption
+            await supabaseAdmin.from('redemptions').insert({
+              promo_code_id: sbPromo.id,
+              user_id: user.id,
+              redeemed_at: new Date().toISOString(),
+            });
+
+            // 3. Insert subscription
+            await supabaseAdmin.from('subscriptions').insert({
+              user_id: user.id,
+              plan_type: sbPromo.plan_type,
+              subject_id: sbPromo.subject_id || null,
+              year_level: sbPromo.year_level || null,
+              status: 'active',
+              start_date: startDate.toISOString(),
+              end_date: endDate.toISOString(),
+              price_paid: 0,
+              payment_method: 'code',
+              payment_ref: `CODE:${code.code}`,
+            });
+
+            // 4. Update profile subscription tier
+            let tier = 'pro';
+            if (['basic', 'pro', 'ultimate'].includes(sbPromo.plan_type)) {
+              tier = sbPromo.plan_type;
+            }
+            await supabaseAdmin
+              .from('profiles')
+              .update({ subscription_tier: tier })
+              .eq('id', user.id);
+          }
+        } catch (err) {
+          console.warn('Supabase promo redeem sync warning:', err);
+        }
+      }
 
       return {
         success: true,
