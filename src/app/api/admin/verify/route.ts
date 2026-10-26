@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRequest } from '@/lib/server/auth';
 
-export async function POST(request: NextRequest) {
+async function handleAdminVerification(request: NextRequest) {
   try {
     const adminAuth = await requireAdminRequest(request);
 
-    if (!adminAuth) {
+    if (!adminAuth || adminAuth.user.role !== 'admin') {
       return NextResponse.json(
-        { error: 'غير مصرح: هذه العملية مخصصة لمدير المنصة فقط (Role 403 Forbidden)' },
+        { 
+          authorized: false,
+          error: 'FORBIDDEN',
+          message: 'غير مصرح: هذه العملية مخصصة لمدير المنصة فقط (Role 403 Forbidden)' 
+        },
         { status: 403 }
       );
     }
@@ -19,6 +23,7 @@ export async function POST(request: NextRequest) {
         id: adminAuth.user.id,
         name: adminAuth.user.name,
         email: adminAuth.user.email,
+        role: adminAuth.user.role,
       },
       timestamp: new Date().toISOString(),
     });
@@ -28,4 +33,12 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+export async function GET(request: NextRequest) {
+  return handleAdminVerification(request);
+}
+
+export async function POST(request: NextRequest) {
+  return handleAdminVerification(request);
 }

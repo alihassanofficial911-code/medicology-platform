@@ -58,12 +58,34 @@ import { getStoredTestimonials, saveTestimonials } from '@/lib/data/testimonials
 
 export default function AdminPage() {
   const { user, logout } = useAuth();
-  const isAdmin = user?.role === 'admin' || Boolean(user?.isAdmin);
+  const isAdmin = user?.role === 'admin';
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<
     'overview' | 'plans' | 'subscriptions' | 'codes' | 'content' | 'reports' | 'testimonials' | 'payments' | 'security' | 'refunds' | 'audit' | 'videos'
   >('overview');
+
+  if (!user || user.role !== 'admin') {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-900 text-white" dir="rtl">
+        <div className="max-w-md w-full bg-slate-800 p-8 rounded-2xl border border-red-500/30 text-center">
+          <div className="w-16 h-16 bg-red-500/20 text-red-400 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
+            403
+          </div>
+          <h1 className="text-xl font-bold mb-2">غير مصرح: لوحة الإدارة (403 Forbidden)</h1>
+          <p className="text-sm text-slate-400 mb-6">
+            هذه المنطقة مخصصة لإدارة المنصة فقط. يتطلب الوصول حساب مسؤول نشط مع الصلاحيات المناسبة.
+          </p>
+          <Link
+            href="/"
+            className="inline-block px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs font-bold transition-all"
+          >
+            العودة للرئيسية
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   // Video Lectures Management State
   const [adminVideos, setAdminVideos] = useState<Video[]>([]);

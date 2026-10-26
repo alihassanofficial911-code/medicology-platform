@@ -122,7 +122,7 @@ export default function Navbar() {
               </button>
 
               {/* Admin Panel Quick Link - ONLY visible for authenticated admins */}
-              {(user?.isAdmin || user?.role === 'admin') && (
+              {user?.role === 'admin' && (
                 <Link
                   href="/admin"
                   className="p-2 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-colors flex items-center gap-1.5 font-bold text-xs"
@@ -294,7 +294,7 @@ export default function Navbar() {
               );
             })}
             {/* Admin Link - ONLY visible for authenticated admins */}
-            {(user?.isAdmin || user?.role === 'admin') && (
+            {user?.role === 'admin' && (
               <Link
                 href="/admin"
                 onClick={() => setMobileMenuOpen(false)}

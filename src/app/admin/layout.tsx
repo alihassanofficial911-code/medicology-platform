@@ -18,7 +18,9 @@ export default function AdminLayout({
 }) {
   const cookieStore = cookies();
   const token =
-    cookieStore.get('med_token')?.value || cookieStore.get('sb-access-token')?.value;
+    cookieStore.get('med_auth_token')?.value ||
+    cookieStore.get('med_token')?.value ||
+    cookieStore.get('sb-access-token')?.value;
   const session = token ? verifyToken(token) : null;
 
   // Strict Server Component Guard: Zero admin client bundles sent if non-admin

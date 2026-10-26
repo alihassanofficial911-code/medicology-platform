@@ -1,7 +1,8 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { UserProfile, DeviceSession } from '@/lib/types';
+import { UserProfile, DeviceSession, YearLevel } from '@/lib/types';
+import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 
 interface LoginResult {
   success: boolean;
@@ -75,49 +76,86 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     remainingSeconds: 0,
   });
 
-  // Revalidate session from server API on mount
-  useEffect(() => {
-    const id = getOrCreateDeviceId();
-    setCurrentDeviceId(id);
+  const syncUserProfile = useCallback(async (authUser: { id: string; email?: string; user_metadata?: any; created_at?: string; last_sign_in_at?: string }) => {
+    try {
+      if (isSupabaseConfigured && supabase) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', authUser.id)
+          .maybeSingle();
 
-    const token = typeof window !== 'undefined' ? localStorage.getItem('med_token') : null;
+        if (profile) {
+          const profileUser: UserProfile = {
+            id: authUser.id,
+            email: authUser.email || profile.email || '',
+            name: profile.full_name || profile.name || authUser.user_metadata?.full_name || 'طالب',
+            role: (profile.role as 'student' | 'admin') || 'student',
+            yearLevel: (profile.year_level as YearLevel) || 1,
+            university: profile.university || 'كلية الطب البشري',
+            createdAt: profile.created_at || authUser.created_at || new Date().toISOString(),
+            lastLoginDate: authUser.last_sign_in_at || new Date().toISOString(),
+            streak: profile.streak_count || profile.daily_streak || 0,
+            isSuspended: profile.status === 'banned' || Boolean(profile.is_suspended),
+            suspensionReason: profile.suspension_reason || undefined,
+          };
+          setUser(profileUser);
+          return profileUser;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not fetch profile from Supabase:', e);
+    }
+    return null;
+  }, []);
 
-    fetch('/api/auth/me', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
+  const revalidateServerSession = useCallback(() => {
+    fetch('/api/auth/me')
       .then((res) => res.json())
       .then((data) => {
         if (data.user) {
           setUser(data.user);
-        } else {
-          // Check local cached profile fallback
-          try {
-            const cached = localStorage.getItem('user');
-            if (cached) setUser(JSON.parse(cached));
-          } catch {}
         }
       })
-      .catch(() => {
-        try {
-          const cached = localStorage.getItem('user');
-          if (cached) setUser(JSON.parse(cached));
-        } catch {}
-      })
+      .catch(() => {})
       .finally(() => {
         setMounted(true);
       });
   }, []);
 
-  // Persist user cache
+  // Primary Auth Listener: Supabase Auth
   useEffect(() => {
-    if (!mounted) return;
-    if (user) {
-      localStorage.setItem('user', JSON.stringify(user));
+    const id = getOrCreateDeviceId();
+    setCurrentDeviceId(id);
+
+    let authSubscription: { unsubscribe: () => void } | null = null;
+
+    if (isSupabaseConfigured && supabase) {
+      supabase.auth.getSession().then((res: any) => {
+        const session = res?.data?.session;
+        if (session?.user) {
+          syncUserProfile(session.user).then(() => setMounted(true));
+        } else {
+          revalidateServerSession();
+        }
+      });
+
+      const { data } = supabase.auth.onAuthStateChange(async (event: any, session: any) => {
+        if (session?.user) {
+          await syncUserProfile(session.user);
+        } else if (event === 'SIGNED_OUT') {
+          setUser(null);
+        }
+      });
+      authSubscription = data?.subscription || null;
     } else {
-      localStorage.removeItem('user');
-      localStorage.removeItem('med_token');
+      revalidateServerSession();
     }
-  }, [user, mounted]);
+
+    return () => {
+      if (authSubscription) authSubscription.unsubscribe();
+    };
+  }, [syncUserProfile, revalidateServerSession]);
 
   // Rate limit countdown timer
   useEffect(() => {
@@ -133,12 +171,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, [rateLimitState]);
 
-  // Real Server-Side Login
+  // Supabase Auth + Server Login
   const login = useCallback(
     async (email: string, password: string, overrideDevice = false, totpCode?: string): Promise<LoginResult> => {
       const devId = getOrCreateDeviceId();
       const devName = detectDeviceName();
 
+      // 1. Try Supabase Auth directly first
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const { data: sbData, error: sbError } = await supabase.auth.signInWithPassword({
+            email,
+            password,
+          });
+
+          if (!sbError && sbData?.session?.user) {
+            // Check if profile exists and role
+            const userProfile = await syncUserProfile(sbData.session.user);
+
+            // Also notify backend to track device session & cookie
+            await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                email,
+                password,
+                deviceId: devId,
+                deviceName: devName,
+                overrideDevice,
+                totpCode,
+              }),
+            }).catch(() => {});
+
+            setRateLimitState({ isBlocked: false, remainingSeconds: 0 });
+            return { success: true };
+          }
+        } catch {
+          // If Supabase direct login had an issue, fallback to server route
+        }
+      }
+
+      // 2. Server-Side Authentication fallback (Handles TOTP, Admin initial account, device constraints)
       try {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
@@ -155,7 +228,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const data = await res.json();
 
-        // 0. TOTP 2FA Verification Needed
+        // TOTP 2FA Verification Needed
         if (data.requiresTotp) {
           return {
             success: false,
@@ -165,7 +238,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        // 1. Rate Limit 429
+        // Rate Limit 429
         if (res.status === 429) {
           const seconds = data.retryAfterSeconds || 900;
           setRateLimitState({ isBlocked: true, remainingSeconds: seconds });
@@ -175,7 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        // 2. Single Device Replacement Confirmation Needed (409)
+        // Single Device Replacement Confirmation Needed (409)
         if (res.status === 409 || data.requiresDeviceReplacement) {
           return {
             success: false,
@@ -187,26 +260,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        // 3. Switch Limit Exceeded (403)
+        // Switch Limit Exceeded (403)
         if (data.switchLimitExceeded) {
           return {
             success: false,
             switchLimitExceeded: true,
-            error: data.error || 'تجاوزت الحد المسموح لتبديل الأجهزة هذا الشهر (3 مرات خلال 30 يوماً). تواصل مع الدعم الفني لإعادة التعيين.',
+            error: data.error || 'تجاوزت الحد المسموح لتبديل الأجهزة هذا الشهر. تواصل مع الدعم الفني.',
           };
         }
 
-        // 4. Device Limit Exceeded (Legacy 403)
-        if (res.status === 403 && data.error === 'device_limit_exceeded') {
-          return {
-            success: false,
-            deviceLimitExceeded: true,
-            activeDevices: data.activeDevices || [],
-            error: 'device_limit_exceeded',
-          };
-        }
-
-        // 5. Other auth error
+        // Other auth error
         if (!res.ok || !data.success) {
           return {
             success: false,
@@ -214,22 +277,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        // 4. Successful server authentication
         setRateLimitState({ isBlocked: false, remainingSeconds: 0 });
-        if (data.token) {
-          localStorage.setItem('med_token', data.token);
-        }
-
         setUser(data.user);
         return { success: true };
-      } catch (err) {
+      } catch {
         return {
           success: false,
           error: 'فشل الاتصال بالخادم. يرجى التحقق من اتصالك بالإنترنت.',
         };
       }
     },
-    []
+    [syncUserProfile]
   );
 
   const loginAsGuest = useCallback(() => {
@@ -258,10 +316,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      if (isSupabaseConfigured && supabase) {
+        await supabase.auth.signOut();
+      }
       await fetch('/api/auth/logout', { method: 'POST' });
     } catch {}
-    localStorage.removeItem('med_token');
-    localStorage.removeItem('user');
     setUser(null);
   }, []);
 
@@ -287,21 +346,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser((prev) => {
       if (!prev) return null;
       const updated = { ...prev, ...data };
-      // Also sync to server in background
-      const token = localStorage.getItem('med_token');
       fetch('/api/stats/progress', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: token ? `Bearer ${token}` : '',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       }).catch(() => {});
       return updated;
     });
   }, []);
 
-  const isAdmin = Boolean(user?.role === 'admin' || user?.isAdmin);
+  const isAdmin = Boolean(user?.role === 'admin');
 
   return (
     <AuthContext.Provider
