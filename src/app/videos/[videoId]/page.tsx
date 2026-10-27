@@ -110,6 +110,7 @@ export default function VideoDetailPage() {
         setLoading(true);
         const res = await fetch(`/api/videos/${videoId}`);
         if (!res.ok) {
+          setVideo(null);
           if (res.status === 404) {
             setPlayError('المحاضرة غير موجودة أو غير منشورة حالياً.');
           } else {

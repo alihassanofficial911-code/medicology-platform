@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Lock,
@@ -921,29 +921,46 @@ export default function AdminPage() {
     transferInstructionsAr: paymentSettings.transferInstructionsAr,
   });
 
-  // Filtered Questions
-  const filteredQuestions = useMemo(() => {
-    let result = questions;
-    if (filterSubject !== 'all') {
-      result = result.filter((q) => q.subjectId === filterSubject);
-    }
-    if (filterChapter !== 'all') {
-      result = result.filter((q) => q.chapterId === filterChapter);
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      result = result.filter(
-        (item) => item.text.toLowerCase().includes(q) || item.id.toLowerCase().includes(q)
-      );
-    }
-    return result;
-  }, [questions, filterSubject, filterChapter, searchQuery]);
+  // Server-side Paginated Questions (50 per page)
+  const [serverQuestions, setServerQuestions] = useState<Question[]>([]);
+  const [totalServerQuestions, setTotalServerQuestions] = useState(0);
+  const [totalPagesServer, setTotalPagesServer] = useState(1);
+  const [isLoadingServerQuestions, setIsLoadingServerQuestions] = useState(false);
 
-  const totalPages = Math.ceil(filteredQuestions.length / perPage);
-  const paginatedQuestions = filteredQuestions.slice(
-    (currentPage - 1) * perPage,
-    currentPage * perPage
-  );
+  useEffect(() => {
+    if (activeTab !== 'content') return;
+    let isCancelled = false;
+    setIsLoadingServerQuestions(true);
+
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      limit: '50',
+    });
+    if (filterSubject !== 'all') params.set('subjectId', filterSubject);
+    if (filterChapter !== 'all') params.set('chapterId', filterChapter);
+    if (searchQuery.trim()) params.set('search', searchQuery.trim());
+
+    fetch(`/api/admin/questions?${params.toString()}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!isCancelled && data.success) {
+          setServerQuestions(data.questions || []);
+          setTotalServerQuestions(data.total || 0);
+          setTotalPagesServer(data.totalPages || 1);
+        }
+      })
+      .catch((e) => console.error('Error fetching admin questions:', e))
+      .finally(() => {
+        if (!isCancelled) setIsLoadingServerQuestions(false);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeTab, filterSubject, filterChapter, searchQuery, currentPage]);
+
+  const totalPages = totalPagesServer;
+  const paginatedQuestions = serverQuestions;
 
   // Available chapters for the selected subject in question modal / filter
   const currentSubjectObj = subjects.find((s) => s.id === (filterSubject !== 'all' ? filterSubject : 'anatomy'));
@@ -2225,8 +2242,16 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              <div className="text-xs text-slate-500 mb-3">
-                تم العثور على <strong>{filteredQuestions.length}</strong> سؤال
+              <div className="text-xs text-slate-500 mb-3 flex items-center justify-between">
+                <div>
+                  تم العثور على <strong>{totalServerQuestions}</strong> سؤال
+                </div>
+                {isLoadingServerQuestions && (
+                  <div className="text-teal-600 dark:text-teal-400 text-xs flex items-center gap-1.5 animate-pulse font-medium">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>جارٍ تحديث الأسئلة...</span>
+                  </div>
+                )}
               </div>
 
               {/* Questions List */}

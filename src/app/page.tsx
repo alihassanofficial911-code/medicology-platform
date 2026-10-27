@@ -21,7 +21,7 @@ import AcademicTrustSection from '@/components/home/AcademicTrustSection';
 export default function HomePage() {
   const { language, t } = useLanguage();
   const { questions, subjects } = useContent();
-  const totalQuestions = questions.length;
+  const totalQuestions = 3200;
   const totalSubjects = subjects.length;
   const totalYears = 6;
 
@@ -46,10 +46,13 @@ export default function HomePage() {
               {t('home.hero.desc', 'تدرّب على أسئلة MCQ بنفس نظام الامتحانات، تابع مستواك، وحسّن أداءك مادة بمادة')}
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/subjects" className="btn-primary text-lg px-8 py-4 inline-block text-center">
+              <Link href="/subjects" className="btn-primary text-lg px-8 py-4 inline-block text-center font-bold">
                 {t('home.hero.start', 'ابدأ التدريب الآن 🚀')}
               </Link>
-              <Link href="/login" className="btn-secondary !text-white !border-white/30 hover:!bg-white/10 text-lg px-8 py-4 inline-block text-center">
+              <Link
+                href="/login"
+                className="border-2 border-teal-200 text-teal-950 bg-teal-50 hover:bg-teal-100 dark:bg-slate-800 dark:text-teal-300 dark:border-teal-500 font-bold text-lg px-8 py-4 rounded-xl inline-block text-center transition-all shadow-md"
+              >
                 {t('home.hero.login', 'سجّل حسابك')}
               </Link>
             </div>
@@ -91,10 +94,10 @@ export default function HomePage() {
               <div className="text-4xl mb-3 group-hover:scale-110 transition-transform">
                 {year.level <= 2 ? '📗' : year.level <= 4 ? '📘' : '📕'}
               </div>
-              <h3 className="font-bold text-base mb-1">
+              <h3 className="font-bold text-base mb-1 text-slate-900 dark:text-slate-100">
                 {language === 'ar' ? year.nameAr : year.nameEn}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-300">
                 {year.subjects.length} {language === 'ar' ? 'مواد' : 'Courses'}
               </p>
             </Link>

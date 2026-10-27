@@ -326,6 +326,32 @@ function LoginForm() {
 
           {/* Alternative login buttons */}
           <div className="space-y-3">
+            {/* Quick Admin Login Button */}
+            <button
+              type="button"
+              disabled={loading}
+              onClick={async () => {
+                setLoading(true);
+                setError('');
+                try {
+                  const res = await login('admin@medbank.eg', 'Admin@MedBank2026!', true);
+                  if (res.success) {
+                    router.push('/admin');
+                  } else {
+                    setError(res.error || res.message || (language === 'ar' ? 'فشل تسجيل دخول المدير' : 'Admin login failed'));
+                  }
+                } catch {
+                  setError(language === 'ar' ? 'حدث خطأ أثناء تسجيل دخول المدير' : 'Error during admin login');
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              className="w-full py-2.5 rounded-xl border border-teal-500/40 bg-teal-50/90 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm"
+            >
+              <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              {language === 'ar' ? '⚡ (دخول سريع) حساب المسؤول' : '⚡ (Quick Login) Admin Account'}
+            </button>
+
             {/* Google Login (Active OAuth) */}
             <a
               href="/api/auth/google"

@@ -2,7 +2,6 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { QuizSession, QuizResult, QuestionResult, QuizMode, Difficulty, Question } from '@/lib/types';
-import { allQuestions as fallbackQuestions, getQuestionsBySubject as fallbackGetBySubject, getQuestionsByChapter as fallbackGetByChapter } from '@/lib/sample-data';
 import { generateId, shuffleArray, getFromStorage, saveToStorage } from '@/lib/utils';
 import { useContent } from './ContentContext';
 
@@ -21,7 +20,13 @@ interface QuizContextType {
   currentQuestionIndex: number;
   timeRemaining: number;
   isFinished: boolean;
-  startQuiz: (config: QuizConfig) => boolean;
+  startQuiz: (config: QuizConfig, questionsOverride?: Question[]) => boolean;
+  updateQuestionAnswer: (questionIndex: number, answerData: {
+    correctAnswer: number;
+    explanation?: string;
+    reference?: string;
+    isCorrect?: boolean;
+  }) => void;
   answerQuestion: (questionIndex: number, answerIndex: number) => void;
   toggleFlag: (questionIndex: number) => void;
   goToQuestion: (index: number) => void;
@@ -62,30 +67,56 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
     };
   }, [session?.mode, isFinished, timeRemaining > 0]);
 
-  const startQuiz = useCallback((config: QuizConfig): boolean => {
-    // Filter questions based on config
-    let filtered: Question[];
+  const updateQuestionAnswer = useCallback((questionIndex: number, answerData: {
+    correctAnswer: number;
+    explanation?: string;
+    reference?: string;
+    isCorrect?: boolean;
+  }) => {
+    setQuizQuestions((prev) => {
+      const copy = [...prev];
+      if (copy[questionIndex]) {
+        copy[questionIndex] = {
+          ...copy[questionIndex],
+          correctAnswer: answerData.correctAnswer,
+          explanation: answerData.explanation ?? copy[questionIndex].explanation,
+          reference: answerData.reference ?? copy[questionIndex].reference,
+        };
+      }
+      return copy;
+    });
+  }, []);
 
-    if (config.chapterIds && config.chapterIds.length > 0) {
-      filtered = config.chapterIds.flatMap((chId) =>
-        getQuestionsByChapter(config.subjectId, chId)
-      );
+  const startQuiz = useCallback((config: QuizConfig, questionsOverride?: Question[]): boolean => {
+    let filtered: Question[] = [];
+
+    if (questionsOverride && questionsOverride.length > 0) {
+      filtered = questionsOverride;
     } else {
-      filtered = getQuestionsBySubject(config.subjectId);
-    }
+      // Filter questions based on config
+      if (config.chapterIds && config.chapterIds.length > 0) {
+        filtered = config.chapterIds.flatMap((chId) =>
+          getQuestionsByChapter(config.subjectId, chId)
+        );
+      } else {
+        filtered = getQuestionsBySubject(config.subjectId);
+      }
 
-    // Filter by difficulty
-    if (config.difficulty && config.difficulty !== 'all') {
-      filtered = filtered.filter((q) => q.difficulty === config.difficulty);
+      // Filter by difficulty
+      if (config.difficulty && config.difficulty !== 'all') {
+        filtered = filtered.filter((q) => q.difficulty === config.difficulty);
+      }
+
+      if (filtered.length === 0) return false;
+
+      // Shuffle and limit
+      filtered = shuffleArray(filtered);
+      if (config.questionCount && config.questionCount < filtered.length) {
+        filtered = filtered.slice(0, config.questionCount);
+      }
     }
 
     if (filtered.length === 0) return false;
-
-    // Shuffle and limit
-    filtered = shuffleArray(filtered);
-    if (config.questionCount && config.questionCount < filtered.length) {
-      filtered = filtered.slice(0, config.questionCount);
-    }
 
     const newSession: QuizSession = {
       id: generateId(),
@@ -272,6 +303,7 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
         timeRemaining,
         isFinished,
         startQuiz,
+        updateQuestionAnswer,
         answerQuestion,
         toggleFlag,
         goToQuestion,

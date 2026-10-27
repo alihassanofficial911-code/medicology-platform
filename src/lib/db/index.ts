@@ -912,11 +912,93 @@ export const db = {
       subjectId?: string;
       chapterId?: string;
       difficulty?: Difficulty;
+      search?: string;
+      page?: number;
       limit?: number;
       offset?: number;
       includeAnswers?: boolean;
       isAdmin?: boolean;
     }): Promise<{ questions: Question[]; total: number }> {
+      // 1. Direct Supabase Query when configured
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          let query = supabaseAdmin
+            .from('questions')
+            .select('*', { count: 'exact' });
+
+          if (filters.subjectId && filters.subjectId !== 'all') {
+            query = query.eq('subject_id', filters.subjectId);
+          }
+          if (filters.chapterId && filters.chapterId !== 'all') {
+            query = query.eq('chapter_id', filters.chapterId);
+          }
+          if (filters.difficulty && (filters.difficulty as string) !== 'all') {
+            query = query.eq('difficulty', filters.difficulty);
+          }
+          if (filters.search && filters.search.trim()) {
+            query = query.ilike('text', `%${filters.search.trim()}%`);
+          }
+
+          const offset = filters.offset !== undefined ? filters.offset : (filters.page ? (filters.page - 1) * (filters.limit || 50) : 0);
+          const limit = filters.limit ? Math.min(filters.limit, 100) : 50;
+          query = query.range(offset, offset + limit - 1).order('id', { ascending: true });
+
+          const { data, count, error } = await query;
+          if (!error && data && data.length > 0) {
+            const mapped = data.map((q: any) => {
+              const isApprovedHumanReview =
+                q.review_status === 'approved' && Boolean(q.reviewed_by);
+
+              if (filters.includeAnswers) {
+                return {
+                  id: q.id,
+                  subjectId: q.subject_id || q.module_id || 'general',
+                  chapterId: q.chapter_id || '',
+                  type: q.type || 'mcq',
+                  text: q.text || q.question_text || '',
+                  options: Array.isArray(q.options) ? q.options : [],
+                  correctAnswer: typeof q.correct_answer === 'number' ? q.correct_answer : (q.correct_option ?? 0),
+                  explanation: q.explanation || '',
+                  difficulty: (q.difficulty as Difficulty) || 'medium',
+                  reviewStatus: q.review_status || 'unreviewed',
+                  reference: q.reference || '',
+                  university: q.university || '',
+                  year: q.year || 2024,
+                  imageUrl: q.image_url || undefined,
+                  source: isApprovedHumanReview ? q.source : undefined,
+                  reviewedBy: isApprovedHumanReview ? q.reviewed_by : undefined,
+                  reviewedAt: isApprovedHumanReview ? q.reviewed_at : undefined,
+                };
+              }
+
+              return {
+                id: q.id,
+                subjectId: q.subject_id || q.module_id || 'general',
+                chapterId: q.chapter_id || '',
+                type: q.type || 'mcq',
+                text: q.text || q.question_text || '',
+                options: Array.isArray(q.options) ? q.options : [],
+                correctAnswer: -1,
+                explanation: undefined,
+                difficulty: (q.difficulty as Difficulty) || 'medium',
+                reviewStatus: q.review_status || 'unreviewed',
+                reference: q.reference || '',
+                university: q.university || '',
+                year: q.year || 2024,
+                imageUrl: q.image_url || undefined,
+                source: isApprovedHumanReview ? q.source : undefined,
+                reviewedBy: isApprovedHumanReview ? q.reviewed_by : undefined,
+                reviewedAt: isApprovedHumanReview ? q.reviewed_at : undefined,
+              };
+            });
+
+            return { questions: mapped, total: count ?? mapped.length };
+          }
+        } catch (e) {
+          console.warn('Supabase questions.findMany fallback:', e);
+        }
+      }
+
       const state = loadDatabase();
       let list = state.questions;
 
@@ -937,11 +1019,15 @@ export const db = {
       if (filters.difficulty) {
         list = list.filter((q) => (q.calibratedDifficulty || q.difficulty) === filters.difficulty);
       }
+      if (filters.search && filters.search.trim()) {
+        const term = filters.search.trim().toLowerCase();
+        list = list.filter((q) => q.text.toLowerCase().includes(term) || q.id.toLowerCase().includes(term));
+      }
 
       const total = list.length;
-      const offset = filters.offset || 0;
-      // Cap at 50 max to prevent bulk database scraping
-      const requestedLimit = filters.limit ? Math.min(filters.limit, 50) : 50;
+      const offset = filters.offset !== undefined ? filters.offset : (filters.page ? (filters.page - 1) * (filters.limit || 50) : 0);
+      // Cap at 100 max
+      const requestedLimit = filters.limit ? Math.min(filters.limit, 100) : 50;
       const paginated = list.slice(offset, offset + requestedLimit);
 
       // Strip answers if not requested (Content Protection)
@@ -2218,8 +2304,50 @@ export const db = {
       chapterId?: string;
       publishedOnly?: boolean;
     }): Promise<Video[]> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          let query = supabaseAdmin.from('videos').select('*');
+          if (options?.publishedOnly) {
+            query = query.eq('is_published', true);
+          }
+          if (options?.subjectId) {
+            query = query.eq('subject_id', options.subjectId);
+          }
+          if (options?.chapterId) {
+            query = query.eq('chapter_id', options.chapterId);
+          }
+          const { data, error } = await query.order('display_order', { ascending: true });
+          if (!error && data && data.length > 0) {
+            return data.map((row: any) => ({
+              id: row.id,
+              subjectId: row.subject_id,
+              chapterId: row.chapter_id || undefined,
+              titleAr: row.title_ar,
+              titleEn: row.title_en,
+              descriptionAr: row.description_ar || undefined,
+              descriptionEn: row.description_en || undefined,
+              provider: row.provider,
+              providerVideoId: row.provider_video_id,
+              thumbnailUrl: row.thumbnail_url || undefined,
+              transcriptAr: row.transcript_ar || undefined,
+              transcriptEn: row.transcript_en || undefined,
+              durationSeconds: row.duration_seconds || 0,
+              displayOrder: row.display_order || 0,
+              isFreePreview: Boolean(row.is_free_preview),
+              isPublished: Boolean(row.is_published),
+              isPlaceholder: Boolean(row.is_placeholder),
+              linkedQuestionIds: Array.isArray(row.linked_question_ids) ? row.linked_question_ids : [],
+              createdAt: row.created_at,
+              updatedAt: row.updated_at,
+            }));
+          }
+        } catch (e) {
+          console.warn('Supabase videos.getAll fallback:', e);
+        }
+      }
+
       const state = loadDatabase();
-      let list = state.videos || [];
+      let list = state.videos && state.videos.length > 0 ? state.videos : placeholderVideos;
 
       if (options?.publishedOnly) {
         list = list.filter((v) => v.isPublished);
@@ -2235,8 +2363,45 @@ export const db = {
     },
 
     async findById(id: string): Promise<Video | null> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data, error } = await supabaseAdmin
+            .from('videos')
+            .select('*')
+            .eq('id', id)
+            .maybeSingle();
+
+          if (!error && data) {
+            return {
+              id: data.id,
+              subjectId: data.subject_id,
+              chapterId: data.chapter_id || undefined,
+              titleAr: data.title_ar,
+              titleEn: data.title_en,
+              descriptionAr: data.description_ar || undefined,
+              descriptionEn: data.description_en || undefined,
+              provider: data.provider,
+              providerVideoId: data.provider_video_id,
+              thumbnailUrl: data.thumbnail_url || undefined,
+              transcriptAr: data.transcript_ar || undefined,
+              transcriptEn: data.transcript_en || undefined,
+              durationSeconds: data.duration_seconds || 0,
+              displayOrder: data.display_order || 0,
+              isFreePreview: Boolean(data.is_free_preview),
+              isPublished: Boolean(data.is_published),
+              isPlaceholder: Boolean(data.is_placeholder),
+              linkedQuestionIds: Array.isArray(data.linked_question_ids) ? data.linked_question_ids : [],
+              createdAt: data.created_at,
+              updatedAt: data.updated_at,
+            };
+          }
+        } catch (e) {
+          console.warn('Supabase videos.findById fallback:', e);
+        }
+      }
+
       const state = loadDatabase();
-      const video = (state.videos || []).find((v) => v.id === id);
+      const video = (state.videos || []).find((v) => v.id === id) || placeholderVideos.find((v) => v.id === id);
       return video || null;
     },
 

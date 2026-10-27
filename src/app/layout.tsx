@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
+import { Cairo, Tajawal } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -9,6 +10,20 @@ import { QuizProvider } from '@/context/QuizContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+
+const cairo = Cairo({
+  subsets: ['arabic', 'latin'],
+  display: 'swap',
+  variable: '--font-cairo',
+  weight: ['400', '500', '600', '700', '800', '900'],
+});
+
+const tajawal = Tajawal({
+  subsets: ['arabic', 'latin'],
+  display: 'swap',
+  variable: '--font-tajawal',
+  weight: ['400', '500', '700'],
+});
 
 export const metadata: Metadata = {
   title: 'بنك أسئلة الطب | Med Question Bank Egypt',
@@ -46,16 +61,10 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={`${cairo.variable} ${tajawal.variable} font-sans`} suppressHydrationWarning>
       <head>
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#0d9488" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap"
-          rel="stylesheet"
-        />
         {/* Schema.org Structured Data */}
         <script
           type="application/ld+json"

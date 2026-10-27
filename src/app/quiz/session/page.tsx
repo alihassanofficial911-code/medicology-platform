@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ChevronRight,
@@ -13,6 +13,8 @@ import {
   AlertTriangle,
   BookOpen,
   AlertCircle,
+  FlaskConical,
+  Strikethrough,
 } from 'lucide-react';
 import { useQuiz } from '@/context/QuizContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -21,6 +23,7 @@ import ProgressBar from '@/components/ui/ProgressBar';
 import ImageLightbox from '@/components/ui/ImageLightbox';
 import ReportQuestionModal from '@/components/quiz/ReportQuestionModal';
 import QuestionNoteWidget from '@/components/quiz/QuestionNoteWidget';
+import LabValuesModal from '@/components/quiz/LabValuesModal';
 import { recordQuestionAttempt } from '@/lib/spaced-repetition';
 
 export default function QuizSessionPage() {
@@ -32,6 +35,7 @@ export default function QuizSessionPage() {
     timeRemaining,
     isFinished,
     answerQuestion,
+    updateQuestionAnswer,
     toggleFlag,
     goToQuestion,
     nextQuestion,
@@ -44,7 +48,9 @@ export default function QuizSessionPage() {
   const [showExplanation, setShowExplanation] = useState(false);
   const [showNavigator, setShowNavigator] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
+  const [showLabModal, setShowLabModal] = useState(false);
   const [isPacing, setIsPacing] = useState(false);
+  const [eliminatedOptions, setEliminatedOptions] = useState<Record<number, Record<number, boolean>>>({});
 
   useEffect(() => {
     if (!session) {
@@ -94,19 +100,37 @@ export default function QuizSessionPage() {
     return 'option-btn opacity-60';
   };
 
-  const handleSelectOption = (idx: number) => {
+  const isEnglishQuestion = useMemo(() => {
+    if (!currentQuestion?.text) return false;
+    return /^[A-Za-z0-9\s"'(]/.test(currentQuestion.text.trim());
+  }, [currentQuestion?.text]);
+
+  const toggleEliminateOption = (e: React.MouseEvent, optIdx: number) => {
+    e.stopPropagation();
+    setEliminatedOptions((prev) => {
+      const qOpts = prev[currentQuestionIndex] || {};
+      return {
+        ...prev,
+        [currentQuestionIndex]: {
+          ...qOpts,
+          [optIdx]: !qOpts[optIdx],
+        },
+      };
+    });
+  };
+
+  const handleSelectOption = async (idx: number) => {
     if (isPacing) return;
     setIsPacing(true);
     setTimeout(() => setIsPacing(false), 400); // Natural human pacing delay (400ms) to prevent bot scraping
 
     answerQuestion(currentQuestionIndex, idx);
-    const isAnsCorrect = idx === currentQuestion.correctAnswer;
-    recordQuestionAttempt(currentQuestion.id, session.subjectId, isAnsCorrect);
+    let isAnsCorrect = currentQuestion.correctAnswer >= 0 ? idx === currentQuestion.correctAnswer : false;
 
     // Sync attempt and Leitner box to server
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('med_token') : null;
-      fetch('/api/quiz/check-answer', {
+      const res = await fetch('/api/quiz/check-answer', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -117,8 +141,20 @@ export default function QuizSessionPage() {
           selectedAnswer: idx,
           mode: session.mode,
         }),
-      }).catch(() => {});
+      });
+      const data = await res.json();
+      if (data.allowed && typeof data.correctAnswer === 'number') {
+        updateQuestionAnswer(currentQuestionIndex, {
+          correctAnswer: data.correctAnswer,
+          explanation: data.explanation,
+          reference: data.reference,
+          isCorrect: data.isCorrect,
+        });
+        isAnsCorrect = Boolean(data.isCorrect);
+      }
     } catch {}
+
+    recordQuestionAttempt(currentQuestion.id, session.subjectId, isAnsCorrect);
   };
 
   const handleNextQuestion = () => {
@@ -155,6 +191,16 @@ export default function QuizSessionPage() {
               )}
             </div>
             <div className="flex items-center gap-2">
+              {/* Lab Values Reference Modal Trigger */}
+              <button
+                onClick={() => setShowLabModal(true)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/40 text-xs font-bold transition-all border border-teal-200 dark:border-teal-800"
+                title="القيم المعملية المرجعية (Lab Values)"
+              >
+                <FlaskConical className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <span className="hidden sm:inline">القيم المعملية</span>
+              </button>
+
               {session.mode === 'exam' && (
                 <div className={`flex items-center gap-1 text-sm font-mono font-bold ${
                   timeRemaining < 60 ? 'text-red-500 animate-pulse' : timeRemaining < 300 ? 'text-orange-500' : 'text-slate-600 dark:text-slate-400'
@@ -225,8 +271,13 @@ export default function QuizSessionPage() {
             )}
           </div>
 
-          {/* Question Text */}
-          <h2 className="text-lg md:text-xl font-bold leading-relaxed mb-6">
+          {/* Question Text with Auto LTR / RTL */}
+          <h2
+            dir={isEnglishQuestion ? 'ltr' : 'rtl'}
+            className={`text-lg md:text-xl font-bold leading-relaxed mb-6 ${
+              isEnglishQuestion ? 'text-left font-sans' : 'text-right'
+            }`}
+          >
             {currentQuestion.text}
           </h2>
 
@@ -241,37 +292,71 @@ export default function QuizSessionPage() {
             </div>
           )}
 
-          {/* Options */}
+          {/* Options with Strikethrough & Direction Support */}
           <div className="space-y-3">
-            {currentQuestion.options.map((option, idx) => (
-              <button
-                key={idx}
-                onClick={() => handleSelectOption(idx)}
-                disabled={showPracticeResult}
-                className={getOptionClass(idx)}
-              >
-                <div className="flex items-center gap-3">
-                  <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${
-                    currentAnswer === idx
-                      ? showPracticeResult
-                        ? isCorrect ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
-                        : 'bg-primary-500 text-white'
-                      : showPracticeResult && idx === currentQuestion.correctAnswer
-                        ? 'bg-green-500 text-white'
-                        : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}>
-                    {letterMap[idx]}
-                  </span>
-                  <span className="flex-1 text-start leading-relaxed">{option}</span>
-                  {showPracticeResult && idx === currentQuestion.correctAnswer && (
-                    <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
-                  )}
-                  {showPracticeResult && currentAnswer === idx && !isCorrect && (
-                    <XCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
+            {currentQuestion.options.map((option, idx) => {
+              const isEliminated = Boolean(eliminatedOptions[currentQuestionIndex]?.[idx]);
+              const isEnglishOption = /^[A-Za-z0-9]/.test(option.trim());
+
+              return (
+                <div key={idx} className="relative group">
+                  <button
+                    onClick={() => handleSelectOption(idx)}
+                    disabled={showPracticeResult}
+                    className={cn(
+                      getOptionClass(idx),
+                      isEliminated && 'opacity-40 grayscale line-through'
+                    )}
+                  >
+                    <div className="flex items-center gap-3 w-full">
+                      <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${
+                        currentAnswer === idx
+                          ? showPracticeResult
+                            ? isCorrect ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
+                            : 'bg-primary-500 text-white'
+                          : showPracticeResult && idx === currentQuestion.correctAnswer
+                            ? 'bg-green-500 text-white'
+                            : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}>
+                        {letterMap[idx]}
+                      </span>
+                      <span
+                        dir={isEnglishOption ? 'ltr' : undefined}
+                        className={cn(
+                          'flex-1 text-start leading-relaxed',
+                          isEliminated && 'line-through'
+                        )}
+                      >
+                        {option}
+                      </span>
+                      {showPracticeResult && idx === currentQuestion.correctAnswer && (
+                        <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
+                      )}
+                      {showPracticeResult && currentAnswer === idx && !isCorrect && (
+                        <XCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
+                      )}
+                    </div>
+                  </button>
+
+                  {/* Strikethrough Elimination Toggle Button */}
+                  {!showPracticeResult && (
+                    <button
+                      type="button"
+                      onClick={(e) => toggleEliminateOption(e, idx)}
+                      title={isEliminated ? 'إلغاء الشطب' : 'شطب الإجابة (استبعاد)'}
+                      className={cn(
+                        'absolute left-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-xs transition-all z-10',
+                        isEliminated
+                          ? 'bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400'
+                          : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      )}
+                    >
+                      <Strikethrough className="w-4 h-4" />
+                    </button>
                   )}
                 </div>
-              </button>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -462,6 +547,12 @@ export default function QuizSessionPage() {
           </div>
         </div>
       )}
+
+      {/* Reference Lab Values Modal */}
+      <LabValuesModal
+        isOpen={showLabModal}
+        onClose={() => setShowLabModal(false)}
+      />
     </div>
   );
 }

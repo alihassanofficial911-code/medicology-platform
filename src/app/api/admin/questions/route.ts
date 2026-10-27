@@ -12,15 +12,30 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const subjectId = searchParams.get('subjectId') || undefined;
     const chapterId = searchParams.get('chapterId') || undefined;
+    const search = searchParams.get('search') || undefined;
+    const page = parseInt(searchParams.get('page') || '1', 10);
+    const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 100);
+    const offset = (page - 1) * limit;
 
     const { questions, total } = await db.questions.findMany({
-      subjectId,
-      chapterId,
+      subjectId: subjectId !== 'all' ? subjectId : undefined,
+      chapterId: chapterId !== 'all' ? chapterId : undefined,
+      search,
+      page,
+      limit,
+      offset,
       includeAnswers: true, // Admin can see answers & rationales
       isAdmin: true,
     });
 
-    return NextResponse.json({ success: true, questions, total });
+    return NextResponse.json({
+      success: true,
+      questions,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    });
   } catch (err) {
     return NextResponse.json({ error: 'Failed to fetch admin questions' }, { status: 500 });
   }

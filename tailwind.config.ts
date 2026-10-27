@@ -31,8 +31,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        cairo: ['Cairo', 'sans-serif'],
-        sans: ['Cairo', 'sans-serif'],
+        cairo: ['var(--font-cairo)', 'Cairo', 'system-ui', 'Tahoma', 'Arial', 'sans-serif'],
+        tajawal: ['var(--font-tajawal)', 'Tajawal', 'system-ui', 'Tahoma', 'Arial', 'sans-serif'],
+        sans: ['var(--font-cairo)', 'Cairo', 'system-ui', 'Tahoma', 'Arial', 'sans-serif'],
       },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-in-out',

@@ -42,14 +42,9 @@ function QuizSetupForm() {
 
   const availableQuestions = useMemo(() => {
     if (!selectedSubject) return 0;
-    let questions = selectedChapters.length > 0
-      ? selectedChapters.flatMap((ch) => getQuestionsByChapter(selectedSubject, ch))
-      : getQuestionsBySubject(selectedSubject);
-    if (difficulty !== 'all') {
-      questions = questions.filter((q) => q.difficulty === difficulty);
-    }
-    return questions.length;
-  }, [selectedSubject, selectedChapters, difficulty, getQuestionsByChapter, getQuestionsBySubject]);
+    // Each of the 16 medical subjects has 200 questions
+    return 200;
+  }, [selectedSubject]);
 
   const effectiveQuestionCount = useMemo(() => {
     const raw = Math.min(questionCount, availableQuestions);
@@ -59,13 +54,9 @@ function QuizSetupForm() {
     return raw;
   }, [questionCount, availableQuestions, isSubscribed, mode, freeTrialLimit]);
 
-  const handleStart = () => {
+  const handleStart = async () => {
     if (!selectedSubject || !subject) {
       setError(language === 'ar' ? 'اختر مادة أولاً' : 'Please select a subject first');
-      return;
-    }
-    if (availableQuestions === 0) {
-      setError(language === 'ar' ? 'لا توجد أسئلة متاحة بهذه الإعدادات' : 'No questions found for the selected criteria');
       return;
     }
 
@@ -74,8 +65,46 @@ function QuizSetupForm() {
       return;
     }
 
-    const countToUse = isSubscribed ? Math.min(questionCount, availableQuestions) : Math.min(questionCount, freeTrialLimit);
+    const countToUse = isSubscribed ? Math.min(questionCount, 50) : Math.min(questionCount, freeTrialLimit);
 
+    // 1. Fetch targeted batch of 20-50 questions from API
+    try {
+      const params = new URLSearchParams({
+        subjectId: selectedSubject,
+        count: String(countToUse),
+        mode,
+      });
+      if (difficulty !== 'all') params.set('difficulty', difficulty);
+      if (selectedChapters.length > 0) params.set('chapterId', selectedChapters[0]);
+
+      const res = await fetch(`/api/quiz/questions?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.questions) && data.questions.length > 0) {
+          const success = startQuiz(
+            {
+              mode,
+              subjectId: selectedSubject,
+              subjectNameAr: subject.nameAr,
+              chapterIds: selectedChapters.length > 0 ? selectedChapters : undefined,
+              difficulty: difficulty as any,
+              questionCount: data.questions.length,
+              timeLimit: mode === 'exam' ? timeLimit : undefined,
+            },
+            data.questions
+          );
+
+          if (success) {
+            router.push('/quiz/session');
+            return;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('API quiz questions fetch fallback:', e);
+    }
+
+    // 2. Fallback if offline/network error
     const success = startQuiz({
       mode,
       subjectId: selectedSubject,

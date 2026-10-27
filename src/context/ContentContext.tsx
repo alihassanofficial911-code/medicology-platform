@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { Question, Subject, Chapter } from '@/lib/types';
-import { allQuestions as initialQuestions, subjects as initialSubjects } from '@/lib/sample-data';
+import { subjects as initialSubjects } from '@/lib/data/subjects';
 
 interface ContentContextType {
   questions: Question[];
@@ -75,12 +75,10 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     });
   }, [customChapters]);
 
-  // Merge all questions: base - deleted + edited + custom
+  // Active custom/edited questions only (Base 3,200 questions are queried on-demand from server/API)
   const questions = useMemo(() => {
     const deletedSet = new Set(deletedIds);
-
-    // Filter and update base questions
-    const activeBase = initialQuestions
+    return customQuestions
       .filter((q) => !deletedSet.has(q.id))
       .map((q) => {
         if (editedQuestions[q.id]) {
@@ -88,18 +86,6 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
         }
         return q;
       });
-
-    // Custom questions added by admin (also check if deleted or edited)
-    const activeCustom = customQuestions
-      .filter((q) => !deletedSet.has(q.id))
-      .map((q) => {
-        if (editedQuestions[q.id]) {
-          return { ...q, ...editedQuestions[q.id] } as Question;
-        }
-        return q;
-      });
-
-    return [...activeCustom, ...activeBase];
   }, [customQuestions, editedQuestions, deletedIds]);
 
   // Add question

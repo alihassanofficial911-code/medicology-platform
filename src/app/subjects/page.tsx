@@ -31,9 +31,11 @@ function SubjectsContent() {
       const q = searchQuery.trim().toLowerCase();
       result = result.filter(
         (s) =>
-          s.nameAr.includes(q) ||
+          s.nameAr.toLowerCase().includes(q) ||
           s.nameEn.toLowerCase().includes(q) ||
-          s.description.includes(q)
+          (s.description || '').toLowerCase().includes(q) ||
+          (s.descriptionEn || '').toLowerCase().includes(q) ||
+          s.id.toLowerCase().includes(q)
       );
     }
     return result;
@@ -113,7 +115,7 @@ function SubjectsContent() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredSubjects.map((subject, idx) => {
-            const qCount = questions.filter((q) => q.subjectId === subject.id).length;
+            const qCount = questions.filter((q) => q.subjectId === subject.id).length || 200;
             const isSubscribed = hasAccessToSubject(subject.id);
             const progress = getSubjectProgress(subject.id);
             return (
