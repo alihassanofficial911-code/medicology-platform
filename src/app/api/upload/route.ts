@@ -28,9 +28,6 @@ export async function POST(request: NextRequest) {
     const subDir = isVideo ? 'videos' : 'attachments';
 
     const uploadsDir = path.join(process.cwd(), 'public', 'uploads', subDir);
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
 
     // Sanitize filename
     const originalExt = path.extname(file.name).toLowerCase() || (isVideo ? '.mp4' : '.pdf');
@@ -42,8 +39,15 @@ export async function POST(request: NextRequest) {
     const uniqueFileName = `${Date.now()}_${safeBaseName}${originalExt}`;
     const destinationPath = path.join(uploadsDir, uniqueFileName);
 
-    // 1. Write to local storage for instant streaming & fallback
-    fs.writeFileSync(destinationPath, buffer);
+    // 1. Write to local storage for instant streaming & fallback (safe on Vercel EROFS)
+    try {
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+      fs.writeFileSync(destinationPath, buffer);
+    } catch (localWriteErr) {
+      console.warn('Local disk upload write skipped (Serverless / Vercel EROFS):', localWriteErr);
+    }
     const localDynamicUrl = `/uploads/${subDir}/${uniqueFileName}`;
 
     // 2. Upload to Supabase Storage Bucket ('videos' or 'attachments')
