@@ -61,7 +61,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="ar" dir="rtl" className={`dark ${cairo.variable} ${tajawal.variable} font-sans`} suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={`${cairo.variable} ${tajawal.variable} font-sans`} suppressHydrationWarning>
       <head>
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#0d9488" />
@@ -71,18 +71,18 @@ export default function RootLayout({
           nonce={nonce}
           dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaJsonLd) }}
         />
-        {/* Prevent flash of light theme or wrong direction & Register SW */}
+        {/* Prevent flash of light/dark theme or wrong direction & Register SW */}
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
                 try {
-                  var storedTheme = localStorage.getItem('theme');
-                  if (storedTheme === 'light') {
-                    document.documentElement.classList.remove('dark');
-                  } else {
+                  var storedTheme = localStorage.getItem('theme') || localStorage.getItem('med_theme');
+                  if (storedTheme === 'dark') {
                     document.documentElement.classList.add('dark');
+                  } else {
+                    document.documentElement.classList.remove('dark');
                   }
                   var storedLang = localStorage.getItem('med-lang');
                   if (storedLang === 'en') {

@@ -12,18 +12,18 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('dark');
+  const [theme, setTheme] = useState<Theme>('light');
   const [mounted, setMounted] = useState(false);
 
-  // Initialize theme from localStorage, defaulting to 'dark'
+  // Initialize theme from localStorage, defaulting to 'light'
   useEffect(() => {
-    const stored = localStorage.getItem('theme') as Theme | null;
-    if (stored === 'light') {
-      setTheme('light');
-      document.documentElement.classList.remove('dark');
-    } else {
+    const stored = (localStorage.getItem('theme') || localStorage.getItem('med_theme')) as Theme | null;
+    if (stored === 'dark') {
       setTheme('dark');
       document.documentElement.classList.add('dark');
+    } else {
+      setTheme('light');
+      document.documentElement.classList.remove('dark');
     }
     setMounted(true);
   }, []);
@@ -39,6 +39,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
     try {
       localStorage.setItem('theme', theme);
+      localStorage.setItem('med_theme', theme);
     } catch {}
   }, [theme, mounted]);
 
@@ -53,6 +54,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       }
       try {
         localStorage.setItem('theme', next);
+        localStorage.setItem('med_theme', next);
       } catch {}
       return next;
     });
