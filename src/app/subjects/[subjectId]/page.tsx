@@ -469,11 +469,17 @@ export default function SubjectDetailPage() {
                           📝 ملخص سريري
                         </span>
                       )}
-                      {vid.attachments && vid.attachments.length > 0 && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                          📄 {vid.attachments.length} ملفات PDF
-                        </span>
-                      )}
+                      {(() => {
+                        const realAtts = (vid.attachments || []).filter(
+                          (a: any) => Boolean(a.url && a.url.trim().length > 0) || Boolean(a.content && a.content.trim().length > 20)
+                        );
+                        if (realAtts.length === 0) return null;
+                        return (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            📄 {realAtts.length} {language === 'ar' ? 'ملفات PDF' : 'PDF Files'}
+                          </span>
+                        );
+                      })()}
                       {vid.quickQuestions && vid.quickQuestions.length > 0 && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                           🎯 أسئلة تطبيقية

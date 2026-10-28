@@ -382,17 +382,17 @@ export default function VideoDetailPage() {
       a.href = att.url;
       a.download = att.title || 'attachment';
       a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       return;
     }
-    const textContent = att.content || `# ${att.title}\n${att.description || ''}\n\nمنصة بنك أسئلة الطب والشروحات`;
-    const blob = new Blob([textContent], { type: 'text/markdown;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${att.id}_${att.title.replace(/\s+/g, '_')}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    alert(
+      isAr
+        ? 'لم يتم ربط ملف قابل للتحميل لهذا المرفق بعد من قبل الإدارة.'
+        : 'No downloadable file has been uploaded for this attachment yet.'
+    );
   };
 
   if (loading) {
@@ -816,77 +816,92 @@ export default function VideoDetailPage() {
           )}
 
           {/* Tab 2: Study Files & Handouts */}
-          {activeTab === 'files' && (
-            <div className="p-5 sm:p-8 space-y-6">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
-                <div>
-                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                    {isAr ? 'الملفات والمرفقات التعليمية' : 'Study Files & Handouts'}
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    {isAr
-                      ? 'ملخصات قابلة للتحميل، خرائط خوارزميات التشخيص، وشرائح المحاضرة السريرية'
-                      : 'Downloadable summaries, diagnostic algorithm maps, and lecture slides'}
-                  </p>
+          {activeTab === 'files' && (() => {
+            const realAttachments = (video.attachments || []).filter(
+              (att) => Boolean(att.url && att.url.trim().length > 0) || Boolean(att.content && att.content.trim().length > 20)
+            );
+            return (
+              <div className="p-5 sm:p-8 space-y-6">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                      {isAr ? 'الملفات والمذكرات المرفقة' : 'Study Files & Handouts'}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {isAr
+                        ? 'ملخصات ومذكرات PDF معتمدة ومرفوعة عبر الإدارة'
+                        : 'Official verified handouts & PDF notes uploaded by administration'}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950 px-2.5 py-1 rounded-lg">
+                    {realAttachments.length} {isAr ? 'ملفات جاهزة' : 'Files Ready'}
+                  </span>
                 </div>
-                <span className="text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950 px-2.5 py-1 rounded-lg">
-                  {video.attachments?.length || 0} {isAr ? 'ملفات جاهزة' : 'Files Ready'}
-                </span>
-              </div>
 
-              {video.attachments && video.attachments.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {video.attachments.map((att) => (
-                    <div
-                      key={att.id}
-                      className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-primary-400 dark:hover:border-primary-600 transition-all flex flex-col justify-between gap-4"
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-100 text-primary-800 dark:bg-primary-950 dark:text-primary-300 uppercase">
-                            {att.type}
-                          </span>
-                          {att.size && (
-                            <span className="text-[11px] font-mono text-slate-400">{att.size}</span>
+                {realAttachments.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {realAttachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-primary-400 dark:hover:border-primary-600 transition-all flex flex-col justify-between gap-4"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-100 text-primary-800 dark:bg-primary-950 dark:text-primary-300 uppercase">
+                              {att.type}
+                            </span>
+                            {att.size && (
+                              <span className="text-[11px] font-mono text-slate-400">{att.size}</span>
+                            )}
+                          </div>
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
+                            {isAr ? att.title : (att.titleEn || att.title)}
+                          </h4>
+                          {(isAr ? att.description : (att.descriptionEn || att.description)) && (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                              {isAr ? att.description : (att.descriptionEn || att.description)}
+                            </p>
                           )}
                         </div>
-                        <h4 className="font-bold text-sm text-slate-900 dark:text-white leading-snug">
-                          {isAr ? att.title : (att.titleEn || att.title)}
-                        </h4>
-                        {(isAr ? att.description : (att.descriptionEn || att.description)) && (
-                          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                            {isAr ? att.description : (att.descriptionEn || att.description)}
-                          </p>
-                        )}
-                      </div>
 
-                      <div className="flex items-center gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800">
-                        <button
-                          onClick={() => setPreviewAttachment(att)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-primary-50 dark:bg-primary-950/60 hover:bg-primary-100 text-primary-700 dark:text-primary-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>{isAr ? '👁️ معاينة فورية' : '👁️ Instant Preview'}</span>
-                        </button>
-                        <button
-                          onClick={() => downloadAttachmentFile(att)}
-                          className="py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
-                          title={isAr ? 'تحميل الملف' : 'Download File'}
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>{isAr ? 'تحميل' : 'Download'}</span>
-                        </button>
+                        <div className="flex items-center gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800">
+                          <button
+                            onClick={() => setPreviewAttachment(att)}
+                            className="flex-1 py-2 px-3 rounded-xl bg-primary-50 dark:bg-primary-950/60 hover:bg-primary-100 text-primary-700 dark:text-primary-300 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>{isAr ? '👁️ معاينة فورية' : '👁️ Instant Preview'}</span>
+                          </button>
+                          <button
+                            onClick={() => downloadAttachmentFile(att)}
+                            className="py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-800 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                            title={isAr ? 'تحميل الملف' : 'Download File'}
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>{isAr ? 'تحميل' : 'Download'}</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-10 text-slate-400 text-xs">
-                  {isAr ? 'لا توجد ملفات مرفقة بهذه المحاضرة حالياً.' : 'No attachments available for this lecture currently.'}
-                </div>
-              )}
-            </div>
-          )}
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12 px-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
+                    <FileText className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                      {isAr
+                        ? 'لم يقم مدير المنصة برفع مذكرات أو ملفات PDF لهذه المحاضرة بعد.'
+                        : 'No attached files or PDF notes have been uploaded for this lecture yet.'}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {isAr
+                        ? 'تظهر هنا ملفات الـ PDF الفعلية فور رفعها واعتمادها من لوحة التحكم.'
+                        : 'Actual PDF files will appear here once uploaded via the admin panel.'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Tab 3: Quick Recall Check MCQs */}
           {activeTab === 'quiz' && (

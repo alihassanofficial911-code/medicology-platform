@@ -91,6 +91,12 @@ export async function POST(request: NextRequest) {
       size: sizeFormatted,
       type: file.type,
       category: subDir,
+      file: {
+        url: finalUrl,
+        size: sizeFormatted,
+        name: file.name,
+        storedName: uniqueFileName,
+      },
     });
   } catch (error: any) {
     console.error('File upload error:', error);

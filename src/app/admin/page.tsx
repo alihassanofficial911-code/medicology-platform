@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   Lock,
@@ -44,11 +44,15 @@ import {
   Video as VideoIcon,
   Play,
   ExternalLink,
+  Award,
+  Printer,
+  FolderPlus,
+  GraduationCap,
 } from 'lucide-react';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
-import { Question, QuestionType, Difficulty, YearLevel, SubscriptionPlanType, QuestionReport, StudentTestimonial, RefundRequest, Video } from '@/lib/types';
+import { Question, QuestionType, Difficulty, YearLevel, SubscriptionPlanType, QuestionReport, StudentTestimonial, RefundRequest, Video, VideoAttachment } from '@/lib/types';
 import { getVideoProvider } from '@/lib/video/providers';
 import { BANNED_TEST_VIDEO_IDS } from '@/lib/video/providers/youtube';
 import { getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel } from '@/lib/utils';
@@ -161,8 +165,55 @@ export default function AdminPage() {
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'plans' | 'subscriptions' | 'codes' | 'content' | 'reports' | 'testimonials' | 'payments' | 'security' | 'refunds' | 'audit' | 'videos'
+    'overview' | 'plans' | 'subscriptions' | 'codes' | 'content' | 'reports' | 'testimonials' | 'payments' | 'security' | 'refunds' | 'audit' | 'videos' | 'certificates'
   >('overview');
+
+  // Certificates Management State
+  const [certificatesList, setCertificatesList] = useState<any[]>([]);
+  const [certificatesLoading, setCertificatesLoading] = useState(false);
+  const [certConfig, setCertConfig] = useState({
+    title: 'شهادة إتمام وتفوق سريري',
+    titleEn: 'Certificate of Clinical Excellence',
+    issuerName: 'د. علي حسن',
+    issuerTitle: 'المدير العام ورئيس المجلس الأكاديمي',
+    platformName: 'بنك أسئلة الطب المصري - Med Question Bank Egypt',
+    completionThreshold: 80,
+    templateUrl: '',
+    logoUrl: '',
+    customText: 'يشهد بنك أسئلة الطب والشروحات السريرية بأن الطالب قد أتم بنجاح كافة المتطلبات التدريبية والاختبارات التقييمية المقررة بكفاءة واقتدار سريري متميز.',
+    customTextEn: 'Med Question Bank Egypt hereby certifies that the student has successfully fulfilled all clinical requirements and evaluation standards with high distinction.',
+  });
+  const [isCertSaving, setIsCertSaving] = useState(false);
+  const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
+  const [issueForm, setIssueForm] = useState({
+    studentName: '',
+    studentEmail: '',
+    subjectId: 'anatomy',
+    subjectName: 'علم التشريح السريري (Anatomy)',
+    scorePercentage: 95,
+  });
+  const [isIssuingCert, setIsIssuingCert] = useState(false);
+  const [previewCertData, setPreviewCertData] = useState<any | null>(null);
+
+  // Subjects & Chapters Management State
+  const [isSubjectsManagerOpen, setIsSubjectsManagerOpen] = useState(false);
+  const [adminSubjectsList, setAdminSubjectsList] = useState<any[]>([]);
+  const [isAdminSubjectsLoading, setIsAdminSubjectsLoading] = useState(false);
+  const [editingSubject, setEditingSubject] = useState<any | null>(null);
+  const [newSubjectForm, setNewSubjectForm] = useState({
+    id: '',
+    nameAr: '',
+    nameEn: '',
+    yearLevel: 1,
+    icon: 'BookOpen',
+    descriptionAr: '',
+    descriptionEn: '',
+    displayOrder: 1,
+  });
+  const [isSubjectSaving, setIsSubjectSaving] = useState(false);
+  const [isUploadingSubjectFile, setIsUploadingSubjectFile] = useState(false);
+  const [subjectAttachmentTarget, setSubjectAttachmentTarget] = useState<{ type: 'subject' | 'chapter'; id: string; name: string } | null>(null);
+  const subjectFileInputRef = useRef<HTMLInputElement>(null);
 
   // Video Lectures Management State
   const [adminVideos, setAdminVideos] = useState<Video[]>([]);
@@ -343,18 +394,25 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        const fileUrl = data.url || data.file?.url || data.supabaseUrl || data.localUrl;
+        const fileSize = data.size || data.file?.size || '';
         setVideoForm((prev) => ({
           ...prev,
-          urlOrId: data.file.url,
+          urlOrId: fileUrl,
           provider: 'file',
           durationMinutes: prev.durationMinutes || 15,
         }));
-        alert(`تم رفع ملف الفيديو بنجاح! (${data.file.size})`);
+        setVideoSourceMode('file');
+        showToast(
+          isAr
+            ? `تم رفع ملف الفيديو بنجاح إلى التخزين السحابي (${fileSize})!`
+            : `Video uploaded successfully to cloud storage (${fileSize})!`
+        );
       } else {
-        alert(data.error || 'فشل رفع ملف الفيديو');
+        showToast(data.error || (isAr ? 'فشل رفع ملف الفيديو' : 'Failed to upload video'), 'error');
       }
     } catch (err) {
-      alert('حدث خطأ أثناء رفع الفيديو');
+      showToast(isAr ? 'حدث خطأ أثناء رفع الفيديو' : 'Error uploading video', 'error');
     } finally {
       setIsUploadingVideo(false);
     }
@@ -374,26 +432,322 @@ export default function AdminPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        const newAtt = {
+        const fileUrl = data.url || data.file?.url || data.supabaseUrl || data.localUrl;
+        const fileSize = data.size || data.file?.size || '';
+        const newAtt: VideoAttachment = {
           id: `att_${Date.now()}`,
           title: file.name.replace(/\.[^/.]+$/, ''),
           type: file.type.includes('pdf') ? 'pdf' : file.type.includes('image') ? 'image' : 'document',
-          url: data.file.url,
-          size: data.file.size,
-          description: `ملف مرفق: ${file.name}`,
+          url: fileUrl,
+          size: fileSize,
+          description: isAr ? `ملف مرفق رسمي: ${file.name}` : `Official attachment: ${file.name}`,
         };
         setVideoForm((prev) => ({
           ...prev,
           attachments: [...(prev.attachments || []), newAtt],
         }));
-        alert(`تم رفع الملف المرفق بنجاح: ${file.name}`);
+        showToast(
+          isAr
+            ? `تم رفع ملف المذكرة/الـ PDF بنجاح (${file.name})!`
+            : `Handout/PDF uploaded successfully (${file.name})!`
+        );
       } else {
-        alert(data.error || 'فشل رفع المرفق');
+        showToast(data.error || (isAr ? 'فشل رفع المرفق' : 'Failed to upload attachment'), 'error');
       }
     } catch (err) {
-      alert('حدث خطأ أثناء رفع المرفق');
+      showToast(isAr ? 'حدث خطأ أثناء رفع المرفق' : 'Error uploading attachment', 'error');
     } finally {
       setIsUploadingAttachment(false);
+    }
+  };
+
+  // Certificate Management Handlers
+  const fetchCertificates = async () => {
+    try {
+      setCertificatesLoading(true);
+      const res = await fetch('/api/admin/certificates');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          if (data.config) setCertConfig(data.config);
+          if (Array.isArray(data.certificates)) setCertificatesList(data.certificates);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not fetch certificates:', e);
+    } finally {
+      setCertificatesLoading(false);
+    }
+  };
+
+  const handleSaveCertConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsCertSaving(true);
+      const res = await fetch('/api/admin/certificates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_config', ...certConfig }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(
+          isAr
+            ? 'تم حفظ إعدادات وقالب الشهادة بنجاح في Supabase!'
+            : 'Certificate settings saved successfully to Supabase!'
+        );
+      } else {
+        showToast(data.error || (isAr ? 'فشل حفظ الإعدادات' : 'Failed to save settings'), 'error');
+      }
+    } catch (err) {
+      showToast(isAr ? 'حدث خطأ أثناء الحفظ' : 'Error saving settings', 'error');
+    } finally {
+      setIsCertSaving(false);
+    }
+  };
+
+  const handleIssueCertificate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsIssuingCert(true);
+      const res = await fetch('/api/admin/certificates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'issue', ...issueForm }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(
+          isAr
+            ? 'تم إصدار واعتماد الشهادة بنجاح وحفظها في Supabase!'
+            : 'Certificate issued successfully and saved to Supabase!'
+        );
+        setIsIssueModalOpen(false);
+        setIssueForm({
+          studentName: '',
+          studentEmail: '',
+          subjectId: 'anatomy',
+          subjectName: 'علم التشريح السريري (Anatomy)',
+          scorePercentage: 95,
+        });
+        fetchCertificates();
+      } else {
+        showToast(data.error || (isAr ? 'فشل إصدار الشهادة' : 'Failed to issue certificate'), 'error');
+      }
+    } catch (err) {
+      showToast(isAr ? 'حدث خطأ أثناء إصدار الشهادة' : 'Error issuing certificate', 'error');
+    } finally {
+      setIsIssuingCert(false);
+    }
+  };
+
+  const handleRevokeCertificate = async (certId: string) => {
+    if (
+      !confirm(
+        isAr
+          ? 'هل أنت متأكد من رغبتك في إلغاء/سحب هذه الشهادة؟'
+          : 'Are you sure you want to revoke this certificate?'
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/admin/certificates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'revoke', id: certId }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(isAr ? 'تم سحب الشهادة بنجاح!' : 'Certificate revoked successfully!');
+        fetchCertificates();
+      } else {
+        showToast(data.error || (isAr ? 'فشل سحب الشهادة' : 'Failed to revoke certificate'), 'error');
+      }
+    } catch (e) {
+      showToast(isAr ? 'حدث خطأ' : 'Error', 'error');
+    }
+  };
+
+  // Subjects & Chapters Management Handlers
+  const fetchAdminSubjects = async () => {
+    try {
+      setIsAdminSubjectsLoading(true);
+      const res = await fetch('/api/admin/subjects');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.subjects)) {
+          setAdminSubjectsList(data.subjects);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not fetch admin subjects:', e);
+    } finally {
+      setIsAdminSubjectsLoading(false);
+    }
+  };
+
+  const handleSaveSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsSubjectSaving(true);
+      const res = await fetch('/api/admin/subjects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save_subject', ...newSubjectForm }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(isAr ? 'تم حفظ المادة بنجاح في Supabase!' : 'Subject saved successfully in Supabase!');
+        setEditingSubject(null);
+        setNewSubjectForm({
+          id: '',
+          nameAr: '',
+          nameEn: '',
+          yearLevel: 1,
+          icon: 'BookOpen',
+          descriptionAr: '',
+          descriptionEn: '',
+          displayOrder: adminSubjectsList.length + 1,
+        });
+        fetchAdminSubjects();
+      } else {
+        showToast(data.error || (isAr ? 'فشل حفظ المادة' : 'Failed to save subject'), 'error');
+      }
+    } catch (err) {
+      showToast(isAr ? 'حدث خطأ أثناء حفظ المادة' : 'Error saving subject', 'error');
+    } finally {
+      setIsSubjectSaving(false);
+    }
+  };
+
+  const handleDeleteSubject = async (subId: string, subName: string) => {
+    if (
+      !confirm(
+        isAr
+          ? `هل أنت متأكد من حذف مادة "${subName}" وكافة فصولها من المنصة؟`
+          : `Are you sure you want to delete "${subName}" and all its chapters?`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/admin/subjects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_subject', id: subId }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(isAr ? 'تم حذف المادة بنجاح!' : 'Subject deleted successfully!');
+        fetchAdminSubjects();
+      } else {
+        showToast(data.error || (isAr ? 'فشل الحذف' : 'Failed to delete'), 'error');
+      }
+    } catch (e) {
+      showToast(isAr ? 'حدث خطأ أثناء الحذف' : 'Error deleting', 'error');
+    }
+  };
+
+  const handleDeleteChapter = async (chapId: string, subId: string, chapName: string) => {
+    if (
+      !confirm(
+        isAr
+          ? `هل أنت متأكد من حذف فصل "${chapName}"؟`
+          : `Are you sure you want to delete chapter "${chapName}"?`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/admin/subjects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_chapter', id: chapId, subjectId: subId }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        showToast(isAr ? 'تم حذف الفصل بنجاح!' : 'Chapter deleted successfully!');
+        fetchAdminSubjects();
+      } else {
+        showToast(data.error || (isAr ? 'فشل الحذف' : 'Failed to delete'), 'error');
+      }
+    } catch (e) {
+      showToast(isAr ? 'حدث خطأ أثناء الحذف' : 'Error deleting', 'error');
+    }
+  };
+
+  const handleUploadSubjectFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !subjectAttachmentTarget) return;
+    try {
+      setIsUploadingSubjectFile(true);
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'attachment');
+      const uploadRes = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const uploadData = await uploadRes.json();
+      if (uploadRes.ok && uploadData.success) {
+        const fileUrl = uploadData.url || uploadData.file?.url || uploadData.supabaseUrl || uploadData.localUrl;
+        const fileSize = uploadData.size || uploadData.file?.size || '';
+        const attachment = {
+          id: `att_${Date.now()}`,
+          title: file.name.replace(/\.[^/.]+$/, ''),
+          type: file.type.includes('pdf') ? 'pdf' : 'document',
+          url: fileUrl,
+          size: fileSize,
+          description: isAr ? `مذكرة معتمدة: ${file.name}` : `Verified handout: ${file.name}`,
+        };
+
+        const attachRes = await fetch('/api/admin/subjects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'attach_file',
+            targetType: subjectAttachmentTarget.type,
+            targetId: subjectAttachmentTarget.id,
+            attachment,
+          }),
+        });
+
+        if (attachRes.ok) {
+          showToast(
+            isAr
+              ? `تم ربط المذكرة الـ PDF (${file.name}) بنجاح بالمادة!`
+              : `Handout PDF (${file.name}) attached successfully!`
+          );
+          setSubjectAttachmentTarget(null);
+          fetchAdminSubjects();
+        } else {
+          showToast(isAr ? 'فشل ربط المرفق بالمادة' : 'Failed to attach file', 'error');
+        }
+      } else {
+        showToast(uploadData.error || (isAr ? 'فشل رفع الملف' : 'Upload failed'), 'error');
+      }
+    } catch (err) {
+      showToast(isAr ? 'حدث خطأ أثناء الرفع' : 'Error uploading file', 'error');
+    } finally {
+      setIsUploadingSubjectFile(false);
+    }
+  };
+
+  const handleDeleteSubjectAttachment = async (targetType: 'subject' | 'chapter', targetId: string, attId: string) => {
+    if (!confirm(isAr ? 'هل أنت متأكد من حذف هذا الملف المرفق؟' : 'Are you sure you want to delete this attachment?')) return;
+    try {
+      const res = await fetch('/api/admin/subjects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_attachment', targetType, targetId, attachmentId: attId }),
+      });
+      if (res.ok) {
+        showToast(isAr ? 'تم حذف الملف المرفق بنجاح!' : 'Attachment deleted successfully!');
+        fetchAdminSubjects();
+      }
+    } catch (e) {
+      showToast(isAr ? 'حدث خطأ أثناء حذف المرفق' : 'Error deleting attachment', 'error');
     }
   };
 
@@ -1107,9 +1461,9 @@ export default function AdminPage() {
 
   // Toast / Status Message
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, _type?: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    setTimeout(() => setToastMessage(null), 3500);
   };
 
   // ==========================================
@@ -1762,6 +2116,18 @@ export default function AdminPage() {
           >
             <VideoIcon className="w-4 h-4 text-rose-500" />
             <span>{isAr ? `إدارة الفيديوهات والشروحات (${adminVideos.length})` : `Videos & Lectures (${adminVideos.length})`}</span>
+          </button>
+
+          <button
+            onClick={() => { setActiveTab('certificates'); fetchCertificates(); }}
+            className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${
+              activeTab === 'certificates'
+                ? 'bg-amber-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <Award className="w-4 h-4 text-amber-500" />
+            <span>{isAr ? `إدارة الشهادات والاعتمادات (${certificatesList.length})` : `Certificates (${certificatesList.length})`}</span>
           </button>
         </div>
       </div>
@@ -2587,6 +2953,14 @@ export default function AdminPage() {
                   >
                     <Layers className="w-4 h-4" />
                     <span>{isAr ? 'إضافة باب لمادة' : 'Add Chapter'}</span>
+                  </button>
+
+                  <button
+                    onClick={() => { setIsSubjectsManagerOpen(true); fetchAdminSubjects(); }}
+                    className="btn-secondary text-xs py-2 px-3 font-bold flex items-center gap-1.5 !border-indigo-500 !text-indigo-600 dark:!text-indigo-400"
+                  >
+                    <FolderPlus className="w-4 h-4" />
+                    <span>{isAr ? 'إدارة المواد والمذكرات' : 'Manage Subjects & Handouts'}</span>
                   </button>
 
                   <button
@@ -4015,6 +4389,288 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+
+        {/* ======================================================== */}
+        {/* TAB 13: CERTIFICATES MANAGEMENT */}
+        {/* ======================================================== */}
+        {activeTab === 'certificates' && (
+          <div className="space-y-6 animate-fade-in">
+            {/* Header and Controls */}
+            <div className="card p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Award className="w-6 h-6 text-amber-500" />
+                    <h3 className="font-bold text-xl">
+                      {isAr ? '🎓 إدارة الشهادات والاعتمادات السريرية' : '🎓 Certificates & Clinical Credentials'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {isAr
+                      ? 'التحكم الكامل في قالب الشهادة، نسبة الإنجاز المطلوبة، ومنح أو إلغاء شهادات الطلاب المعتمدة.'
+                      : 'Full control over certificate template, passing threshold, and issuing or revoking student certificates.'}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setIsIssueModalOpen(true)}
+                    className="btn-primary text-xs py-2 px-4 font-bold flex items-center gap-1.5 shadow-md bg-amber-600 hover:bg-amber-500 text-white"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{isAr ? '➕ منح شهادة يدوية لطالب' : '➕ Issue Student Certificate'}</span>
+                  </button>
+                  <button
+                    onClick={fetchCertificates}
+                    className="btn-secondary text-xs py-2 px-3 font-bold flex items-center gap-1.5"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${certificatesLoading ? 'animate-spin' : ''}`} />
+                    <span>{isAr ? 'تحديث' : 'Refresh'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Stats Grid */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40">
+                  <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400 block">
+                    {isAr ? 'إجمالي الشهادات الممنوحة' : 'Total Issued'}
+                  </span>
+                  <span className="text-xl font-black text-amber-900 dark:text-amber-200">
+                    {certificatesList.length}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-900/40">
+                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 block">
+                    {isAr ? 'الشهادات السارية والمعتمدة' : 'Active Certificates'}
+                  </span>
+                  <span className="text-xl font-black text-emerald-900 dark:text-emerald-200">
+                    {certificatesList.filter((c) => c.status === 'active').length}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-900/40">
+                  <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 block">
+                    {isAr ? 'الشهادات الملغاة / المسحوبة' : 'Revoked'}
+                  </span>
+                  <span className="text-xl font-black text-rose-900 dark:text-rose-200">
+                    {certificatesList.filter((c) => c.status === 'revoked').length}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/40">
+                  <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 block">
+                    {isAr ? 'شرط الإنجاز التلقائي' : 'Completion Threshold'}
+                  </span>
+                  <span className="text-xl font-black text-indigo-900 dark:text-indigo-200">
+                    {certConfig.completionThreshold}%
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Certificate Template Settings Card */}
+            <div className="card p-6">
+              <h4 className="font-bold text-base mb-1 text-slate-900 dark:text-white flex items-center gap-2">
+                <Settings className="w-4 h-4 text-primary-500" />
+                <span>{isAr ? 'قالب وإعدادات الشهادة المعتمدة' : 'Certificate Template & Accreditation Settings'}</span>
+              </h4>
+              <p className="text-xs text-slate-500 mb-5">
+                {isAr
+                  ? 'هذه البيانات تظهر على الشهادة الرسمية عند تحميلها أو طباعتها من قبل الطالب.'
+                  : 'These details appear on the official verified certificate when students view or print it.'}
+              </p>
+
+              <form onSubmit={handleSaveCertConfig} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {isAr ? 'عنوان الشهادة (بالعربية):' : 'Certificate Title (AR):'}
+                    </label>
+                    <input
+                      type="text"
+                      value={certConfig.title}
+                      onChange={(e) => setCertConfig({ ...certConfig, title: e.target.value })}
+                      className="input-field text-xs py-2 w-full font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {isAr ? 'عنوان الشهادة (بالإنجليزية):' : 'Certificate Title (EN):'}
+                    </label>
+                    <input
+                      type="text"
+                      value={certConfig.titleEn}
+                      onChange={(e) => setCertConfig({ ...certConfig, titleEn: e.target.value })}
+                      className="input-field text-xs py-2 w-full font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {isAr ? 'اسم الموقع / الطبيب المعتمد:' : 'Signing Doctor / Authority:'}
+                    </label>
+                    <input
+                      type="text"
+                      value={certConfig.issuerName}
+                      onChange={(e) => setCertConfig({ ...certConfig, issuerName: e.target.value })}
+                      className="input-field text-xs py-2 w-full font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {isAr ? 'الصفة الأكاديمية للموقّع:' : 'Signer Academic Title:'}
+                    </label>
+                    <input
+                      type="text"
+                      value={certConfig.issuerTitle}
+                      onChange={(e) => setCertConfig({ ...certConfig, issuerTitle: e.target.value })}
+                      className="input-field text-xs py-2 w-full"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      {isAr ? 'نسبة الإنجاز المطلوبة للاستحقاق (%):' : 'Completion Threshold (%):'}
+                    </label>
+                    <input
+                      type="number"
+                      min={50}
+                      max={100}
+                      value={certConfig.completionThreshold}
+                      onChange={(e) => setCertConfig({ ...certConfig, completionThreshold: Number(e.target.value) || 80 })}
+                      className="input-field text-xs py-2 w-full font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    {isAr ? 'نص صيغة الاعتماد ومنح الشهادة (بالعربية):' : 'Accreditation Statement (AR):'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={certConfig.customText}
+                    onChange={(e) => setCertConfig({ ...certConfig, customText: e.target.value })}
+                    className="input-field text-xs py-2 w-full leading-relaxed"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    {isAr ? 'نص صيغة الاعتماد ومنح الشهادة (بالإنجليزية):' : 'Accreditation Statement (EN):'}
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={certConfig.customTextEn}
+                    onChange={(e) => setCertConfig({ ...certConfig, customTextEn: e.target.value })}
+                    className="input-field text-xs py-2 w-full leading-relaxed"
+                  />
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="submit"
+                    disabled={isCertSaving}
+                    className="btn-primary text-xs py-2.5 px-6 font-bold flex items-center gap-2"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{isCertSaving ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? '💾 حفظ إعدادات وقالب الشهادة في Supabase' : '💾 Save Certificate Settings to Supabase')}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Issued Certificates Roster */}
+            <div className="card p-6">
+              <h4 className="font-bold text-base mb-1 text-slate-900 dark:text-white flex items-center gap-2">
+                <GraduationCap className="w-5 h-5 text-amber-500" />
+                <span>{isAr ? 'سجل الشهادات الصادرة للطلاب' : 'Issued Certificates Roster'}</span>
+              </h4>
+              <p className="text-xs text-slate-500 mb-4">
+                {isAr
+                  ? 'قائمة بجميع الشهادات الممنوحة مع كود التحقق الرسمي وإمكانية معاينتها أو إلغائها فوراً.'
+                  : 'Official certificates issued to students with verification codes, preview, and revocation controls.'}
+              </p>
+
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase">
+                    <tr>
+                      <th className={`p-3 ${isAr ? 'text-right' : 'text-left'}`}>{isAr ? 'الطالب' : 'Student'}</th>
+                      <th className={`p-3 ${isAr ? 'text-right' : 'text-left'}`}>{isAr ? 'المادة / الكورس' : 'Subject'}</th>
+                      <th className="p-3 text-center">{isAr ? 'الدرجة / الإنجاز' : 'Score'}</th>
+                      <th className="p-3 text-center">{isAr ? 'كود التحقق' : 'Verification Code'}</th>
+                      <th className="p-3 text-center">{isAr ? 'الحالة' : 'Status'}</th>
+                      <th className="p-3 text-center">{isAr ? 'تاريخ المنح' : 'Issue Date'}</th>
+                      <th className="p-3 text-center">{isAr ? 'الإجراءات' : 'Actions'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+                    {certificatesList.map((cert) => (
+                      <tr key={cert.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                        <td className="p-3">
+                          <div className="font-bold text-slate-900 dark:text-white">{cert.student_name}</div>
+                          <div className="text-[11px] font-mono text-slate-400">{cert.student_email}</div>
+                        </td>
+                        <td className="p-3 font-semibold">{cert.subject_name}</td>
+                        <td className="p-3 text-center">
+                          <span className="font-bold text-amber-600 dark:text-amber-400 font-mono">
+                            {cert.score_percentage}%
+                          </span>
+                        </td>
+                        <td className="p-3 text-center font-mono font-bold text-[11px] text-slate-700 dark:text-slate-300">
+                          {cert.verification_code}
+                        </td>
+                        <td className="p-3 text-center">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              cert.status === 'active'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                            }`}
+                          >
+                            {cert.status === 'active' ? (isAr ? 'معتمدة وسارية' : 'Active') : (isAr ? 'ملغاة' : 'Revoked')}
+                          </span>
+                        </td>
+                        <td className="p-3 text-center text-slate-400 text-[11px]">
+                          {new Date(cert.issue_date || cert.created_at).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}
+                        </td>
+                        <td className="p-3 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              onClick={() => setPreviewCertData(cert)}
+                              className="py-1 px-2.5 rounded-lg bg-primary-50 dark:bg-primary-950 text-primary-600 dark:text-primary-300 hover:bg-primary-100 text-[11px] font-bold flex items-center gap-1"
+                              title={isAr ? 'معاينة وطباعة الشهادة' : 'Preview & Print'}
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>{isAr ? 'معاينة' : 'Preview'}</span>
+                            </button>
+                            {cert.status === 'active' && (
+                              <button
+                                onClick={() => handleRevokeCertificate(cert.id)}
+                                className="py-1 px-2 rounded-lg bg-red-50 dark:bg-red-950/60 text-red-600 hover:bg-red-100 text-[11px] font-bold"
+                                title={isAr ? 'إلغاء الشهادة' : 'Revoke'}
+                              >
+                                {isAr ? 'إلغاء' : 'Revoke'}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {certificatesList.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="p-8 text-center text-slate-400">
+                          {isAr ? 'لا توجد شهادات ممنوحة بعد. اضغط "منح شهادة يدوية لطالب" للبدء.' : 'No certificates issued yet.'}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ======================================================== */}
@@ -4667,17 +5323,31 @@ export default function AdminPage() {
                           {att.size && <span className="text-[11px] font-mono text-slate-400">{att.size}</span>}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const updated = videoForm.attachments.filter((_, i) => i !== idx);
-                            setVideoForm({ ...videoForm, attachments: updated });
-                          }}
-                          className="text-red-500 hover:text-red-700 p-1"
-                          title={isAr ? 'حذف المرفق' : 'Delete Attachment'}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {att.url && (
+                            <a
+                              href={att.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="py-1 px-2.5 rounded-lg bg-primary-50 dark:bg-primary-950 text-primary-600 dark:text-primary-300 hover:bg-primary-100 text-[11px] font-bold flex items-center gap-1"
+                              title={isAr ? 'معاينة الملف المرفوع' : 'Preview Uploaded File'}
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>{isAr ? 'معاينة' : 'Preview'}</span>
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = videoForm.attachments.filter((_, i) => i !== idx);
+                              setVideoForm({ ...videoForm, attachments: updated });
+                            }}
+                            className="text-red-500 hover:text-red-700 p-1"
+                            title={isAr ? 'حذف المرفق' : 'Delete Attachment'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -5864,6 +6534,664 @@ export default function AdminPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL: SUBJECTS, CHAPTERS & HANDOUTS MANAGER */}
+      {/* ======================================================== */}
+      {isSubjectsManagerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-4xl w-full p-5 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                  <FolderPlus className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                    {isAr ? 'إدارة المواد والمذكرات والفصول الدراسية' : 'Manage Subjects, Handouts & Chapters'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {isAr
+                      ? 'التحكم الكامل في المواد الأكاديمية ورفع وتعيين مذكرات الـ PDF وحذف الفصول'
+                      : 'Full control over academic subjects, uploading PDF handouts, and chapter organization'}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => { setIsSubjectsManagerOpen(false); setEditingSubject(null); }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Hidden file input for uploading handouts */}
+            <input
+              type="file"
+              ref={subjectFileInputRef}
+              onChange={handleUploadSubjectFile}
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.doc"
+              className="hidden"
+            />
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto py-4 space-y-6 custom-scrollbar pr-1">
+              {/* Add / Edit Subject Form */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Plus className="w-3.5 h-3.5 text-primary-500" />
+                    <span>
+                      {editingSubject
+                        ? (isAr ? `تعديل بيانات مادة: ${editingSubject.nameAr}` : `Edit Subject: ${editingSubject.nameEn}`)
+                        : (isAr ? 'إضافة مادة دراسية جديدة للمنصة' : 'Add New Academic Subject')}
+                    </span>
+                  </h4>
+                  {editingSubject && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSubject(null);
+                        setNewSubjectForm({
+                          id: '',
+                          nameAr: '',
+                          nameEn: '',
+                          yearLevel: 1,
+                          icon: 'BookOpen',
+                          descriptionAr: '',
+                          descriptionEn: '',
+                          displayOrder: adminSubjectsList.length + 1,
+                        });
+                      }}
+                      className="text-[11px] font-bold text-slate-500 hover:text-slate-700 underline"
+                    >
+                      {isAr ? 'إلغاء التعديل' : 'Cancel Edit'}
+                    </button>
+                  )}
+                </div>
+
+                <form onSubmit={handleSaveSubject} className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {isAr ? 'معرف المادة (ID فريد بالإنجليزية):' : 'Subject ID (Unique Slug):'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        disabled={!!editingSubject}
+                        value={newSubjectForm.id}
+                        onChange={(e) => setNewSubjectForm({ ...newSubjectForm, id: e.target.value.toLowerCase().replace(/\s+/g, '-') })}
+                        placeholder="e.g. neurosurgery"
+                        className="input-field text-xs py-2 w-full font-mono disabled:opacity-60"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {isAr ? 'اسم المادة بالعربية:' : 'Subject Name (AR):'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={newSubjectForm.nameAr}
+                        onChange={(e) => setNewSubjectForm({ ...newSubjectForm, nameAr: e.target.value })}
+                        placeholder="مثال: جراحة المخ والأعصاب"
+                        className="input-field text-xs py-2 w-full font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {isAr ? 'اسم المادة بالإنجليزية:' : 'Subject Name (EN):'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={newSubjectForm.nameEn}
+                        onChange={(e) => setNewSubjectForm({ ...newSubjectForm, nameEn: e.target.value })}
+                        placeholder="e.g. Neurosurgery"
+                        className="input-field text-xs py-2 w-full font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {isAr ? 'السنة الدراسية:' : 'Year Level:'}
+                      </label>
+                      <select
+                        value={newSubjectForm.yearLevel}
+                        onChange={(e) => setNewSubjectForm({ ...newSubjectForm, yearLevel: Number(e.target.value) || 1 })}
+                        className="input-field text-xs py-2 w-full font-bold"
+                      >
+                        <option value={1}>{isAr ? 'السنة الأولى (Year 1)' : 'Year 1'}</option>
+                        <option value={2}>{isAr ? 'السنة الثانية (Year 2)' : 'Year 2'}</option>
+                        <option value={3}>{isAr ? 'السنة الثالثة (Year 3)' : 'Year 3'}</option>
+                        <option value={4}>{isAr ? 'السنة الرابعة (Year 4)' : 'Year 4'}</option>
+                        <option value={5}>{isAr ? 'السنة الخامسة (Year 5)' : 'Year 5'}</option>
+                        <option value={6}>{isAr ? 'السنة السادسة / الامتياز (Year 6)' : 'Year 6 / Internship'}</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {isAr ? 'الأيقونة (إيموجي أو رمز):' : 'Icon (Emoji):'}
+                      </label>
+                      <input
+                        type="text"
+                        value={newSubjectForm.icon}
+                        onChange={(e) => setNewSubjectForm({ ...newSubjectForm, icon: e.target.value })}
+                        placeholder="🩺, 🧠, 🔬, 📚"
+                        className="input-field text-xs py-2 w-full font-bold text-center"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {isAr ? 'ترتيب الظهور:' : 'Display Order:'}
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={newSubjectForm.displayOrder}
+                        onChange={(e) => setNewSubjectForm({ ...newSubjectForm, displayOrder: Number(e.target.value) || 1 })}
+                        className="input-field text-xs py-2 w-full font-bold"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={isSubjectSaving}
+                      className="btn-primary py-2 px-5 text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>
+                        {isSubjectSaving
+                          ? (isAr ? 'جاري الحفظ...' : 'Saving...')
+                          : (editingSubject
+                              ? (isAr ? 'تحديث المادة' : 'Update Subject')
+                              : (isAr ? 'حفظ وإضافة المادة' : 'Save Subject'))}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              {/* Upload Status Banner */}
+              {isUploadingSubjectFile && (
+                <div className="p-3 rounded-xl bg-primary-50 dark:bg-primary-950/60 border border-primary-200 dark:border-primary-800 flex items-center gap-3 animate-pulse">
+                  <RefreshCw className="w-4 h-4 text-primary-600 animate-spin" />
+                  <span className="text-xs font-bold text-primary-700 dark:text-primary-300">
+                    {isAr
+                      ? `جاري رفع ملف الـ PDF وتوثيقه في Supabase Storage للهدف: ${subjectAttachmentTarget?.name}...`
+                      : `Uploading PDF to Supabase Storage for: ${subjectAttachmentTarget?.name}...`}
+                  </span>
+                </div>
+              )}
+
+              {/* Subjects List */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    {isAr ? `قائمة المواد الدراسية (${adminSubjectsList.length})` : `Academic Subjects List (${adminSubjectsList.length})`}
+                  </h4>
+                  {isAdminSubjectsLoading && (
+                    <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                      <RefreshCw className="w-3 h-3 animate-spin" />
+                      <span>{isAr ? 'تحديث البيانات...' : 'Refreshing...'}</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  {adminSubjectsList.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-300 dark:hover:border-slate-700 transition-all space-y-3"
+                    >
+                      {/* Top Bar */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-xl">{sub.icon || '📚'}</span>
+                          <div>
+                            <div className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                              <span>{isAr ? sub.nameAr : sub.nameEn}</span>
+                              <span className="text-xs font-normal text-slate-400">({sub.id})</span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                                {isAr ? `السنة ${sub.yearLevel}` : `Year ${sub.yearLevel}`}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              {sub.chapters?.length || 0} {isAr ? 'فصول' : 'chapters'} • {sub.attachments?.length || 0} {isAr ? 'مذكرات مرفقة' : 'handouts'}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Action buttons */}
+                        <div className="flex items-center gap-1.5 self-end sm:self-auto flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSubjectAttachmentTarget({ type: 'subject', id: sub.id, name: isAr ? sub.nameAr : sub.nameEn });
+                              subjectFileInputRef.current?.click();
+                            }}
+                            className="py-1 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-[11px] font-bold flex items-center gap-1"
+                            title={isAr ? 'رفع مذكرة PDF للمادة كاملة' : 'Upload PDF Handout'}
+                          >
+                            <Upload className="w-3 h-3" />
+                            <span>{isAr ? '➕ رفع مذكرة PDF' : '➕ Upload PDF'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingSubject(sub);
+                              setNewSubjectForm({
+                                id: sub.id,
+                                nameAr: sub.nameAr || '',
+                                nameEn: sub.nameEn || '',
+                                yearLevel: sub.yearLevel || 1,
+                                icon: sub.icon || 'BookOpen',
+                                descriptionAr: sub.descriptionAr || '',
+                                descriptionEn: sub.descriptionEn || '',
+                                displayOrder: sub.displayOrder || 1,
+                              });
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+                            title={isAr ? 'تعديل بيانات المادة' : 'Edit Subject'}
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSubject(sub.id, isAr ? sub.nameAr : sub.nameEn)}
+                            className="p-1.5 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40"
+                            title={isAr ? 'حذف المادة بالكامل' : 'Delete Subject'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Attachments Section */}
+                      {sub.attachments && sub.attachments.length > 0 && (
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 space-y-1.5">
+                          <div className="text-[11px] font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                            <FileText className="w-3 h-3 text-red-500" />
+                            <span>{isAr ? 'المذكرات والملفات المعتمدة للمادة:' : 'Approved Handouts for Subject:'}</span>
+                          </div>
+                          <div className="space-y-1">
+                            {sub.attachments.map((att: any, attIdx: number) => (
+                              <div
+                                key={att.id || attIdx}
+                                className="flex items-center justify-between text-xs py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/60"
+                              >
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">
+                                    PDF
+                                  </span>
+                                  <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                                    {att.title || att.name}
+                                  </span>
+                                  {att.size && <span className="text-[10px] text-slate-400 font-mono">({att.size})</span>}
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  {att.url && (
+                                    <a
+                                      href={att.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="p-1 text-primary-600 hover:text-primary-800"
+                                      title={isAr ? 'معاينة الملف' : 'Preview'}
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteSubjectAttachment('subject', sub.id, att.id || att.url)}
+                                    className="p-1 text-red-500 hover:text-red-700"
+                                    title={isAr ? 'حذف المذكرة' : 'Delete Handout'}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Chapters Accordion */}
+                      {sub.chapters && sub.chapters.length > 0 && (
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
+                          <div className="text-[11px] font-bold text-slate-500 flex items-center justify-between">
+                            <span>{isAr ? 'فصول وأبواب المادة الدراسية:' : 'Subject Chapters & Sections:'}</span>
+                            <span className="text-[10px] text-slate-400">{sub.chapters.length} {isAr ? 'فصل' : 'chapters'}</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            {sub.chapters.map((chap: any) => (
+                              <div
+                                key={chap.id}
+                                className="p-2 rounded-xl bg-slate-50/70 dark:bg-slate-800/30 border border-slate-200/60 dark:border-slate-800 flex items-center justify-between text-xs"
+                              >
+                                <span className="font-semibold text-slate-800 dark:text-slate-200 truncate pr-2">
+                                  {isAr ? chap.nameAr : chap.nameEn}
+                                </span>
+                                <div className="flex items-center gap-1 flex-shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSubjectAttachmentTarget({ type: 'chapter', id: chap.id, name: isAr ? chap.nameAr : chap.nameEn });
+                                      subjectFileInputRef.current?.click();
+                                    }}
+                                    className="p-1 rounded text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/60"
+                                    title={isAr ? 'رفع مذكرة للفصل' : 'Upload Chapter Handout'}
+                                  >
+                                    <Upload className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteChapter(chap.id, sub.id, isAr ? chap.nameAr : chap.nameEn)}
+                                    className="p-1 rounded text-red-500 hover:bg-red-50 dark:hover:bg-red-950/60"
+                                    title={isAr ? 'حذف الفصل' : 'Delete Chapter'}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+
+                  {adminSubjectsList.length === 0 && (
+                    <div className="p-8 text-center text-slate-400">
+                      {isAr ? 'لا توجد مواد دراسية مسجلة حالياً.' : 'No academic subjects found.'}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+              <button
+                type="button"
+                onClick={() => { setIsSubjectsManagerOpen(false); setEditingSubject(null); }}
+                className="btn-ghost py-2 px-5 text-xs font-bold"
+              >
+                {isAr ? 'إغلاق' : 'Close'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL: ISSUE MANUAL VERIFIED CERTIFICATE */}
+      {/* ======================================================== */}
+      {isIssueModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative">
+            <button
+              onClick={() => setIsIssueModalOpen(false)}
+              className={`absolute top-5 ${isAr ? 'left-5' : 'right-5'} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200`}
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                <Award className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  {isAr ? 'منح شهادة معتمدة يدوياً لطالب' : 'Issue Verified Certificate'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {isAr
+                    ? 'إصدار شهادة موثقة بكود تحقق فريد باسم الدكتور علي حسن'
+                    : 'Issue official certificate with unique verification code'}
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleIssueCertificate} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  {isAr ? 'اسم الطالب الكامل (كما يظهر بالشهادة):' : 'Student Full Name:'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={issueForm.studentName}
+                  onChange={(e) => setIssueForm({ ...issueForm, studentName: e.target.value })}
+                  placeholder={isAr ? 'مثال: د. أحمد محمد خليل' : 'e.g. Dr. Ahmed Mohamed Khalil'}
+                  className="input-field text-xs py-2 w-full font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  {isAr ? 'البريد الإلكتروني للطالب:' : 'Student Email:'}
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={issueForm.studentEmail}
+                  onChange={(e) => setIssueForm({ ...issueForm, studentEmail: e.target.value })}
+                  placeholder="student@example.com"
+                  className="input-field text-xs py-2 w-full font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  {isAr ? 'المادة / الكورس الأكاديمي:' : 'Subject / Course:'}
+                </label>
+                <select
+                  value={issueForm.subjectId}
+                  onChange={(e) => {
+                    const subId = e.target.value;
+                    const found = adminSubjectsList.find((s) => s.id === subId) || subjects.find((s) => s.id === subId);
+                    setIssueForm({
+                      ...issueForm,
+                      subjectId: subId,
+                      subjectName: found ? (isAr ? `${found.nameAr} (${found.nameEn})` : found.nameEn) : subId,
+                    });
+                  }}
+                  className="input-field text-xs py-2 w-full font-bold"
+                >
+                  {(adminSubjectsList.length > 0 ? adminSubjectsList : subjects).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.icon || '📚'} {isAr ? `${s.nameAr} (${s.nameEn})` : s.nameEn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  {isAr ? 'نسبة الإنجاز / درجة التفوق (%):' : 'Score Percentage (%):'}
+                </label>
+                <input
+                  type="number"
+                  min={50}
+                  max={100}
+                  required
+                  value={issueForm.scorePercentage}
+                  onChange={(e) => setIssueForm({ ...issueForm, scorePercentage: Number(e.target.value) || 90 })}
+                  className="input-field text-xs py-2 w-full font-bold font-mono text-center"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="submit"
+                  disabled={isIssuingCert}
+                  className="btn-primary py-2.5 px-5 text-xs font-bold flex-1 bg-amber-600 hover:bg-amber-700 text-white flex items-center justify-center gap-1.5"
+                >
+                  <Award className="w-4 h-4" />
+                  <span>
+                    {isIssuingCert
+                      ? (isAr ? 'جاري الإصدار والتوثيق...' : 'Issuing...')
+                      : (isAr ? 'منح وتوثيق الشهادة فوراً' : 'Issue Certificate Now')}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsIssueModalOpen(false)}
+                  className="btn-ghost py-2.5 px-4 text-xs font-bold"
+                >
+                  {isAr ? 'إلغاء' : 'Cancel'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL: MEDICAL CERTIFICATE PREVIEW & PRINT */}
+      {/* ======================================================== */}
+      {previewCertData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/80 backdrop-blur-md animate-fade-in">
+          <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full p-4 sm:p-6 shadow-2xl relative max-h-[96vh] flex flex-col">
+            {/* Action Bar (Hidden on print) */}
+            <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800 print:hidden">
+              <div className="flex items-center gap-2">
+                <Award className="w-5 h-5 text-amber-500" />
+                <span className="font-bold text-sm text-slate-800 dark:text-white">
+                  {isAr ? 'معاينة الشهادة المعتمدة الرسمية' : 'Official Verified Certificate Preview'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="btn-primary py-1.5 px-4 text-xs font-bold flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{isAr ? '🖨️ طباعة الشهادة' : '🖨️ Print Certificate'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewCertData(null)}
+                  className="btn-ghost py-1.5 px-3 text-xs font-bold"
+                >
+                  {isAr ? 'إغلاق' : 'Close'}
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Certificate Frame */}
+            <div className="flex-1 overflow-y-auto p-1 custom-scrollbar">
+              <div
+                id="certificate-print-area"
+                className="relative bg-gradient-to-br from-amber-50/40 via-white to-amber-50/20 dark:from-slate-900 dark:via-slate-950 dark:to-slate-900 border-8 border-double border-amber-600/70 rounded-2xl p-6 sm:p-10 text-center shadow-lg"
+              >
+                {/* Decorative corner accents */}
+                <div className="absolute top-2 left-2 text-amber-600/40 text-lg">✦</div>
+                <div className="absolute top-2 right-2 text-amber-600/40 text-lg">✦</div>
+                <div className="absolute bottom-2 left-2 text-amber-600/40 text-lg">✦</div>
+                <div className="absolute bottom-2 right-2 text-amber-600/40 text-lg">✦</div>
+
+                {/* Medical Crest / Emblem */}
+                <div className="flex justify-center mb-3">
+                  <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-amber-600 to-amber-400 text-white flex items-center justify-center shadow-md">
+                    <GraduationCap className="w-7 h-7" />
+                  </div>
+                </div>
+
+                {/* Header */}
+                <div className="space-y-0.5 mb-4">
+                  <div className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
+                    {isAr ? 'جمهورية مصر العربية • بنك أسئلة الطب والشروحات السريرية' : 'Arab Republic of Egypt • Clinical Medical Education'}
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight font-serif">
+                    {certConfig.title || (isAr ? 'شهادة إتمام وتفوق سريري معتمدة' : 'Certificate of Clinical Excellence')}
+                  </h2>
+                  <div className="text-xs text-amber-700 dark:text-amber-400 font-bold tracking-widest uppercase">
+                    {certConfig.titleEn || 'VERIFIED MEDICAL BOARD ACCREDITATION'}
+                  </div>
+                </div>
+
+                {/* Divider Line */}
+                <div className="w-28 h-0.5 bg-gradient-to-r from-transparent via-amber-600 to-transparent mx-auto my-4" />
+
+                {/* Body Text */}
+                <div className="space-y-3 my-4 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed max-w-xl mx-auto">
+                  <p className="text-xs text-slate-500">
+                    {isAr ? 'يشهد مجلس الإدارة والتدريب السريري بأن الطبيب / الطالب:' : 'This is to officially certify that:'}
+                  </p>
+
+                  <div className="text-2xl sm:text-3xl font-black text-amber-800 dark:text-amber-300 py-1 font-serif underline decoration-amber-500/30">
+                    {previewCertData.student_name}
+                  </div>
+
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    {isAr
+                      ? `قد أتم بنجاح وبكفاءة سريرية متقدمة الدورة التدريبية والاختبار التقييمي المعتمد في:`
+                      : `has successfully fulfilled all requirements and passed clinical evaluation in:`}
+                  </p>
+
+                  <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                    {previewCertData.subject_name}
+                  </div>
+
+                  <div className="inline-block px-4 py-1 rounded-full bg-amber-100/80 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-bold">
+                    {isAr ? 'معدل الإنجاز والدرجة المعتمدة:' : 'Final Evaluation Score:'}{' '}
+                    <span className="text-base font-black font-mono">{previewCertData.score_percentage}%</span>{' '}
+                    <span>
+                      ({previewCertData.score_percentage >= 90
+                        ? (isAr ? 'امتياز مع مرتبة الشرف' : 'Distinction with Honors')
+                        : previewCertData.score_percentage >= 80
+                        ? (isAr ? 'جيد جداً مرتفع' : 'Very Good High')
+                        : (isAr ? 'مُجتاز بنجاح' : 'Passed Successfully')})
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-slate-500 italic max-w-lg mx-auto pt-2">
+                    {certConfig.customText}
+                  </p>
+                </div>
+
+                {/* Footer details & Signatures */}
+                <div className="pt-6 mt-6 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-2 gap-4 text-xs text-slate-600 dark:text-slate-400">
+                  <div className="text-right">
+                    <div className="text-[10px] text-slate-400 uppercase tracking-wider">{isAr ? 'كود التحقق الرقمي:' : 'Verification Code:'}</div>
+                    <div className="font-mono font-black text-xs text-slate-800 dark:text-slate-200">{previewCertData.verification_code}</div>
+                    <div className="text-[10px] text-slate-400 mt-1">
+                      {isAr ? 'تاريخ المنح:' : 'Issue Date:'}{' '}
+                      <span className="font-mono">
+                        {new Date(previewCertData.issue_date || previewCertData.created_at).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-left">
+                    <div className="font-bold text-slate-900 dark:text-white text-xs">
+                      {certConfig.issuerName || 'د. علي حسن'}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {certConfig.issuerTitle || 'استشاري التدريب السريري ومدير المنصة'}
+                    </div>
+                    <div className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                      <CheckCircle className="w-3 h-3" />
+                      <span>{isAr ? 'معتمد وموثق رقمياً' : 'Digitally Certified'}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
