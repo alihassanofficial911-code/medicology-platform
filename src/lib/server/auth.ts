@@ -196,7 +196,13 @@ export async function authenticateRequest(request: NextRequest): Promise<{ sessi
   const session = await getAuthSessionFromRequest(request);
   if (!session) return null;
 
-  const user = await db.profiles.findById(session.userId);
+  let user = await db.profiles.findById(session.userId);
+  if (!user && session.email) {
+    user = await db.profiles.findByEmail(session.email);
+    if (user) {
+      session.userId = user.id;
+    }
+  }
   if (!user) return null;
 
   return { session, user };

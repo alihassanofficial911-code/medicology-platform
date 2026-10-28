@@ -4,6 +4,10 @@
 .next
 .vercel
 node_modules
+.git
+
+# Local database cache (Persisted in Supabase PostgreSQL)
+.data
 
 # Large SQL files
 supabase/seed_questions.sql

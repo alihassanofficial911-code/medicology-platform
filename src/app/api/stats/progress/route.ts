@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/server/auth';
-import { db } from '@/lib/db';
+import { db, isUuid } from '@/lib/db';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 export async function GET(request: NextRequest) {
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     const notes = await db.notes.getAll(userId);
     let sessions: any[] = [];
 
-    if (isSupabaseServerConfigured && supabaseAdmin) {
+    if (isSupabaseServerConfigured && supabaseAdmin && isUuid(userId)) {
       try {
         const [statsRes, sessRes, mistRes] = await Promise.all([
           supabaseAdmin.from('user_stats').select('*').eq('user_id', userId).maybeSingle(),

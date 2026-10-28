@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
     const finalSessionId = isUUID(sessionId) ? sessionId : crypto.randomUUID();
 
     // Sync to Supabase quiz_sessions & user_stats for authenticated students
-    if (userId && isSupabaseServerConfigured && supabaseAdmin) {
+    if (userId && isSupabaseServerConfigured && supabaseAdmin && isUUID(userId)) {
       try {
         const { error: sessErr } = await supabaseAdmin.from('quiz_sessions').insert({
           id: finalSessionId,

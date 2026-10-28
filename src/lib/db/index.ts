@@ -39,6 +39,14 @@ const DB_FILE = path.join(DATA_DIR, 'database.json');
 export const MAX_ACTIVE_DEVICES = parseInt(process.env.MAX_ACTIVE_DEVICES || '1', 10);
 
 /**
+ * Validates RFC4122 UUID to prevent PostgreSQL 'invalid input syntax for type uuid' errors
+ */
+export function isUuid(value?: string | null): boolean {
+  if (!value || typeof value !== 'string') return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+}
+
+/**
  * Production Database & Admin Configuration Guard
  * In production mode, halts startup if Supabase or INITIAL_ADMIN_PASSWORD is missing or weak.
  */
@@ -376,7 +384,7 @@ export const db = {
   // -----------------------------------------------------------
   profiles: {
     async findById(id: string): Promise<UserProfile | null> {
-      if (isSupabaseServerConfigured && supabaseAdmin) {
+      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(id)) {
         try {
           const { data: p } = await supabaseAdmin
             .from('profiles')
@@ -456,7 +464,9 @@ export const db = {
       user: Partial<UserProfile> & { name: string; email: string; password?: string }
     ): Promise<UserProfile> {
       const state = loadDatabase();
-      const newId = 'usr_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
+      const newId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : 'a0000000-0000-4000-8000-' + Date.now().toString(16).padStart(12, '0');
       const passwordHash = user.password ? hashPassword(user.password) : hashPassword('DefaultPass#2026!');
 
       const newUser: UserProfile & { passwordHash: string } = {
@@ -565,7 +575,7 @@ export const db = {
         saveDatabase(state);
       }
 
-      if (isSupabaseServerConfigured && supabaseAdmin) {
+      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(userId)) {
         try {
           await supabaseAdmin
             .from('profiles')
@@ -599,7 +609,7 @@ export const db = {
         saveDatabase(state);
       }
 
-      if (isSupabaseServerConfigured && supabaseAdmin) {
+      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(userId)) {
         try {
           await supabaseAdmin
             .from('profiles')
@@ -1811,7 +1821,7 @@ export const db = {
   // -----------------------------------------------------------
   subscriptions: {
     async getActive(userId: string): Promise<UserSubscription[]> {
-      if (isSupabaseServerConfigured && supabaseAdmin) {
+      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(userId)) {
         try {
           const { data: subs } = await supabaseAdmin
             .from('subscriptions')

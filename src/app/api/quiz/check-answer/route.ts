@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { db, isUuid } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { checkRateLimit } from '@/lib/server/rate-limit';
 import { getVisitorIdentity, attachVisitorCookie } from '@/lib/server/visitor';
@@ -117,7 +117,7 @@ export async function POST(request: NextRequest) {
       });
 
       // 4. Update Spaced Repetition (Leitner 4-box system) in Supabase user_mistakes
-      if (userId && isSupabaseServerConfigured && supabaseAdmin) {
+      if (userId && isSupabaseServerConfigured && supabaseAdmin && isUuid(userId)) {
         try {
           const { data: existing } = await supabaseAdmin
             .from('user_mistakes')
