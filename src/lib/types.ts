@@ -32,6 +32,7 @@ export interface Question {
   correctAttempts?: number;
   calibratedDifficulty?: Difficulty;
   difficultySource?: 'heuristic' | 'calibrated';
+  mnemonic?: string;
 }
 
 export interface Chapter {
@@ -370,7 +371,42 @@ export interface SiteSettings {
 // نظام محاضرات الفيديو التفاعلية (Video System)
 // ============================================
 
-export type VideoProvider = 'youtube' | 'bunny' | 'cloudflare';
+export type VideoProvider = 'youtube' | 'bunny' | 'cloudflare' | 'interactive' | 'file' | 'url' | 'html5';
+
+export interface VideoTimestamp {
+  time: string;
+  seconds: number;
+  title: string;
+  titleEn?: string;
+  bullets?: string[];
+  bulletsEn?: string[];
+  examPearl?: string;
+  examPearlEn?: string;
+}
+
+export interface VideoAttachment {
+  id: string;
+  title: string;
+  titleEn?: string;
+  type: 'pdf' | 'flowchart' | 'slides' | 'cheatsheet' | 'image' | 'document' | string;
+  size?: string;
+  description?: string;
+  descriptionEn?: string;
+  downloadUrl?: string;
+  url?: string;
+  content?: string; // Rich markdown or structured text for preview modal
+}
+
+export interface QuickRecallQuestion {
+  id: string;
+  question: string;
+  questionEn?: string;
+  options: string[];
+  optionsEn?: string[];
+  correctIndex: number;
+  explanation: string;
+  explanationEn?: string;
+}
 
 export interface Video {
   id: string;
@@ -391,6 +427,11 @@ export interface Video {
   isPublished: boolean;
   isPlaceholder?: boolean; // When true: placeholder video, shows "فيديو نائب – سيُضاف قريباً" without loading YouTube iframe
   linkedQuestionIds?: string[]; // IDs of questions linked to this lecture
+  lectureNotes?: string;
+  lectureNotesEn?: string;
+  timestamps?: VideoTimestamp[];
+  attachments?: VideoAttachment[];
+  quickQuestions?: QuickRecallQuestion[];
   createdAt: string;
   updatedAt?: string;
 }
@@ -429,6 +470,10 @@ export interface PublicVideoInfo {
     completed: boolean;
     totalWatchSeconds?: number;
   };
+  lectureNotes?: string;
+  timestamps?: VideoTimestamp[];
+  attachments?: VideoAttachment[];
+  quickQuestions?: QuickRecallQuestion[];
 }
 
 

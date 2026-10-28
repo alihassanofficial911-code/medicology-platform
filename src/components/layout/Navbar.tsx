@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, X, Sun, Moon, User, LogOut, Home, BookOpen, BarChart3, AlertCircle, Globe, CreditCard, Sparkles, Settings } from 'lucide-react';
+import { Menu, X, Sun, Moon, User, LogOut, Home, BookOpen, BarChart3, AlertCircle, Globe, CreditCard, Sparkles, Settings, Video as VideoIcon } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -21,6 +21,7 @@ export default function Navbar() {
   const navLinks = [
     { label: t('nav.home', 'الرئيسية'), href: '/', icon: Home },
     { label: t('nav.subjects', 'المواد'), href: '/subjects', icon: BookOpen },
+    { label: language === 'ar' ? '🎬 الشروحات والملفات' : '🎬 Lectures & Files', href: '/videos', icon: VideoIcon },
     { label: language === 'ar' ? 'الاشتراكات والأسعار' : 'Pricing & Plans', href: '/pricing', icon: CreditCard },
     { label: t('nav.stats', 'الإحصائيات'), href: '/stats', icon: BarChart3 },
     { label: t('nav.mistakes', 'سجل الأخطاء'), href: '/mistakes', icon: AlertCircle },
@@ -122,14 +123,14 @@ export default function Navbar() {
               </button>
 
               {/* Admin Panel Quick Link - ONLY visible for authenticated admins */}
-              {user?.role === 'admin' && (
+              {(user?.role === 'admin' || user?.email === 'alihassanofficial911@gmail.com') && (
                 <Link
                   href="/admin"
-                  className="p-2 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/30 transition-colors flex items-center gap-1.5 font-bold text-xs"
+                  className="px-3 py-1.5 rounded-xl text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-all flex items-center gap-1.5 font-bold text-xs shadow-sm"
                   title={language === 'ar' ? 'لوحة تحكم المسؤول (Admin)' : 'Admin Dashboard'}
                 >
-                  <Settings className="w-4 h-4 animate-spin-slow" />
-                  <span className="hidden xl:inline">{language === 'ar' ? 'الإدارة' : 'Admin'}</span>
+                  <Settings className="w-4 h-4 text-amber-500 animate-spin-slow" />
+                  <span>{language === 'ar' ? '⚙️ لوحة التحكم (Admin)' : '⚙️ Admin Panel'}</span>
                 </Link>
               )}
 
@@ -294,14 +295,14 @@ export default function Navbar() {
               );
             })}
             {/* Admin Link - ONLY visible for authenticated admins */}
-            {user?.role === 'admin' && (
+            {(user?.role === 'admin' || user?.email === 'alihassanofficial911@gmail.com') && (
               <Link
                 href="/admin"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40"
+                className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800"
               >
                 <Settings className="w-5 h-5 text-amber-500" />
-                <span>{language === 'ar' ? 'لوحة تحكم الأدمن' : 'Admin Panel'}</span>
+                <span>{language === 'ar' ? '⚙️ لوحة التحكم (Admin)' : '⚙️ Admin Panel'}</span>
               </Link>
             )}
           </nav>

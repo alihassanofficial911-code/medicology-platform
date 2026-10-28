@@ -23,13 +23,21 @@ export async function GET(request: NextRequest) {
     });
 
     if (error || !data.url) {
-      console.error('Supabase Google OAuth error:', error);
-      return NextResponse.redirect(new URL('/login?error=google_auth_failed', origin));
+      console.warn('Supabase Google OAuth not active:', error);
+      return NextResponse.redirect(new URL('/login?notice=google_pending', origin));
     }
+
+    // Ping check or redirect safely without exposing black JSON error page
+    try {
+      const pingCheck = await fetch(data.url, { method: 'HEAD', redirect: 'manual' });
+      if (pingCheck.status === 400) {
+        return NextResponse.redirect(new URL('/login?notice=google_pending', origin));
+      }
+    } catch {}
 
     return NextResponse.redirect(data.url);
   } catch (err) {
-    console.error('Google OAuth route error:', err);
-    return NextResponse.redirect(new URL('/login?error=google_auth_failed', request.nextUrl.origin));
+    console.warn('Google OAuth route error:', err);
+    return NextResponse.redirect(new URL('/login?notice=google_pending', request.nextUrl.origin));
   }
 }

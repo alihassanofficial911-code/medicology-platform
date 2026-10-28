@@ -14,7 +14,7 @@ function LoginForm() {
   const redirectPath = searchParams.get('redirect') || '/';
   const urlError = searchParams.get('error');
 
-  const { isLoggedIn, login, loginAsGuest, rateLimitState } = useAuth();
+  const { isLoggedIn, user, login, loginAsGuest, rateLimitState } = useAuth();
   const { language } = useLanguage();
 
   const [email, setEmail] = useState('');
@@ -27,12 +27,23 @@ function LoginForm() {
   // Single Device Replacement Modal State (Phase C2)
   const [showReplacementModal, setShowReplacementModal] = useState(false);
   const [currentActiveDevice, setCurrentActiveDevice] = useState<DeviceSession | null>(null);
+  const [showGoogleNoticeModal, setShowGoogleNoticeModal] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get('notice') === 'google_pending') {
+      setShowGoogleNoticeModal(true);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (isLoggedIn) {
-      router.push(redirectPath);
+      if (user?.role === 'admin' && (!redirectPath || redirectPath === '/')) {
+        router.push('/admin');
+      } else {
+        router.push(redirectPath || '/');
+      }
     }
-  }, [isLoggedIn, router, redirectPath]);
+  }, [isLoggedIn, user?.role, router, redirectPath]);
 
   const handleSubmit = async (e?: FormEvent, overrideDevice = false) => {
     if (e) e.preventDefault();
@@ -76,7 +87,11 @@ function LoginForm() {
       const res = await login(email, password, overrideDevice, totpCode);
       if (res.success) {
         setShowReplacementModal(false);
-        router.push(redirectPath);
+        if (res.role === 'admin' && (!redirectPath || redirectPath === '/')) {
+          router.push('/admin');
+        } else {
+          router.push(redirectPath || '/');
+        }
       } else if (res.requiresTotp) {
         setRequiresTotp(true);
         setError(res.error || res.message || 'يرجى إدخال رمز التحقق الثنائي (TOTP)');
@@ -326,40 +341,15 @@ function LoginForm() {
 
           {/* Alternative login buttons */}
           <div className="space-y-3">
-            {/* Quick Admin Login Button */}
+            {/* Google Login (Modal Notice) */}
             <button
               type="button"
-              disabled={loading}
-              onClick={async () => {
-                setLoading(true);
-                setError('');
-                try {
-                  const res = await login('admin@medbank.eg', 'Admin@MedBank2026!', true);
-                  if (res.success) {
-                    router.push('/admin');
-                  } else {
-                    setError(res.error || res.message || (language === 'ar' ? 'فشل تسجيل دخول المدير' : 'Admin login failed'));
-                  }
-                } catch {
-                  setError(language === 'ar' ? 'حدث خطأ أثناء تسجيل دخول المدير' : 'Error during admin login');
-                } finally {
-                  setLoading(false);
-                }
-              }}
-              className="w-full py-2.5 rounded-xl border border-teal-500/40 bg-teal-50/90 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/60 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm"
-            >
-              <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              {language === 'ar' ? '⚡ (دخول سريع) حساب المسؤول' : '⚡ (Quick Login) Admin Account'}
-            </button>
-
-            {/* Google Login (Active OAuth) */}
-            <a
-              href="/api/auth/google"
-              className="w-full py-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/60 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-sm"
+              onClick={() => setShowGoogleNoticeModal(true)}
+              className="w-full py-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/60 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-sm active:scale-[0.99]"
             >
               <Chrome className="w-5 h-5 text-blue-500" />
               {language === 'ar' ? 'المتابعة بحساب Google' : 'Continue with Google'}
-            </a>
+            </button>
 
             {/* Guest Login */}
             <button
@@ -429,6 +419,49 @@ function LoginForm() {
                 className="btn-ghost w-full py-2.5 text-xs text-slate-500"
               >
                 {language === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Google OAuth Notice Modal */}
+      {showGoogleNoticeModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 sm:p-7 border border-slate-200 dark:border-slate-800 shadow-2xl animate-fade-in-up">
+            <div className="text-center mb-5">
+              <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center mx-auto mb-3 border border-blue-200 dark:border-blue-800">
+                <Chrome className="w-7 h-7" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
+                {language === 'ar' ? 'تسجيل الدخول بحساب Google' : 'Sign in with Google'}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                {language === 'ar'
+                  ? 'ميزة الدخول التلقائي بحساب Google قيد التفعيل في لوحة التحكم. يمكنك الدخول فوراً عبر البريد الإلكتروني وكلمة المرور، أو تجربة بنك الأسئلة كزائر مجاناً بنقرة واحدة!'
+                  : 'Google OAuth is being configured. You can sign in using your email/password or continue as a guest for a free trial!'}
+              </p>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowGoogleNoticeModal(false);
+                  handleGuestLogin();
+                }}
+                className="btn-primary w-full py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
+              >
+                <UserCircle className="w-4 h-4" />
+                {language === 'ar' ? '⚡ الدخول كزائر الآن (تجربة مجانية)' : '⚡ Continue as Guest (Free Trial)'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowGoogleNoticeModal(false)}
+                className="btn-secondary w-full py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                {language === 'ar' ? 'المتابعة بنموذج البريد الإلكتروني' : 'Use Email & Password Form'}
               </button>
             </div>
           </div>

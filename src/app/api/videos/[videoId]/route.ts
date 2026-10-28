@@ -117,6 +117,10 @@ export async function GET(
       userProgress,
       transcriptAr: video.transcriptAr,
       transcriptEn: video.transcriptEn,
+      lectureNotes: video.lectureNotes,
+      timestamps: video.timestamps,
+      attachments: video.attachments,
+      quickQuestions: video.quickQuestions,
       // Partial email watermark for authenticated students
       userEmailWatermark: auth?.user?.email
         ? `${auth.user.email.slice(0, 3)}***@${auth.user.email.split('@')[1] || 'medbank.eg'}`

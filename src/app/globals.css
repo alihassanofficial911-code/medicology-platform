@@ -136,6 +136,14 @@ body {
          transition-all duration-200;
 }
 
+/* Input field styles */
+.input-field {
+  @apply bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 
+         border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 
+         focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 
+         placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors;
+}
+
 .card-hover {
   @apply card hover:shadow-md hover:border-primary-200 
          dark:hover:border-primary-800 cursor-pointer

@@ -528,12 +528,21 @@ export const db = {
     async setPassword(userId: string, newPassword: string): Promise<boolean> {
       const state = loadDatabase();
       const idx = state.users.findIndex((u) => u.id === userId);
-      if (idx === -1) return false;
+      if (idx !== -1) {
+        state.users[idx].passwordHash = hashPassword(newPassword);
+        state.users[idx].mustChangePassword = false;
+        saveDatabase(state);
+      }
 
-      state.users[idx].passwordHash = hashPassword(newPassword);
-      state.users[idx].mustChangePassword = false;
-      saveDatabase(state);
-      return true;
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          await supabaseAdmin.auth.admin.updateUserById(userId, { password: newPassword });
+        } catch (err) {
+          console.warn('Supabase setPassword sync warning:', err);
+        }
+      }
+
+      return idx !== -1 || Boolean(isSupabaseServerConfigured && supabaseAdmin);
     },
 
     async suspendUser(userId: string, reason: string): Promise<boolean> {
@@ -922,9 +931,13 @@ export const db = {
       // 1. Direct Supabase Query when configured
       if (isSupabaseServerConfigured && supabaseAdmin) {
         try {
+          const columns = filters.includeAnswers
+            ? '*'
+            : 'id, subject_id, chapter_id, type, text, options, difficulty, review_status, reference, university, year, image_url, source, reviewed_by, reviewed_at, mnemonic';
+
           let query = supabaseAdmin
             .from('questions')
-            .select('*', { count: 'exact' });
+            .select(columns, { count: 'exact' });
 
           if (filters.subjectId && filters.subjectId !== 'all') {
             query = query.eq('subject_id', filters.subjectId);
@@ -962,6 +975,7 @@ export const db = {
                   difficulty: (q.difficulty as Difficulty) || 'medium',
                   reviewStatus: q.review_status || 'unreviewed',
                   reference: q.reference || '',
+                  mnemonic: q.mnemonic || '',
                   university: q.university || '',
                   year: q.year || 2024,
                   imageUrl: q.image_url || undefined,
@@ -983,6 +997,7 @@ export const db = {
                 difficulty: (q.difficulty as Difficulty) || 'medium',
                 reviewStatus: q.review_status || 'unreviewed',
                 reference: q.reference || '',
+                mnemonic: q.mnemonic || '',
                 university: q.university || '',
                 year: q.year || 2024,
                 imageUrl: q.image_url || undefined,
@@ -1071,6 +1086,45 @@ export const db = {
     },
 
     async findById(id: string, includeAnswers: boolean = false): Promise<Question | null> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: sbQ } = await supabaseAdmin
+            .from('questions')
+            .select('*')
+            .eq('id', id)
+            .maybeSingle();
+
+          if (sbQ) {
+            const isApprovedHumanReview =
+              (sbQ.review_status === 'approved' || sbQ.reviewed_by) &&
+              sbQ.allow_public_reviewer_name !== false;
+
+            const base: Question = {
+              id: sbQ.id,
+              subjectId: sbQ.subject_id || sbQ.module_id || 'general',
+              chapterId: sbQ.chapter_id || 'chapter_1',
+              type: (sbQ.type as any) || 'mcq',
+              text: sbQ.text || sbQ.question_text || '',
+              options: sbQ.options || [],
+              correctAnswer: includeAnswers ? (sbQ.correct_option ?? sbQ.correct_answer ?? 0) : -1,
+              explanation: includeAnswers ? (sbQ.explanation || '') : '',
+              difficulty: sbQ.difficulty || 'medium',
+              reference: sbQ.reference || '',
+              mnemonic: sbQ.mnemonic || '',
+              source: isApprovedHumanReview ? (sbQ.source || '') : undefined,
+              reviewedBy: isApprovedHumanReview ? sbQ.reviewed_by : undefined,
+              reviewedAt: isApprovedHumanReview ? sbQ.reviewed_at : undefined,
+              reviewStatus: sbQ.review_status || 'approved',
+              reviewerTitle: sbQ.reviewer_title,
+              allowPublicReviewerName: sbQ.allow_public_reviewer_name,
+            };
+            return base;
+          }
+        } catch (e) {
+          console.warn('Supabase findById fallback:', e);
+        }
+      }
+
       const state = loadDatabase();
       const q = state.questions.find((item) => item.id === id);
       if (!q) return null;
@@ -1117,12 +1171,13 @@ export const db = {
       correctAnswer?: number;
       explanation?: string;
       reference?: string;
+      mnemonic?: string;
+      source?: string;
       isAlreadySolved?: boolean;
     }> {
-      const state = loadDatabase();
-      let q = state.questions.find((item) => item.id === questionId);
+      let q: any = null;
 
-      if (!q && isSupabaseServerConfigured && supabaseAdmin) {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
         try {
           const { data: sbQ } = await supabaseAdmin
             .from('questions')
@@ -1131,6 +1186,10 @@ export const db = {
             .maybeSingle();
 
           if (sbQ) {
+            const isApprovedHumanReview =
+              (sbQ.review_status === 'approved' || sbQ.reviewed_by) &&
+              sbQ.allow_public_reviewer_name !== false;
+
             q = {
               id: sbQ.id,
               subjectId: sbQ.subject_id || sbQ.module_id || 'general',
@@ -1138,19 +1197,30 @@ export const db = {
               year: sbQ.year_level || 1,
               textAr: sbQ.text || sbQ.question_text || '',
               textEn: sbQ.question_text || '',
+              text: sbQ.text || sbQ.question_text || '',
               options: sbQ.options || [],
               correctAnswer: sbQ.correct_option ?? sbQ.correct_answer ?? 0,
+              explanation: sbQ.explanation || '',
               explanationAr: sbQ.explanation || '',
               explanationEn: sbQ.explanation || '',
               difficulty: sbQ.difficulty || 'medium',
               type: sbQ.type || 'mcq',
               reference: sbQ.reference || '',
+              mnemonic: sbQ.mnemonic || '',
+              source: isApprovedHumanReview ? (sbQ.source || '') : (sbQ.source || ''),
               isClinical: Boolean(sbQ.is_clinical),
               isImageBased: Boolean(sbQ.is_image_based),
               isFreeTrial: Boolean(sbQ.is_free_trial),
-            } as any;
+            };
           }
-        } catch {}
+        } catch (sbErr) {
+          console.warn('Supabase checkAnswer fallback to local DB:', sbErr);
+        }
+      }
+
+      const state = loadDatabase();
+      if (!q) {
+        q = state.questions.find((item) => item.id === questionId);
       }
 
       if (!q) {
@@ -1234,8 +1304,10 @@ export const db = {
             isAlreadySolved: true,
             isCorrect: existingAttempt.isCorrect,
             correctAnswer: q.correctAnswer,
-            explanation: q.explanation,
+            explanation: q.explanation || (q as any).explanationAr || '',
             reference: q.reference,
+            mnemonic: q.mnemonic,
+            source: q.source,
           };
         }
       }
@@ -1251,8 +1323,10 @@ export const db = {
             isAlreadySolved: true,
             isCorrect: existingSessionAttempt.isCorrect,
             correctAnswer: q.correctAnswer,
-            explanation: q.explanation,
+            explanation: q.explanation || (q as any).explanationAr || '',
             reference: q.reference,
+            mnemonic: q.mnemonic,
+            source: q.source,
           };
         }
       }
@@ -1269,8 +1343,10 @@ export const db = {
         allowed: true,
         isCorrect,
         correctAnswer: q.correctAnswer,
-        explanation: q.explanation,
+        explanation: q.explanation || (q as any).explanationAr || '',
         reference: q.reference,
+        mnemonic: q.mnemonic,
+        source: q.source,
       };
     },
 
@@ -1396,6 +1472,35 @@ export const db = {
       };
       state.questions.unshift(newQ);
       saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          await supabaseAdmin.from('questions').upsert({
+            id: newId,
+            subject_id: newQ.subjectId,
+            module_id: newQ.subjectId,
+            chapter_id: newQ.chapterId || null,
+            type: newQ.type || 'mcq',
+            text: newQ.text,
+            question_text: newQ.text,
+            options: newQ.options || [],
+            correct_answer: typeof newQ.correctAnswer === 'number' ? newQ.correctAnswer : 0,
+            correct_option: typeof newQ.correctAnswer === 'number' ? newQ.correctAnswer : 0,
+            explanation: newQ.explanation || '',
+            difficulty: newQ.difficulty || 'medium',
+            reference: newQ.reference || null,
+            university: newQ.university || 'cairo',
+            year: newQ.year || 2024,
+            image_url: newQ.imageUrl || null,
+            source: newQ.source || null,
+            is_active: true,
+            is_free_trial: false,
+          });
+        } catch (sbErr) {
+          console.warn('Supabase questions.create sync warning:', sbErr);
+        }
+      }
+
       return newQ;
     },
 
@@ -1409,6 +1514,27 @@ export const db = {
         ...updates,
       };
       saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const row: any = {};
+          if (updates.subjectId) { row.subject_id = updates.subjectId; row.module_id = updates.subjectId; }
+          if (updates.chapterId !== undefined) row.chapter_id = updates.chapterId || null;
+          if (updates.text !== undefined) { row.text = updates.text; row.question_text = updates.text; }
+          if (updates.options !== undefined) row.options = updates.options;
+          if (updates.correctAnswer !== undefined) { row.correct_answer = updates.correctAnswer; row.correct_option = updates.correctAnswer; }
+          if (updates.explanation !== undefined) row.explanation = updates.explanation;
+          if (updates.difficulty !== undefined) row.difficulty = updates.difficulty;
+          if (updates.reference !== undefined) row.reference = updates.reference || null;
+          if (updates.imageUrl !== undefined) row.image_url = updates.imageUrl || null;
+          if (updates.source !== undefined) row.source = updates.source || null;
+
+          await supabaseAdmin.from('questions').update(row).eq('id', id);
+        } catch (sbErr) {
+          console.warn('Supabase questions.update sync warning:', sbErr);
+        }
+      }
+
       return state.questions[idx];
     },
 
@@ -1417,6 +1543,15 @@ export const db = {
       const beforeLen = state.questions.length;
       state.questions = state.questions.filter((q) => q.id !== id);
       saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          await supabaseAdmin.from('questions').delete().eq('id', id);
+        } catch (sbErr) {
+          console.warn('Supabase questions.delete sync warning:', sbErr);
+        }
+      }
+
       return state.questions.length < beforeLen;
     },
 
@@ -2337,6 +2472,10 @@ export const db = {
               isPublished: Boolean(row.is_published),
               isPlaceholder: Boolean(row.is_placeholder),
               linkedQuestionIds: Array.isArray(row.linked_question_ids) ? row.linked_question_ids : [],
+              lectureNotes: row.lecture_notes || undefined,
+              timestamps: Array.isArray(row.timestamps) ? row.timestamps : [],
+              attachments: Array.isArray(row.attachments) ? row.attachments : [],
+              quickQuestions: Array.isArray(row.quick_questions) ? row.quick_questions : [],
               createdAt: row.created_at,
               updatedAt: row.updated_at,
             }));
@@ -2347,7 +2486,9 @@ export const db = {
       }
 
       const state = loadDatabase();
-      let list = state.videos && state.videos.length > 0 ? state.videos : placeholderVideos;
+      let list = (state as any).videosInitialized
+        ? (state.videos || [])
+        : (state.videos && state.videos.length > 0 ? state.videos : placeholderVideos);
 
       if (options?.publishedOnly) {
         list = list.filter((v) => v.isPublished);
@@ -2391,6 +2532,10 @@ export const db = {
               isPublished: Boolean(data.is_published),
               isPlaceholder: Boolean(data.is_placeholder),
               linkedQuestionIds: Array.isArray(data.linked_question_ids) ? data.linked_question_ids : [],
+              lectureNotes: data.lecture_notes || undefined,
+              timestamps: Array.isArray(data.timestamps) ? data.timestamps : [],
+              attachments: Array.isArray(data.attachments) ? data.attachments : [],
+              quickQuestions: Array.isArray(data.quick_questions) ? data.quick_questions : [],
               createdAt: data.created_at,
               updatedAt: data.updated_at,
             };
@@ -2408,6 +2553,7 @@ export const db = {
     async create(data: Omit<Video, 'id' | 'createdAt'> & { id?: string }): Promise<Video> {
       const state = loadDatabase();
       if (!state.videos) state.videos = [];
+      (state as any).videosInitialized = true;
 
       const newVideo: Video = {
         ...data,
@@ -2417,39 +2563,183 @@ export const db = {
 
       state.videos.push(newVideo);
       saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          await supabaseAdmin.from('videos').upsert({
+            id: newVideo.id,
+            subject_id: newVideo.subjectId,
+            chapter_id: newVideo.chapterId || null,
+            title_ar: newVideo.titleAr,
+            title_en: newVideo.titleEn,
+            description_ar: newVideo.descriptionAr || null,
+            description_en: newVideo.descriptionEn || null,
+            provider: newVideo.provider,
+            provider_video_id: newVideo.providerVideoId,
+            thumbnail_url: newVideo.thumbnailUrl || null,
+            duration_seconds: newVideo.durationSeconds || 0,
+            display_order: newVideo.displayOrder || 0,
+            is_free_preview: Boolean(newVideo.isFreePreview),
+            is_published: Boolean(newVideo.isPublished),
+            is_placeholder: Boolean(newVideo.isPlaceholder),
+            linked_question_ids: newVideo.linkedQuestionIds || [],
+            lecture_notes: newVideo.lectureNotes || null,
+            timestamps: newVideo.timestamps || [],
+            attachments: newVideo.attachments || [],
+            quick_questions: newVideo.quickQuestions || [],
+            created_at: newVideo.createdAt,
+            updated_at: newVideo.createdAt,
+          });
+        } catch (err) {
+          console.warn('Supabase videos.create sync warning:', err);
+        }
+      }
+
       return newVideo;
     },
 
     async update(id: string, updates: Partial<Video>): Promise<Video | null> {
       const state = loadDatabase();
-      if (!state.videos) return null;
+      if (!state.videos) state.videos = [];
+      (state as any).videosInitialized = true;
 
       const idx = state.videos.findIndex((v) => v.id === id);
-      if (idx === -1) return null;
+      const existing = idx !== -1 ? state.videos[idx] : null;
 
       const updated: Video = {
-        ...state.videos[idx],
+        ...(existing || {
+          id,
+          subjectId: 'general',
+          titleAr: '',
+          titleEn: '',
+          provider: 'interactive',
+          providerVideoId: '',
+          durationSeconds: 0,
+          displayOrder: 0,
+          isFreePreview: false,
+          isPublished: true,
+          createdAt: new Date().toISOString(),
+        }),
         ...updates,
         id, // immutable
         updatedAt: new Date().toISOString(),
       };
 
-      state.videos[idx] = updated;
+      if (idx !== -1) {
+        state.videos[idx] = updated;
+      } else {
+        state.videos.push(updated);
+      }
       saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const row: any = {
+            id,
+            updated_at: updated.updatedAt,
+          };
+          if (updates.subjectId !== undefined) row.subject_id = updates.subjectId;
+          if (updates.chapterId !== undefined) row.chapter_id = updates.chapterId || null;
+          if (updates.titleAr !== undefined) row.title_ar = updates.titleAr;
+          if (updates.titleEn !== undefined) row.title_en = updates.titleEn;
+          if (updates.descriptionAr !== undefined) row.description_ar = updates.descriptionAr || null;
+          if (updates.descriptionEn !== undefined) row.description_en = updates.descriptionEn || null;
+          if (updates.provider !== undefined) row.provider = updates.provider;
+          if (updates.providerVideoId !== undefined) row.provider_video_id = updates.providerVideoId;
+          if (updates.thumbnailUrl !== undefined) row.thumbnail_url = updates.thumbnailUrl || null;
+          if (updates.durationSeconds !== undefined) row.duration_seconds = updates.durationSeconds;
+          if (updates.displayOrder !== undefined) row.display_order = updates.displayOrder;
+          if (updates.isFreePreview !== undefined) row.is_free_preview = updates.isFreePreview;
+          if (updates.isPublished !== undefined) row.is_published = updates.isPublished;
+          if (updates.isPlaceholder !== undefined) row.is_placeholder = updates.isPlaceholder;
+          if (updates.linkedQuestionIds !== undefined) row.linked_question_ids = updates.linkedQuestionIds;
+          if (updates.lectureNotes !== undefined) row.lecture_notes = updates.lectureNotes || null;
+          if (updates.timestamps !== undefined) row.timestamps = updates.timestamps;
+          if (updates.attachments !== undefined) row.attachments = updates.attachments;
+          if (updates.quickQuestions !== undefined) row.quick_questions = updates.quickQuestions;
+
+          await supabaseAdmin.from('videos').update(row).eq('id', id);
+        } catch (err) {
+          console.warn('Supabase videos.update sync warning:', err);
+        }
+      }
+
       return updated;
     },
 
     async delete(id: string): Promise<boolean> {
       const state = loadDatabase();
-      if (!state.videos) return false;
+      (state as any).videosInitialized = true;
+      if (!state.videos) state.videos = [];
 
-      const before = state.videos.length;
       state.videos = state.videos.filter((v) => v.id !== id);
-      if (state.videos.length < before) {
-        saveDatabase(state);
-        return true;
+      saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          await supabaseAdmin.from('videos').delete().eq('id', id);
+        } catch (err) {
+          console.warn('Supabase videos.delete sync warning:', err);
+        }
       }
-      return false;
+      return true;
+    },
+
+    async clearAll(): Promise<boolean> {
+      const state = loadDatabase();
+      state.videos = [];
+      (state as any).videosInitialized = true;
+      saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          await supabaseAdmin.from('videos').delete().neq('id', '___none___');
+        } catch (err) {
+          console.warn('Supabase videos.clearAll sync warning:', err);
+        }
+      }
+      return true;
+    },
+
+    async resetDefaults(): Promise<boolean> {
+      const state = loadDatabase();
+      state.videos = [...placeholderVideos];
+      (state as any).videosInitialized = true;
+      saveDatabase(state);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          await supabaseAdmin.from('videos').delete().neq('id', '___none___');
+          const rows = placeholderVideos.map((v) => ({
+            id: v.id,
+            subject_id: v.subjectId,
+            chapter_id: v.chapterId || null,
+            title_ar: v.titleAr,
+            title_en: v.titleEn,
+            description_ar: v.descriptionAr || null,
+            description_en: v.descriptionEn || null,
+            provider: v.provider,
+            provider_video_id: v.providerVideoId,
+            thumbnail_url: v.thumbnailUrl || null,
+            duration_seconds: v.durationSeconds || 0,
+            display_order: v.displayOrder || 0,
+            is_free_preview: Boolean(v.isFreePreview),
+            is_published: Boolean(v.isPublished),
+            is_placeholder: Boolean(v.isPlaceholder),
+            linked_question_ids: v.linkedQuestionIds || [],
+            lecture_notes: v.lectureNotes || null,
+            timestamps: v.timestamps || [],
+            attachments: v.attachments || [],
+            quick_questions: v.quickQuestions || [],
+            created_at: v.createdAt || new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          }));
+          await supabaseAdmin.from('videos').upsert(rows);
+        } catch (err) {
+          console.warn('Supabase videos.resetDefaults sync warning:', err);
+        }
+      }
+      return true;
     },
   },
 

@@ -57,10 +57,74 @@ class CloudflareStreamProviderAdapter implements VideoProviderAdapter {
   }
 }
 
+class DirectFileProviderAdapter implements VideoProviderAdapter {
+  readonly provider = 'file' as const;
+  readonly nameAr = 'ملف فيديو مرفوع (MP4/WebM)';
+  readonly nameEn = 'Uploaded Video File';
+
+  extractVideoId(input: string): string | null {
+    if (!input) return null;
+    return input.trim();
+  }
+
+  isValidVideoId(id: string): boolean {
+    return Boolean(id && id.trim().length > 0);
+  }
+
+  getEmbedUrl(videoId: string): string {
+    return videoId;
+  }
+}
+
+class DirectUrlProviderAdapter implements VideoProviderAdapter {
+  readonly provider = 'url' as const;
+  readonly nameAr = 'رابط فيديو مباشر';
+  readonly nameEn = 'Direct Video URL';
+
+  extractVideoId(input: string): string | null {
+    if (!input) return null;
+    return input.trim();
+  }
+
+  isValidVideoId(id: string): boolean {
+    return Boolean(id && id.trim().length > 0);
+  }
+
+  getEmbedUrl(videoId: string): string {
+    return videoId;
+  }
+}
+
+class InteractiveProviderAdapter implements VideoProviderAdapter {
+  readonly provider = 'interactive' as const;
+  readonly nameAr = 'المشغل التفاعلي المدمج (الشرائح السريرية)';
+  readonly nameEn = 'Interactive Clinical Slides';
+
+  extractVideoId(input: string): string | null {
+    return input ? input.trim() : 'interactive_slides';
+  }
+
+  isValidVideoId(id: string): boolean {
+    return true;
+  }
+
+  getEmbedUrl(videoId: string): string {
+    return '#interactive';
+  }
+}
+
+const fileAdapter = new DirectFileProviderAdapter();
+const urlAdapter = new DirectUrlProviderAdapter();
+const interactiveAdapter = new InteractiveProviderAdapter();
+
 const providers: Record<SupportedVideoProvider, VideoProviderAdapter> = {
   youtube: youtubeProvider,
   bunny: new BunnyStreamProviderAdapter(),
   cloudflare: new CloudflareStreamProviderAdapter(),
+  file: fileAdapter,
+  url: urlAdapter,
+  interactive: interactiveAdapter,
+  html5: fileAdapter,
 };
 
 /**
@@ -69,13 +133,16 @@ const providers: Record<SupportedVideoProvider, VideoProviderAdapter> = {
 export function getVideoProvider(provider: SupportedVideoProvider = 'youtube'): VideoProviderAdapter {
   const adapter = providers[provider];
   if (!adapter) {
-    return youtubeProvider;
+    return interactiveAdapter;
   }
   return adapter;
 }
 
 export const supportedProviders: { id: SupportedVideoProvider; labelAr: string; labelEn: string }[] = [
-  { id: 'youtube', labelAr: 'YouTube (فيديوهات غير مدرجة)', labelEn: 'YouTube (Unlisted)' },
-  { id: 'bunny', labelAr: 'Bunny Stream (تخزين سحابي محمي)', labelEn: 'Bunny Stream' },
-  { id: 'cloudflare', labelAr: 'Cloudflare Stream (بث مباشر ومحمي)', labelEn: 'Cloudflare Stream' },
+  { id: 'interactive', labelAr: '📑 المشغل التفاعلي المدمج (الشرائح السريرية)', labelEn: 'Interactive Clinical Slides' },
+  { id: 'file', labelAr: '📁 ملف فيديو مرفوع من الجهاز (MP4/WebM)', labelEn: 'Uploaded Local Video' },
+  { id: 'url', labelAr: '🔗 رابط فيديو مباشر أو خارجي', labelEn: 'Direct Video URL' },
+  { id: 'youtube', labelAr: '📺 YouTube (فيديوهات غير مدرجة)', labelEn: 'YouTube (Unlisted)' },
+  { id: 'bunny', labelAr: 'Bunny Stream (تخزين سحابي)', labelEn: 'Bunny Stream' },
+  { id: 'cloudflare', labelAr: 'Cloudflare Stream (بث محمي)', labelEn: 'Cloudflare Stream' },
 ];

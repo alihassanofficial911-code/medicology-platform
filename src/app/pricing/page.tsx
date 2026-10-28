@@ -274,8 +274,8 @@ export default function PricingPage() {
         </h1>
         <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
           {language === 'ar'
-            ? 'تدرّب على أكثر من 3,200 سؤال MCQ مأخوذ من امتحانات كليات الطب المصرية مع شروحات طبية دقيقة وإحصائيات لأدائك.'
-            : 'Practice over 3,200 faculty MCQs with detailed medical rationales, exam simulations, and performance analytics.'}
+            ? 'تدرّب على أكثر من 4,800+ سؤال وحالة إكلينيكية شاملة بنظام USMLE & EMLE مع شروحات سريرية عميقة وإحصائيات لأدائك.'
+            : 'Practice over 4,800+ clinical vignettes in USMLE & EMLE style with in-depth rationales and smart analytics.'}
         </p>
 
         {/* User Active Subscription Banner */}
@@ -337,9 +337,9 @@ export default function PricingPage() {
               </select>
 
               <div className="mt-3 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-800">
-                <span>{language === 'ar' ? 'عدد أسئلة المادة:' : 'Total Questions:'}</span>
+                <span>{language === 'ar' ? 'بنك أسئلة المادة:' : 'Total Questions:'}</span>
                 <span className="font-bold text-primary-600 dark:text-primary-400">
-                  {language === 'ar' ? '200 سؤال كاملة' : '200 Complete Qs'}
+                  {language === 'ar' ? 'أكثر من 300+ سؤال وحالة إكلينيكية' : '300+ Clinical Vignettes'}
                 </span>
               </div>
             </div>
@@ -366,8 +366,8 @@ export default function PricingPage() {
                 </div>
                 <span>
                   {language === 'ar'
-                    ? `فتح جميع الـ 200 سؤال لكورس ${selectedSubject.nameAr}`
-                    : `Unlock all 200 questions for ${selectedSubject.nameEn}`}
+                    ? `فتح أكثر من 300+ سؤال وحالة إكلينيكية لكورس ${selectedSubject.nameAr}`
+                    : `Unlock all 300+ clinical questions for ${selectedSubject.nameEn}`}
                 </span>
               </li>
               <li className="flex items-center gap-2.5 text-slate-700 dark:text-slate-300">
@@ -622,9 +622,9 @@ export default function PricingPage() {
               </tr>
               <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                 <td className="py-3 px-4 sm:px-6 font-semibold">{language === 'ar' ? 'إجمالي الأسئلة المتاحة' : 'Available Questions'}</td>
-                <td className="py-3 px-4 text-center">200 سؤال</td>
-                <td className="py-3 px-4 text-center font-bold bg-primary-50/30 dark:bg-primary-950/10">3,200 سؤال كاملة</td>
-                <td className="py-3 px-4 text-center font-bold text-teal-600 dark:text-teal-400">3,200 سؤال كاملة</td>
+                <td className="py-3 px-4 text-center font-bold text-slate-700 dark:text-slate-300">{language === 'ar' ? 'أكثر من 300+ سؤال' : '300+ Questions'}</td>
+                <td className="py-3 px-4 text-center font-bold bg-primary-50/30 dark:bg-primary-950/10 text-primary-700 dark:text-primary-300">{language === 'ar' ? 'أكثر من 4,800+ سؤال وحالة إكلينيكية' : '4,800+ Clinical Cases'}</td>
+                <td className="py-3 px-4 text-center font-bold text-teal-600 dark:text-teal-400">{language === 'ar' ? 'أكثر من 1,200+ سؤال للفرقة' : '1,200+ Year Questions'}</td>
               </tr>
               <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                 <td className="py-3 px-4 sm:px-6 font-semibold">{language === 'ar' ? 'وضع التدريب مع الشروحات التفصيلية' : 'Practice Mode with Detailed Rationales'}</td>

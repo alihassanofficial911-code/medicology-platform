@@ -28,7 +28,7 @@ const tajawal = Tajawal({
 export const metadata: Metadata = {
   title: 'بنك أسئلة الطب | Med Question Bank Egypt',
   description:
-    'بنك أسئلة تدريبية لطلاب كليات الطب البشري في مصر. 16 مادة شاملة وأكثر من 3,200 سؤال تدريبي مع تتبع مستمر للأداء.',
+    'بنك أسئلة تدريبية لطلاب كليات الطب البشري في مصر. 16 مادة شاملة وأكثر من 4,800 سؤال تدريبي مع تتبع مستمر للأداء.',
   keywords: ['طب', 'أسئلة طبية', 'بنك أسئلة الطب', 'امتحانات طب مصر', 'MCQ', 'أسئلة تدريبية طبية'],
   authors: [{ name: 'بنك أسئلة الطب' }],
   openGraph: {
@@ -61,7 +61,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable} ${tajawal.variable} font-sans`} suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={`dark ${cairo.variable} ${tajawal.variable} font-sans`} suppressHydrationWarning>
       <head>
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#0d9488" />
@@ -79,13 +79,16 @@ export default function RootLayout({
               (function() {
                 try {
                   var storedTheme = localStorage.getItem('theme');
-                  if (storedTheme === 'dark' || (!storedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                  if (storedTheme === 'light') {
+                    document.documentElement.classList.remove('dark');
+                  } else {
                     document.documentElement.classList.add('dark');
                   }
                   var storedLang = localStorage.getItem('med-lang');
                   if (storedLang === 'en') {
                     document.documentElement.setAttribute('lang', 'en');
                     document.documentElement.setAttribute('dir', 'ltr');
+                    document.title = 'Med Question Bank Egypt';
                   }
                   if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
                     window.addEventListener('load', function() {

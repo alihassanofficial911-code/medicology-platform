@@ -79,13 +79,39 @@ export default function ResultsPage() {
   };
 
   const handleRetryWrong = () => {
-    const wrongIds = results.questionResults
-      .filter((qr) => !qr.isCorrect)
-      .map((qr) => qr.questionId);
-    if (wrongIds.length === 0) return;
+    const wrongQuestionResults = results.questionResults.filter(
+      (qr) => !qr.isCorrect && qr.userAnswer !== null
+    );
+    if (wrongQuestionResults.length === 0) return;
+
+    // Filter actual question objects that were answered incorrectly in this session
+    const wrongQuestions = questions.filter((q) =>
+      wrongQuestionResults.some((w) => w.questionId === q.id)
+    );
+
+    if (wrongQuestions.length === 0) return;
+
+    // Save to mistakes storage as well
+    const mistakes = getFromStorage<string[]>('mistakes', []);
+    const newMistakeIds = wrongQuestions.map((q) => q.id);
+    const updatedMistakes = Array.from(new Set([...newMistakeIds, ...mistakes]));
+    saveToStorage('mistakes', updatedMistakes);
+
+    // Start a new practice session with the wrong questions immediately
     resetQuiz();
-    // Navigate to quiz setup with wrong questions
-    router.push(`/quiz?subject=${session.subjectId}&mode=practice`);
+    const started = startQuiz(
+      {
+        mode: 'practice',
+        subjectId: session.subjectId,
+        subjectNameAr: session.subjectNameAr,
+        questionCount: wrongQuestions.length,
+      },
+      wrongQuestions
+    );
+
+    if (started) {
+      router.push('/quiz/session');
+    }
   };
 
   const subjectObj = subjects.find((s) => s.id === session?.subjectId);
@@ -188,8 +214,8 @@ export default function ResultsPage() {
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                 {language === 'ar'
-                  ? 'اشترك الآن لفتح بنك الأسئلة بالكامل: 200 سؤال مصنف بالأبواب مع الشروحات السريرية، وسجل الأخطاء، وامتحانات الفاينال.'
-                  : 'Upgrade now to unlock all 200 questions with clinical rationales, spaced repetition mistakes log, and full timed mock exams.'}
+                  ? 'اشترك الآن لفتح بنك الأسئلة بالكامل: أكثر من 300+ سؤال وحالة إكلينيكية مصنفة بالأبواب مع الشروحات السريرية، وسجل الأخطاء، وامتحانات الفاينال.'
+                  : 'Upgrade now to unlock over 300+ clinical questions with rationales, spaced repetition mistakes log, and full timed mock exams.'}
               </p>
             </div>
           </div>
@@ -211,31 +237,41 @@ export default function ResultsPage() {
         </div>
       )}
 
+      {/* Prominent Retry Wrong Questions CTA if there are mistakes */}
+      {results.wrongAnswers > 0 && (
+        <div className="mb-6">
+          <button
+            onClick={handleRetryWrong}
+            className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 hover:from-red-700 hover:to-rose-700 text-white font-bold text-base shadow-lg shadow-red-600/25 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.01] active:scale-[0.99]"
+          >
+            <RotateCcw className="w-5 h-5" />
+            <span>
+              {language === 'ar'
+                ? `🔁 إعادة اختبار الأسئلة الخاطئة فقط (${results.wrongAnswers} سؤال)`
+                : `🔁 Retake Missed Questions Only (${results.wrongAnswers} Qs)`}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Action Buttons */}
       <div className="grid grid-cols-2 gap-3 mb-8">
         <Link
           href="/quiz"
           onClick={() => resetQuiz()}
-          className="btn-primary text-center py-3 text-sm flex items-center justify-center gap-1"
+          className="btn-primary text-center py-3 text-sm flex items-center justify-center gap-1 font-bold"
         >
           <RotateCcw className="w-4 h-4" />
           {language === 'ar' ? 'امتحان جديد' : 'New Quiz'}
         </Link>
-        <button onClick={handleShare} className="btn-secondary py-3 text-sm flex items-center justify-center gap-1">
+        <button onClick={handleShare} className="btn-secondary py-3 text-sm flex items-center justify-center gap-1 font-bold">
           <Share2 className="w-4 h-4" />
           {language === 'ar' ? 'مشاركة النتيجة' : 'Share Result'}
         </button>
-        {results.wrongAnswers > 0 && (
-          <button onClick={handleRetryWrong} className="btn-ghost col-span-2 py-3 text-sm text-red-500">
-            {language === 'ar'
-              ? `🔄 تدريب على الأسئلة الخطأ (${results.wrongAnswers} سؤال)`
-              : `🔄 Review Missed Questions (${results.wrongAnswers} Qs)`}
-          </button>
-        )}
         <Link
           href={`/subjects/${session.subjectId}`}
           onClick={() => resetQuiz()}
-          className="btn-ghost col-span-2 py-3 text-sm flex items-center justify-center gap-1"
+          className="btn-ghost col-span-2 py-3 text-sm flex items-center justify-center gap-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
         >
           <ArrowRight className="w-4 h-4" />
           {language === 'ar' ? 'العودة للمادة' : 'Back to Subject'}

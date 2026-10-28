@@ -25,6 +25,14 @@ const nextConfig = {
   images: {
     domains: ['localhost', 'i.ytimg.com'],
   },
+  async rewrites() {
+    return [
+      {
+        source: '/uploads/:path*',
+        destination: '/api/uploads/:path*',
+      },
+    ];
+  },
   async headers() {
     return [
       {

@@ -156,6 +156,8 @@ export async function POST(request: NextRequest) {
       correctAnswer: result.correctAnswer,
       explanation: result.explanation,
       reference: result.reference,
+      mnemonic: result.mnemonic,
+      source: result.source,
       isAlreadySolved: result.isAlreadySolved,
       suspiciousActivityFlag: isSuspicious,
     });

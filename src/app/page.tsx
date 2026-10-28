@@ -21,37 +21,41 @@ import AcademicTrustSection from '@/components/home/AcademicTrustSection';
 export default function HomePage() {
   const { language, t } = useLanguage();
   const { questions, subjects } = useContent();
-  const totalQuestions = 3200;
+  const totalQuestions = 4800;
   const totalSubjects = subjects.length;
   const totalYears = 6;
 
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-bl from-primary-600 via-primary-700 to-teal-800 text-white">
-        <div className="absolute inset-0 opacity-10">
+      <section className="relative overflow-hidden bg-gradient-to-b from-teal-50/70 via-white to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-slate-900 dark:text-white border-b border-slate-200/80 dark:border-slate-800">
+        <div className="absolute inset-0 opacity-5 dark:opacity-10 pointer-events-none">
           <div className="absolute top-10 right-10 text-9xl">🏥</div>
           <div className="absolute bottom-10 left-10 text-8xl">🩺</div>
           <div className="absolute top-1/2 left-1/2 text-7xl transform -translate-x-1/2 -translate-y-1/2">💊</div>
         </div>
         <div className="relative max-w-6xl mx-auto px-4 py-16 md:py-24 text-center">
           <div className="animate-fade-in-up">
-            <h1 className="text-4xl md:text-6xl font-extrabold mb-4">
-              {t('home.hero.title', '🏥 بنك أسئلة الطب')}
+            <h1 className="text-4xl md:text-6xl font-black mb-4 text-slate-900 dark:text-white tracking-tight">
+              {language === 'ar' ? '🏥 بنك أسئلة الطب البشري الأقوى' : '🏥 Advanced Medical Question Bank'}
             </h1>
-            <p className="text-xl md:text-2xl font-light mb-3 text-primary-100">
-              {language === 'ar' ? 'بنك أسئلة تدريبية لطلاب كليات الطب في مصر' : 'Practice Question Bank for Egyptian Medical Students'}
+            <p className="text-xl md:text-2xl font-bold mb-3 text-teal-700 dark:text-teal-400">
+              {language === 'ar'
+                ? 'ذاكر بذكاء بطريقة الحالات الإكلينيكية (USMLE & EMLE Style) واضمن الامتياز'
+                : 'Study Smart with Clinical Case Vignettes (USMLE & EMLE Style)'}
             </p>
-            <p className="text-base md:text-lg text-primary-200 max-w-2xl mx-auto mb-8">
-              {t('home.hero.desc', 'تدرّب على أسئلة MCQ بنفس نظام الامتحانات، تابع مستواك، وحسّن أداءك مادة بمادة')}
+            <p className="text-base md:text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto mb-8 leading-relaxed font-medium">
+              {language === 'ar'
+                ? 'أكثر من 4,800+ سؤال وحالة إكلينيكية شاملة مع شروحات سريرية عميقة، تظليل العلامات المفتاحية (Key Clues)، ووسائل التذكر السريع (Mnemonics) لتتفوق في امتحانات البلوك والفاينال ومزاولة المهنة.'
+                : 'Over 4,800+ high-yield clinical vignettes with differential diagnosis breakdowns, key clues highlighting, and mnemonics for semester blocks, finals, and licensing exams.'}
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link href="/subjects" className="btn-primary text-lg px-8 py-4 inline-block text-center font-bold">
+              <Link href="/subjects" className="bg-teal-600 hover:bg-teal-700 text-white text-lg px-8 py-4 rounded-xl inline-block text-center font-bold shadow-lg shadow-teal-600/25 transition-all">
                 {t('home.hero.start', 'ابدأ التدريب الآن 🚀')}
               </Link>
               <Link
                 href="/login"
-                className="border-2 border-teal-200 text-teal-950 bg-teal-50 hover:bg-teal-100 dark:bg-slate-800 dark:text-teal-300 dark:border-teal-500 font-bold text-lg px-8 py-4 rounded-xl inline-block text-center transition-all shadow-md"
+                className="bg-teal-600/10 border-2 border-teal-600 text-teal-800 dark:text-teal-300 font-bold text-lg px-8 py-4 rounded-xl inline-block text-center transition-all shadow-sm hover:bg-teal-600/20"
               >
                 {t('home.hero.login', 'سجّل حسابك')}
               </Link>
@@ -61,16 +65,16 @@ export default function HomePage() {
           {/* Stats Counters */}
           <div className="grid grid-cols-3 gap-4 mt-12 max-w-lg mx-auto">
             <div className="text-center">
-              <div className="text-3xl md:text-4xl font-extrabold">{totalQuestions}+</div>
-              <div className="text-sm text-primary-200">{language === 'ar' ? 'سؤال تدريبي' : 'Questions'}</div>
+              <div className="text-3xl md:text-4xl font-extrabold text-teal-700 dark:text-teal-300">+4,800</div>
+              <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-bold">{language === 'ar' ? 'سؤال وحالة إكلينيكية' : 'Clinical Questions'}</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl md:text-4xl font-extrabold">{totalSubjects}</div>
-              <div className="text-sm text-primary-200">{language === 'ar' ? 'مادة دراسية' : 'Subjects'}</div>
+              <div className="text-3xl md:text-4xl font-extrabold text-teal-700 dark:text-teal-300">16</div>
+              <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-bold">{language === 'ar' ? 'مادة طبية شاملة' : 'Medical Subjects'}</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl md:text-4xl font-extrabold">{totalYears}</div>
-              <div className="text-sm text-primary-200">{language === 'ar' ? 'سنوات دراسية' : 'Academic Years'}</div>
+              <div className="text-3xl md:text-4xl font-extrabold text-teal-700 dark:text-teal-300">94</div>
+              <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-bold">{language === 'ar' ? 'فصلاً وباباً دراسياً' : 'Curriculum Chapters'}</div>
             </div>
           </div>
         </div>
@@ -183,8 +187,8 @@ export default function HomePage() {
                 </h3>
                 <p className="text-xs text-slate-500 mb-4">
                   {language === 'ar'
-                    ? 'اختر أي مادة منفردة بالكامل مع كل فصولها وأسئلتها لمدة 90 يوم.'
-                    : 'Full access to any single subject with all chapters & questions for 90 days.'}
+                    ? 'اختر أي مادة منفردة بالكامل مع أكثر من 300+ سؤال وحالة إكلينيكية وشروحات تفصيلية لمدة 90 يوم.'
+                    : 'Full access to any single subject with 300+ clinical questions & rationales for 90 days.'}
                 </p>
                 <div className="text-3xl font-black text-slate-900 dark:text-white mb-4">
                   59 <span className="text-sm font-bold text-slate-500">{language === 'ar' ? 'ج.م / مادة' : 'EGP / subject'}</span>
@@ -208,8 +212,8 @@ export default function HomePage() {
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mb-4">
                   {language === 'ar'
-                    ? 'وصول غير محدود لجميع المواد والسنوات مع امتحانات لا محدودة.'
-                    : 'Unlimited access to all subjects, modules, and custom exam simulations.'}
+                    ? 'وصول غير محدود لأكثر من 4,800+ سؤال وحالة إكلينيكية لجميع الفرق ومحاكاة كاملة للامتحانات.'
+                    : 'Unlimited access to all 4,800+ clinical cases, all subjects, and exam simulations.'}
                 </p>
                 <div className="text-3xl font-black text-primary-600 dark:text-primary-400 mb-4">
                   149 <span className="text-sm font-bold text-slate-500">{language === 'ar' ? 'ج.م / شهر' : 'EGP / month'}</span>
@@ -230,8 +234,8 @@ export default function HomePage() {
                 </h3>
                 <p className="text-xs text-slate-500 mb-4">
                   {language === 'ar'
-                    ? 'جميع مواد فرقتك الدراسية مفعلة طوال 365 يوماً مع مراجعات الفاينال.'
-                    : 'All courses in your academic year unlocked for 365 days with final exam reviews.'}
+                    ? 'جميع مواد فرقتك الدراسية مفعلة طوال 365 يوماً مع مراجعات الميدتيرم والفاينال والزمالة.'
+                    : 'All courses in your academic year unlocked for 365 days with midterm, final, and board reviews.'}
                 </p>
                 <div className="text-3xl font-black text-slate-900 dark:text-white mb-4">
                   499 <span className="text-sm font-bold text-slate-500">{language === 'ar' ? 'ج.م / سنة' : 'EGP / year'}</span>

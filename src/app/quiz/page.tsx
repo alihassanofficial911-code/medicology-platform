@@ -42,8 +42,8 @@ function QuizSetupForm() {
 
   const availableQuestions = useMemo(() => {
     if (!selectedSubject) return 0;
-    // Each of the 16 medical subjects has 200 questions
-    return 200;
+    // Each of the 16 medical subjects has 300 questions (4,800 questions total)
+    return 300;
   }, [selectedSubject]);
 
   const effectiveQuestionCount = useMemo(() => {
@@ -122,7 +122,31 @@ function QuizSetupForm() {
     }
   };
 
-  // Auto-start if all params provided
+  // Sync state reactively when search params change (e.g. navigation from subject page)
+  useEffect(() => {
+    if (paramSubject) {
+      setSelectedSubject(paramSubject);
+    }
+    if (paramChapter) {
+      setSelectedChapters([paramChapter]);
+    } else if (paramChapters) {
+      setSelectedChapters(paramChapters.split(','));
+    }
+    if (paramMode) {
+      setMode(paramMode);
+    }
+    if (paramDifficulty && paramDifficulty !== 'all') {
+      setDifficulty(paramDifficulty);
+    }
+    if (paramCount) {
+      setQuestionCount(paramCount);
+    }
+    if (paramTime) {
+      setTimeLimit(paramTime);
+    }
+  }, [paramSubject, paramChapter, paramChapters, paramMode, paramDifficulty, paramCount, paramTime]);
+
+  // Auto-start if autostart param is true
   useEffect(() => {
     if (paramSubject && searchParams.get('autostart') === 'true') {
       handleStart();

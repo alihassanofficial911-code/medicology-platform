@@ -55,48 +55,114 @@ import { getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel } from '@/
 import { universities } from '@/lib/sample-data';
 import { getAllQuestionReports, updateReportStatus } from '@/lib/question-interactions';
 import { getStoredTestimonials, saveTestimonials } from '@/lib/data/testimonials';
+import MarkdownNotesViewer from '@/components/video/MarkdownNotesViewer';
+import { useLanguage } from '@/context/LanguageContext';
+
+function AdminDirectLoginForm({ login }: { login: (email: string, pass: string, override?: boolean) => Promise<any> }) {
+  const { language } = useLanguage();
+  const isAr = language === 'ar';
+  const [email, setEmail] = useState('alihassanofficial911@gmail.com');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const res = await login(email, password, true);
+      if (!res.success) {
+        setError(res.error || res.message || 'بيانات الدخول غير صحيحة');
+      } else {
+        window.location.reload();
+      }
+    } catch (err: any) {
+      setError(err.message || 'حدث خطأ في الاتصال بالخادم');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-4 bg-slate-950 text-white" dir={isAr ? 'rtl' : 'ltr'}>
+      <div className="max-w-md w-full bg-slate-900 p-8 rounded-3xl border border-slate-800 shadow-2xl relative">
+        <div className="w-16 h-16 bg-primary-600/20 text-primary-400 border border-primary-500/30 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl font-bold shadow-lg">
+          <Shield className="w-8 h-8 text-primary-400" />
+        </div>
+        <h1 className="text-xl font-bold text-center mb-1">
+          {isAr ? '🔐 لوحة تحكم وإدارة المنصة (Admin)' : '🔐 Platform Admin Dashboard'}
+        </h1>
+        <p className="text-xs text-slate-400 text-center mb-6">
+          {isAr
+            ? 'يرجى تسجيل الدخول بحساب المسؤول المعتمد لإدارة الفيديوهات والملفات وبنك الأسئلة'
+            : 'Please log in with the authorized admin credentials to manage lectures, study files, and question bank'}
+        </p>
+
+        {error && (
+          <div className="p-3 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs mb-4">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4 text-xs sm:text-sm">
+          <div>
+            <label className="block text-slate-300 font-semibold mb-1">
+              {isAr ? 'البريد الإلكتروني للأدمن:' : 'Admin Email:'}
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-mono"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-semibold mb-1">
+              {isAr ? 'كلمة المرور:' : 'Password:'}
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs"
+              required
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3 rounded-xl bg-primary-600 hover:bg-primary-500 text-white font-bold text-xs sm:text-sm transition-all shadow-lg flex items-center justify-center gap-2"
+          >
+            {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+            <span>{isAr ? (loading ? 'جاري التحقق...' : 'تسجيل الدخول إلى لوحة التحكم') : (loading ? 'Authenticating...' : 'Sign In to Admin Panel')}</span>
+          </button>
+        </form>
+
+        <div className="mt-6 text-center">
+          <Link href="/" className="text-xs text-slate-500 hover:text-slate-300 transition-colors">
+            {isAr ? 'العودة إلى الصفحة الرئيسية للموقع ←' : '← Back to Website Home'}
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminPage() {
-  const { user, logout, isLoading } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const { user, login, logout, isLoading } = useAuth();
+  const { language } = useLanguage();
+  const isAr = language === 'ar';
+  const isAdmin = user?.role === 'admin' || user?.email === 'alihassanofficial911@gmail.com';
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<
     'overview' | 'plans' | 'subscriptions' | 'codes' | 'content' | 'reports' | 'testimonials' | 'payments' | 'security' | 'refunds' | 'audit' | 'videos'
   >('overview');
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-900 text-white" dir="rtl">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-slate-400">جارٍ التحقق من الصلاحيات الإدارية...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!user || user.role !== 'admin') {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-900 text-white" dir="rtl">
-        <div className="max-w-md w-full bg-slate-800 p-8 rounded-2xl border border-red-500/30 text-center">
-          <div className="w-16 h-16 bg-red-500/20 text-red-400 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
-            403
-          </div>
-          <h1 className="text-xl font-bold mb-2">غير مصرح: لوحة الإدارة (403 Forbidden)</h1>
-          <p className="text-sm text-slate-400 mb-6">
-            هذه المنطقة مخصصة لإدارة المنصة فقط. يتطلب الوصول حساب مسؤول نشط مع الصلاحيات المناسبة.
-          </p>
-          <Link
-            href="/"
-            className="inline-block px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs font-bold transition-all"
-          >
-            العودة للرئيسية
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   // Video Lectures Management State
   const [adminVideos, setAdminVideos] = useState<Video[]>([]);
@@ -106,9 +172,37 @@ export default function AdminPage() {
   const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [videoFormError, setVideoFormError] = useState('');
   const [videoFormSaving, setVideoFormSaving] = useState(false);
-  const [videoForm, setVideoForm] = useState({
-    urlOrId: '',
-    provider: 'youtube' as 'youtube' | 'bunny' | 'cloudflare',
+  const [videoModalTab, setVideoModalTab] = useState<'source' | 'chapters' | 'notes' | 'files' | 'quiz'>('source');
+  const [videoSourceMode, setVideoSourceMode] = useState<'interactive' | 'file' | 'url'>('interactive');
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [videoNotesPreview, setVideoNotesPreview] = useState(false);
+
+  const [videoForm, setVideoForm] = useState<{
+    urlOrId: string;
+    provider: 'interactive' | 'file' | 'url' | 'youtube' | 'bunny' | 'cloudflare';
+    titleAr: string;
+    titleEn: string;
+    subjectId: string;
+    chapterId: string;
+    descriptionAr: string;
+    descriptionEn: string;
+    durationMinutes: number;
+    isFreePreview: boolean;
+    isPublished: boolean;
+    isPlaceholder: boolean;
+    transcriptAr: string;
+    transcriptEn: string;
+    thumbnailUrl: string;
+    displayOrder: number;
+    linkedQuestionIds: string[];
+    timestamps: { time: string; seconds: number; title: string; bullets?: string[]; examPearl?: string }[];
+    lectureNotes: string;
+    attachments: { id: string; title: string; type: string; url?: string; size?: string; description?: string }[];
+    quickQuestions: { id?: string; questionText: string; options: string[]; correctOption: number; explanation: string }[];
+  }>({
+    urlOrId: 'interactive_slides',
+    provider: 'interactive',
     titleAr: '',
     titleEn: '',
     subjectId: 'anatomy',
@@ -123,8 +217,54 @@ export default function AdminPage() {
     transcriptEn: '',
     thumbnailUrl: '',
     displayOrder: 1,
-    linkedQuestionIds: [] as string[],
+    linkedQuestionIds: [],
+    timestamps: [],
+    lectureNotes: '',
+    attachments: [],
+    quickQuestions: [],
   });
+
+  // Admin Password Management State
+  const [adminNewPassword, setAdminNewPassword] = useState('');
+  const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
+  const [adminPasswordMsg, setAdminPasswordMsg] = useState<{ text: string; error: boolean } | null>(null);
+  const [adminPasswordLoading, setAdminPasswordLoading] = useState(false);
+
+  const handleAdminChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminNewPassword) {
+      setAdminPasswordMsg({ text: 'يرجى إدخال كلمة المرور الجديدة', error: true });
+      return;
+    }
+    if (adminNewPassword !== adminConfirmPassword) {
+      setAdminPasswordMsg({ text: 'كلمتا المرور غير متطابقتين', error: true });
+      return;
+    }
+    try {
+      setAdminPasswordLoading(true);
+      setAdminPasswordMsg(null);
+      const res = await fetch('/api/admin/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          newPassword: adminNewPassword,
+          confirmPassword: adminConfirmPassword,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setAdminPasswordMsg({ text: 'تم تحديث وتأمين كلمة مرور حساب المدير بنجاح!', error: false });
+        setAdminNewPassword('');
+        setAdminConfirmPassword('');
+      } else {
+        setAdminPasswordMsg({ text: data.error || 'فشل تحديث كلمة المرور', error: true });
+      }
+    } catch (err) {
+      setAdminPasswordMsg({ text: 'فشل الاتصال بالخادم', error: true });
+    } finally {
+      setAdminPasswordLoading(false);
+    }
+  };
 
   const fetchAdminVideos = async () => {
     try {
@@ -143,12 +283,128 @@ export default function AdminPage() {
     }
   };
 
+  const handleClearAllVideos = async () => {
+    if (!window.confirm('⚠️ تحذير إداري: هل أنت متأكد من تفريغ وحذف جميع المحاضرات الحالية من الموقع؟ يمكنك بعدها رفع وإضافة فيديوهاتك الخاصة.')) {
+      return;
+    }
+    try {
+      setAdminVideosLoading(true);
+      const res = await fetch('/api/admin/videos?action=clear_all', { method: 'DELETE' });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setAdminVideos([]);
+        alert('تم تفريغ وحذف كافة المحاضرات بنجاح!');
+      } else {
+        alert(data.error || 'تعذر تفريغ المحاضرات');
+      }
+    } catch (e) {
+      alert('فشل الاتصال بالخادم');
+    } finally {
+      setAdminVideosLoading(false);
+    }
+  };
+
+  const handleResetDefaultVideos = async () => {
+    if (!window.confirm('هل تريد استعادة قائمة المحاضرات الافتراضية (56 محاضرة سريرية مجهزة)؟')) {
+      return;
+    }
+    try {
+      setAdminVideosLoading(true);
+      const res = await fetch('/api/admin/videos?action=reset_defaults', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset_defaults' }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setAdminVideos(data.videos || []);
+        alert('تم استعادة المحاضرات الافتراضية بنجاح!');
+      } else {
+        alert(data.error || 'فشل استعادة المحاضرات');
+      }
+    } catch (e) {
+      alert('فشل الاتصال بالخادم');
+    } finally {
+      setAdminVideosLoading(false);
+    }
+  };
+
+  const handleVideoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsUploadingVideo(true);
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'video');
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setVideoForm((prev) => ({
+          ...prev,
+          urlOrId: data.file.url,
+          provider: 'file',
+          durationMinutes: prev.durationMinutes || 15,
+        }));
+        alert(`تم رفع ملف الفيديو بنجاح! (${data.file.size})`);
+      } else {
+        alert(data.error || 'فشل رفع ملف الفيديو');
+      }
+    } catch (err) {
+      alert('حدث خطأ أثناء رفع الفيديو');
+    } finally {
+      setIsUploadingVideo(false);
+    }
+  };
+
+  const handleAttachmentFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsUploadingAttachment(true);
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('type', 'attachment');
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const newAtt = {
+          id: `att_${Date.now()}`,
+          title: file.name.replace(/\.[^/.]+$/, ''),
+          type: file.type.includes('pdf') ? 'pdf' : file.type.includes('image') ? 'image' : 'document',
+          url: data.file.url,
+          size: data.file.size,
+          description: `ملف مرفق: ${file.name}`,
+        };
+        setVideoForm((prev) => ({
+          ...prev,
+          attachments: [...(prev.attachments || []), newAtt],
+        }));
+        alert(`تم رفع الملف المرفق بنجاح: ${file.name}`);
+      } else {
+        alert(data.error || 'فشل رفع المرفق');
+      }
+    } catch (err) {
+      alert('حدث خطأ أثناء رفع المرفق');
+    } finally {
+      setIsUploadingAttachment(false);
+    }
+  };
+
   const openCreateVideoModal = () => {
     setEditingVideoId(null);
     setVideoFormError('');
+    setVideoModalTab('source');
+    setVideoSourceMode('interactive');
     setVideoForm({
-      urlOrId: '',
-      provider: 'youtube',
+      urlOrId: 'interactive_slides',
+      provider: 'interactive',
       titleAr: '',
       titleEn: '',
       subjectId: 'anatomy',
@@ -157,30 +413,53 @@ export default function AdminPage() {
       descriptionEn: '',
       durationMinutes: 15,
       isFreePreview: false,
-      isPublished: false,
+      isPublished: true,
       isPlaceholder: false,
       transcriptAr: '',
       transcriptEn: '',
       thumbnailUrl: '',
       displayOrder: adminVideos.length + 1,
       linkedQuestionIds: [],
+      timestamps: [
+        {
+          time: '00:00',
+          seconds: 0,
+          title: 'المقدمة والأهداف السريرية',
+          bullets: ['نظرة عامة على المحاضرة', 'الأهداف التعليمية والسريرية'],
+          examPearl: 'احرص على مراجعة هذا الفصل قبل الامتحان',
+        },
+      ],
+      lectureNotes: '# الملخص السريري المكثف\n\n### المحاور الرئيسية\n- محور 1: التشخيص والتطبيق السريري\n- محور 2: الخطة العلاجية الدوائية\n\n🎯 **درة الامتحان السريرية (High-Yield Pearl):**\nركز على العلامات الفارقة والتشخيص التفريقي.\n',
+      attachments: [],
+      quickQuestions: [
+        {
+          id: 'q1',
+          questionText: 'سؤال استرجاعي تطبيقي رقم 1 على المحاضرة:',
+          options: ['الخيار الأول (الصحيح)', 'الخيار الثاني', 'الخيار الثالث', 'الخيار الرابع'],
+          correctOption: 0,
+          explanation: 'الشرح السريري المدعم للأدلة الطبية.',
+        },
+      ],
     });
     setIsVideoModalOpen(true);
   };
 
-  const openEditVideoModal = (v: Video) => {
+  const openEditVideoModal = (v: any) => {
     setEditingVideoId(v.id);
     setVideoFormError('');
+    setVideoModalTab('source');
+    const sourceMode = v.provider === 'file' ? 'file' : v.provider === 'interactive' ? 'interactive' : 'url';
+    setVideoSourceMode(sourceMode);
     setVideoForm({
-      urlOrId: v.providerVideoId,
-      provider: v.provider,
-      titleAr: v.titleAr,
-      titleEn: v.titleEn,
-      subjectId: v.subjectId,
+      urlOrId: v.providerVideoId || '',
+      provider: v.provider || 'interactive',
+      titleAr: v.titleAr || '',
+      titleEn: v.titleEn || '',
+      subjectId: v.subjectId || 'anatomy',
       chapterId: v.chapterId || '',
       descriptionAr: v.descriptionAr || '',
       descriptionEn: v.descriptionEn || '',
-      durationMinutes: Math.ceil(v.durationSeconds / 60) || 10,
+      durationMinutes: Math.ceil((v.durationSeconds || 900) / 60) || 15,
       isFreePreview: Boolean(v.isFreePreview),
       isPublished: Boolean(v.isPublished),
       isPlaceholder: Boolean(v.isPlaceholder),
@@ -189,6 +468,12 @@ export default function AdminPage() {
       thumbnailUrl: v.thumbnailUrl || '',
       displayOrder: v.displayOrder || 1,
       linkedQuestionIds: v.linkedQuestionIds || [],
+      timestamps: Array.isArray(v.timestamps) && v.timestamps.length > 0 ? v.timestamps : [
+        { time: '00:00', seconds: 0, title: 'المقدمة والأهداف السريرية', bullets: ['نظرة عامة'], examPearl: '' }
+      ],
+      lectureNotes: v.lectureNotes || '',
+      attachments: Array.isArray(v.attachments) ? v.attachments : [],
+      quickQuestions: Array.isArray(v.quickQuestions) ? v.quickQuestions : [],
     });
     setIsVideoModalOpen(true);
   };
@@ -199,43 +484,47 @@ export default function AdminPage() {
 
     if (!videoForm.titleAr.trim() || !videoForm.titleEn.trim()) {
       setVideoFormError('يرجى إدخال عنوان المحاضرة باللغتين العربية والإنجليزية');
+      setVideoModalTab('source');
       return;
     }
 
-    if (!videoForm.urlOrId.trim()) {
-      setVideoFormError('يرجى إدخال رابط يوتيوب أو المعرّف المكوّن من 11 خانة');
-      return;
-    }
+    let finalProvider = videoForm.provider;
+    let finalUrlOrId = videoForm.urlOrId;
 
-    const adapter = getVideoProvider(videoForm.provider);
-    const extractedId = adapter.extractVideoId(videoForm.urlOrId);
-
-    if (!extractedId || !adapter.isValidVideoId(extractedId)) {
-      setVideoFormError('معرّف يوتيوب غير صالح. يجب أن يتكون المعرّف من 11 خانة تماماً.');
-      return;
-    }
-
-    if (videoForm.provider === 'youtube' && BANNED_TEST_VIDEO_IDS.has(extractedId)) {
-      setVideoFormError('لا يمكن استخدام معرّفات الفيديوهات التجريبية الشهيرة. يرجى إدخال معرّف فيديو حقيقي خاص بالأكاديمية.');
-      return;
-    }
-
-    if (videoForm.isPublished && videoForm.isPlaceholder) {
-      setVideoFormError('لا يمكن نشر فيديو مؤشر كـ (فيديو نائب - Placeholder) للطلاب.');
-      return;
+    if (videoSourceMode === 'interactive') {
+      finalProvider = 'interactive';
+      finalUrlOrId = 'interactive_slides';
+    } else if (videoSourceMode === 'file') {
+      finalProvider = 'file';
+      if (!finalUrlOrId) {
+        setVideoFormError('يرجى رفع ملف الفيديو أولاً من جهازك');
+        setVideoModalTab('source');
+        return;
+      }
+    } else if (videoSourceMode === 'url') {
+      if (!finalUrlOrId) {
+        setVideoFormError('يرجى إدخال رابط الفيديو المباشر أو رابط يوتيوب');
+        setVideoModalTab('source');
+        return;
+      }
+      if (finalUrlOrId.includes('youtube.com') || finalUrlOrId.includes('youtu.be')) {
+        finalProvider = 'youtube';
+      } else {
+        finalProvider = 'url';
+      }
     }
 
     try {
       setVideoFormSaving(true);
       const payload = {
-        urlOrId: videoForm.urlOrId,
-        provider: videoForm.provider,
-        titleAr: videoForm.titleAr,
-        titleEn: videoForm.titleEn,
+        urlOrId: finalUrlOrId,
+        provider: finalProvider,
+        titleAr: videoForm.titleAr.trim(),
+        titleEn: videoForm.titleEn.trim(),
         subjectId: videoForm.subjectId,
         chapterId: videoForm.chapterId || undefined,
-        descriptionAr: videoForm.descriptionAr || undefined,
-        descriptionEn: videoForm.descriptionEn || undefined,
+        descriptionAr: videoForm.descriptionAr?.trim() || undefined,
+        descriptionEn: videoForm.descriptionEn?.trim() || undefined,
         durationSeconds: (Number(videoForm.durationMinutes) || 1) * 60,
         isFreePreview: videoForm.isFreePreview,
         isPublished: videoForm.isPublished,
@@ -245,6 +534,10 @@ export default function AdminPage() {
         thumbnailUrl: videoForm.thumbnailUrl || undefined,
         displayOrder: Number(videoForm.displayOrder) || 1,
         linkedQuestionIds: videoForm.linkedQuestionIds,
+        timestamps: videoForm.timestamps,
+        lectureNotes: videoForm.lectureNotes,
+        attachments: videoForm.attachments,
+        quickQuestions: videoForm.quickQuestions,
       };
 
       const url = editingVideoId ? `/api/admin/videos/${editingVideoId}` : '/api/admin/videos';
@@ -264,6 +557,7 @@ export default function AdminPage() {
 
       setIsVideoModalOpen(false);
       await fetchAdminVideos();
+      alert('تم حفظ المحاضرة وجميع ملفاتها وملخصاتها بنجاح!');
     } catch (err: any) {
       console.error(err);
       setVideoFormError('فشل الاتصال بالخادم لحفظ المحاضرة');
@@ -768,15 +1062,15 @@ export default function AdminPage() {
   const getReasonLabel = (reason: string) => {
     switch (reason) {
       case 'incorrect_answer':
-        return 'الإجابة المحددة غير دقيقة';
+        return isAr ? 'الإجابة المحددة غير دقيقة' : 'Incorrect marked answer';
       case 'scientific_typo':
-        return 'خطأ علمي أو لغوي';
+        return isAr ? 'خطأ علمي أو لغوي' : 'Scientific or typo error';
       case 'outdated_reference':
-        return 'تحديث مرجع أو Guidelines';
+        return isAr ? 'تحديث مرجع أو Guidelines' : 'Outdated reference / guidelines';
       case 'missing_explanation':
-        return 'الشرح الطبي يحتاج تفصيل';
+        return isAr ? 'الشرح الطبي يحتاج تفصيل' : 'Explanation needs detail';
       default:
-        return 'ملاحظة عامة على السؤال';
+        return isAr ? 'ملاحظة عامة على السؤال' : 'General question feedback';
     }
   };
 
@@ -1223,23 +1517,44 @@ export default function AdminPage() {
     setImportCsvText('');
   };
 
-  // Strict Admin Role Verification: Non-admins receive 403 Access Denied screen (No password form)
-  if (!user || user.role !== 'admin') {
+  // Authentication and Loading Guards (evaluated after all React hooks have run)
+  if (isLoading) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center px-4 py-16">
+      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-900 text-white" dir={isAr ? 'rtl' : 'ltr'}>
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-slate-400">
+            {isAr ? 'جارٍ التحقق من الصلاحيات الإدارية...' : 'Verifying administrative permissions...'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AdminDirectLoginForm login={login} />;
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center px-4 py-16" dir={isAr ? 'rtl' : 'ltr'}>
         <div className="card p-8 text-center max-w-md w-full border-2 border-red-200 dark:border-red-900/40 rounded-3xl shadow-xl bg-white dark:bg-slate-900">
           <div className="w-16 h-16 rounded-2xl bg-red-100 dark:bg-red-900/40 text-red-600 flex items-center justify-center mx-auto mb-4">
             <Lock className="w-8 h-8" />
           </div>
           <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 border border-red-200 dark:border-red-800 mb-3 inline-block">
-            403 Forbidden - غير مصرح
+            {isAr ? '403 Forbidden - غير مصرح' : '403 Forbidden - Unauthorized'}
           </span>
-          <h1 className="text-2xl font-black mb-2 text-slate-900 dark:text-white">منطقة إدارية محمية</h1>
+          <h1 className="text-2xl font-black mb-2 text-slate-900 dark:text-white">
+            {isAr ? 'منطقة إدارية محمية' : 'Protected Admin Area'}
+          </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-            هذه الصفحة مخصصة للمسؤولين فقط وتتطلب جلسة إدارية موثقة. لا يمكن الوصول إليها بالحسابات الطلابية أو حسابات الزوار.
+            {isAr
+              ? 'هذه الصفحة مخصصة للمسؤولين فقط وتتطلب جلسة إدارية موثقة. لا يمكن الوصول إليها بالحسابات الطلابية أو حسابات الزوار.'
+              : 'This page is strictly reserved for administrators and requires an authenticated administrative session.'}
           </p>
           <Link href="/" className="btn-primary w-full py-3 font-bold inline-block text-center">
-            العودة للصفحة الرئيسية
+            {isAr ? 'العودة للصفحة الرئيسية' : 'Return to Home'}
           </Link>
         </div>
       </div>
@@ -1273,10 +1588,12 @@ export default function AdminPage() {
             <span className="text-3xl">🛠️</span>
             <div>
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                لوحة تحكم إدارة بنك أسئلة الطب
+                {isAr ? 'لوحة تحكم إدارة بنك أسئلة الطب' : 'Med Question Bank Admin Dashboard'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500">
-                إدارة كاملة لأسعار الاشتراكات، تفعيل الطلاب، والمحتوى الطبي لجميع المواد
+                {isAr
+                  ? 'إدارة كاملة لأسعار الاشتراكات، تفعيل الطلاب، والمحتوى الطبي لجميع المواد'
+                  : 'Comprehensive administration for subscriptions, pricing, student accounts, and medical content'}
               </p>
             </div>
           </div>
@@ -1289,13 +1606,13 @@ export default function AdminPage() {
             className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5"
           >
             <Eye className="w-3.5 h-3.5" />
-            <span>معاينة صفحة الاشتراكات</span>
+            <span>{isAr ? 'معاينة صفحة الاشتراكات' : 'Preview Pricing'}</span>
           </Link>
           <button
             onClick={() => logout()}
             className="btn-ghost text-xs text-red-500 py-2 px-3"
           >
-            تسجيل خروج
+            {isAr ? 'تسجيل خروج' : 'Logout'}
           </button>
         </div>
       </div>
@@ -1312,7 +1629,7 @@ export default function AdminPage() {
             }`}
           >
             <BarChart3 className="w-4 h-4" />
-            <span>نظرة عامة وإحصائيات</span>
+            <span>{isAr ? 'نظرة عامة وإحصائيات' : 'Overview & Analytics'}</span>
           </button>
 
           <button
@@ -1324,7 +1641,7 @@ export default function AdminPage() {
             }`}
           >
             <DollarSign className="w-4 h-4" />
-            <span>الخطط والأسعار والدفع</span>
+            <span>{isAr ? 'الخطط والأسعار والدفع' : 'Plans & Pricing'}</span>
           </button>
 
           <button
@@ -1336,7 +1653,7 @@ export default function AdminPage() {
             }`}
           >
             <Users className="w-4 h-4" />
-            <span>اشتراكات الطلاب ({allSubscriptions.length})</span>
+            <span>{isAr ? `اشتراكات الطلاب (${allSubscriptions.length})` : `Subscriptions (${allSubscriptions.length})`}</span>
           </button>
 
           <button
@@ -1348,7 +1665,7 @@ export default function AdminPage() {
             }`}
           >
             <Tag className="w-4 h-4" />
-            <span>أكواد التفعيل والخصم ({activationCodes.length})</span>
+            <span>{isAr ? `أكواد التفعيل والخصم (${activationCodes.length})` : `Activation Codes (${activationCodes.length})`}</span>
           </button>
 
           <button
@@ -1360,7 +1677,7 @@ export default function AdminPage() {
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            <span>محتوى المواد والأسئلة ({questions.length})</span>
+            <span>{isAr ? `محتوى المواد والأسئلة (${questions.length})` : `Subjects & Questions (${questions.length})`}</span>
           </button>
 
           <button
@@ -1372,7 +1689,7 @@ export default function AdminPage() {
             }`}
           >
             <AlertTriangle className="w-4 h-4 text-amber-500" />
-            <span>بلاغات الأسئلة ({reportsList.length})</span>
+            <span>{isAr ? `بلاغات الأسئلة (${reportsList.length})` : `Question Reports (${reportsList.length})`}</span>
           </button>
 
           <button
@@ -1384,7 +1701,7 @@ export default function AdminPage() {
             }`}
           >
             <MessageSquare className="w-4 h-4 text-teal-500" />
-            <span>آراء الطلاب ({testimonialsList.length})</span>
+            <span>{isAr ? `آراء الطلاب (${testimonialsList.length})` : `Student Reviews (${testimonialsList.length})`}</span>
           </button>
 
           <button
@@ -1396,7 +1713,7 @@ export default function AdminPage() {
             }`}
           >
             <CreditCard className="w-4 h-4 text-emerald-500" />
-            <span>طلبات الدفع ({paymentsList.filter((p: any) => p.status === 'pending').length})</span>
+            <span>{isAr ? `طلبات الدفع (${paymentsList.filter((p: any) => p.status === 'pending').length})` : `Payment Requests (${paymentsList.filter((p: any) => p.status === 'pending').length})`}</span>
           </button>
 
           <button
@@ -1408,7 +1725,7 @@ export default function AdminPage() {
             }`}
           >
             <ShieldAlert className="w-4 h-4 text-rose-500" />
-            <span>الأمان ومكافحة السحب ({securityData.suspendedUsers.length})</span>
+            <span>{isAr ? `الأمان ومكافحة السحب (${securityData.suspendedUsers.length})` : `Security & Anti-Scraping (${securityData.suspendedUsers.length})`}</span>
           </button>
 
           <button
@@ -1420,7 +1737,7 @@ export default function AdminPage() {
             }`}
           >
             <RotateCcw className="w-4 h-4 text-amber-500" />
-            <span>طلبات الاسترجاع ({refundsList.filter((r) => r.status === 'pending').length})</span>
+            <span>{isAr ? `طلبات الاسترجاع (${refundsList.filter((r) => r.status === 'pending').length})` : `Refund Requests (${refundsList.filter((r) => r.status === 'pending').length})`}</span>
           </button>
 
           <button
@@ -1432,7 +1749,7 @@ export default function AdminPage() {
             }`}
           >
             <Layers className="w-4 h-4 text-indigo-500" />
-            <span>تدقيق الصعوبة والمحتوى ({contentAuditData.imbalancedChaptersCount})</span>
+            <span>{isAr ? `تدقيق الصعوبة والمحتوى (${contentAuditData.imbalancedChaptersCount})` : `Content & Difficulty Audit (${contentAuditData.imbalancedChaptersCount})`}</span>
           </button>
 
           <button
@@ -1444,7 +1761,7 @@ export default function AdminPage() {
             }`}
           >
             <VideoIcon className="w-4 h-4 text-rose-500" />
-            <span>إدارة الفيديوهات والشروحات ({adminVideos.length})</span>
+            <span>{isAr ? `إدارة الفيديوهات والشروحات (${adminVideos.length})` : `Videos & Lectures (${adminVideos.length})`}</span>
           </button>
         </div>
       </div>
@@ -1458,29 +1775,45 @@ export default function AdminPage() {
             {/* Top Stat Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="card p-5 border-r-4 border-r-primary-500">
-                <span className="text-xs text-slate-500 font-bold block mb-1">إجمالي الأسئلة النشطة</span>
+                <span className="text-xs text-slate-500 font-bold block mb-1">
+                  {isAr ? 'إجمالي الأسئلة النشطة' : 'Total Active Questions'}
+                </span>
                 <div className="text-3xl font-black text-slate-900 dark:text-white">{questions.length}</div>
-                <span className="text-[11px] text-green-600 font-bold mt-1 block">عبر 16 مادة دراسية</span>
+                <span className="text-[11px] text-green-600 font-bold mt-1 block">
+                  {isAr ? 'عبر 16 مادة دراسية' : 'Across 16 medical subjects'}
+                </span>
               </div>
 
               <div className="card p-5 border-r-4 border-r-blue-500">
-                <span className="text-xs text-slate-500 font-bold block mb-1">الاشتراكات النشطة</span>
+                <span className="text-xs text-slate-500 font-bold block mb-1">
+                  {isAr ? 'الاشتراكات النشطة' : 'Active Subscriptions'}
+                </span>
                 <div className="text-3xl font-black text-blue-600">{allSubscriptions.filter(s => s.status === 'active').length}</div>
-                <span className="text-[11px] text-slate-500 mt-1 block">طالب مشترك ومفعل</span>
+                <span className="text-[11px] text-slate-500 mt-1 block">
+                  {isAr ? 'طالب مشترك ومفعل' : 'Active enrolled students'}
+                </span>
               </div>
 
               <div className="card p-5 border-r-4 border-r-green-500">
-                <span className="text-xs text-slate-500 font-bold block mb-1">إجمالي الإيرادات المقدرة</span>
+                <span className="text-xs text-slate-500 font-bold block mb-1">
+                  {isAr ? 'إجمالي الإيرادات المقدرة' : 'Estimated Revenue'}
+                </span>
                 <div className="text-3xl font-black text-green-600">
-                  {allSubscriptions.reduce((acc, s) => acc + (s.pricePaid || 0), 0)} <span className="text-sm">ج.م</span>
+                  {allSubscriptions.reduce((acc, s) => acc + (s.pricePaid || 0), 0)} <span className="text-sm">{isAr ? 'ج.م' : 'EGP'}</span>
                 </div>
-                <span className="text-[11px] text-green-600 font-bold mt-1 block">تحويلات مؤكدة</span>
+                <span className="text-[11px] text-green-600 font-bold mt-1 block">
+                  {isAr ? 'تحويلات مؤكدة' : 'Confirmed payments'}
+                </span>
               </div>
 
               <div className="card p-5 border-r-4 border-r-amber-500">
-                <span className="text-xs text-slate-500 font-bold block mb-1">أكواد التفعيل النشطة</span>
+                <span className="text-xs text-slate-500 font-bold block mb-1">
+                  {isAr ? 'أكواد التفعيل النشطة' : 'Active Promo Codes'}
+                </span>
                 <div className="text-3xl font-black text-amber-600">{activationCodes.filter(c => c.isActive).length}</div>
-                <span className="text-[11px] text-slate-500 mt-1 block">كوبون فعال للطلاب</span>
+                <span className="text-[11px] text-slate-500 mt-1 block">
+                  {isAr ? 'كوبون فعال للطلاب' : 'Active student coupons'}
+                </span>
               </div>
             </div>
 
@@ -1489,48 +1822,54 @@ export default function AdminPage() {
               <div className="card p-6 bg-gradient-to-br from-primary-50 to-white dark:from-slate-900 dark:to-slate-900 border border-primary-200 dark:border-primary-800">
                 <h3 className="font-bold text-base mb-2 flex items-center gap-2">
                   <PlusCircle className="w-5 h-5 text-primary-600" />
-                  <span>إضافة سؤال جديد</span>
+                  <span>{isAr ? 'إضافة سؤال جديد' : 'Add New Question'}</span>
                 </h3>
                 <p className="text-xs text-slate-500 mb-4">
-                  أضف أسئلة جديدة لأي مادة وباب مع الخيارات والشرح والتصنيف حسب الجامعة.
+                  {isAr
+                    ? 'أضف أسئلة جديدة لأي مادة وباب مع الخيارات والشرح والتصنيف حسب الجامعة.'
+                    : 'Create MCQs for any subject & chapter with full rationale and university tags.'}
                 </p>
                 <button
                   onClick={() => { setActiveTab('content'); handleOpenAddQuestion(); }}
                   className="btn-primary text-xs py-2 px-3 w-full font-bold"
                 >
-                  ➕ فتح نموذج إضافة سؤال
+                  {isAr ? '➕ فتح نموذج إضافة سؤال' : '➕ Open Question Creator'}
                 </button>
               </div>
 
               <div className="card p-6 bg-gradient-to-br from-blue-50 to-white dark:from-slate-900 dark:to-slate-900 border border-blue-200 dark:border-blue-800">
                 <h3 className="font-bold text-base mb-2 flex items-center gap-2">
                   <Users className="w-5 h-5 text-blue-600" />
-                  <span>منح اشتراك لطالب</span>
+                  <span>{isAr ? 'منح اشتراك لطالب' : 'Grant Subscription'}</span>
                 </h3>
                 <p className="text-xs text-slate-500 mb-4">
-                  قم بتفعيل باقة شاملة أو كورس محدد لطالب مباشرة بدون انتظار التحويل.
+                  {isAr
+                    ? 'قم بتفعيل باقة شاملة أو كورس محدد لطالب مباشرة بدون انتظار التحويل.'
+                    : 'Activate an all-access or course pass for a student directly.'}
                 </p>
                 <button
                   onClick={() => { setActiveTab('subscriptions'); setIsGrantModalOpen(true); }}
                   className="btn-secondary text-xs py-2 px-3 w-full font-bold !border-blue-500 !text-blue-600"
                 >
-                  ⚡ منح اشتراك فوري
+                  {isAr ? '⚡ منح اشتراك فوري' : '⚡ Instant Grant Pass'}
                 </button>
               </div>
 
               <div className="card p-6 bg-gradient-to-br from-amber-50 to-white dark:from-slate-900 dark:to-slate-900 border border-amber-200 dark:border-amber-800">
                 <h3 className="font-bold text-base mb-2 flex items-center gap-2">
                   <Tag className="w-5 h-5 text-amber-600" />
-                  <span>توليد كود تفعيل</span>
+                  <span>{isAr ? 'توليد كود تفعيل' : 'Generate Promo Code'}</span>
                 </h3>
                 <p className="text-xs text-slate-500 mb-4">
-                  أنشئ كوبونات خصم أو أكواد تفعيل مجانية 100% لتوزيعها على الطلاب.
+                  {isAr
+                    ? 'أنشئ كوبونات خصم أو أكواد تفعيل مجانية 100% لتوزيعها على الطلاب.'
+                    : 'Create discount coupons or 100% free passes to distribute to students.'}
                 </p>
                 <button
                   onClick={() => { setActiveTab('codes'); setIsCodeModalOpen(true); }}
                   className="btn-secondary text-xs py-2 px-3 w-full font-bold !border-amber-500 !text-amber-600"
                 >
-                  🎟️ إنشاء كود جديد
+                  {isAr ? '🎟️ إنشاء كود جديد' : '🎟️ Create Promo Code'}
                 </button>
               </div>
             </div>
@@ -1542,14 +1881,18 @@ export default function AdminPage() {
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-5 h-5 text-teal-600" />
-                    <h3 className="font-bold text-base text-slate-900 dark:text-white">المواد الأكثر استخداماً وتدريباً</h3>
+                    <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                      {isAr ? 'المواد الأكثر استخداماً وتدريباً' : 'Most Practiced Subjects'}
+                    </h3>
                   </div>
                   <span className="text-[11px] bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-400 font-bold px-2 py-0.5 rounded-full">
-                    إحصائيات تفاعلية
+                    {isAr ? 'إحصائيات تفاعلية' : 'Live Analytics'}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mb-4">
-                  ترتيب المواد الطبية حسب عدد الأسئلة المحلولة ومعدل إقبال طلاب الكليات المصرية:
+                  {isAr
+                    ? 'ترتيب المواد الطبية حسب عدد الأسئلة المحلولة ومعدل إقبال طلاب الكليات المصرية:'
+                    : 'Ranking of medical courses by solved question counts and student engagement:'}
                 </p>
 
                 <div className="space-y-3.5">
@@ -1563,11 +1906,17 @@ export default function AdminPage() {
                           <div className="flex items-center gap-2">
                             <span className="font-black text-slate-400 text-xs w-4">#{idx + 1}</span>
                             <span className="text-lg">{sub.icon}</span>
-                            <span className="font-bold text-slate-900 dark:text-white">{sub.nameAr}</span>
-                            <span className="text-[11px] text-slate-400">({sub.nameEn})</span>
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {isAr ? sub.nameAr : sub.nameEn}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              ({isAr ? sub.nameEn : sub.nameAr})
+                            </span>
                           </div>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-teal-600 text-xs">{sub.solvedCount} سؤال</span>
+                            <span className="font-mono font-bold text-teal-600 text-xs">
+                              {sub.solvedCount} {isAr ? 'سؤال' : 'Q'}
+                            </span>
                             <button
                               onClick={() => {
                                 setFilterSubject(sub.id);
@@ -1575,7 +1924,7 @@ export default function AdminPage() {
                               }}
                               className="text-[10px] text-primary-600 hover:underline"
                             >
-                              إدارة
+                              {isAr ? 'إدارة' : 'Manage'}
                             </button>
                           </div>
                         </div>
@@ -1596,14 +1945,18 @@ export default function AdminPage() {
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
                     <Flame className="w-5 h-5 text-amber-500" />
-                    <h3 className="font-bold text-base text-slate-900 dark:text-white">الأسئلة الأكثر خطأً بين الطلاب</h3>
+                    <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                      {isAr ? 'الأسئلة الأكثر خطأً بين الطلاب' : 'Most Missed High-Yield Questions'}
+                    </h3>
                   </div>
                   <span className="text-[11px] bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 font-bold px-2 py-0.5 rounded-full">
-                    تحتاج تركيز
+                    {isAr ? 'تحتاج تركيز' : 'High Focus'}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 mb-4">
-                  أسئلة الامتحانات ذات معدل الخطأ الأعلى في سجلات المراجعة المتباعدة:
+                  {isAr
+                    ? 'أسئلة الامتحانات ذات معدل الخطأ الأعلى في سجلات المراجعة المتباعدة:'
+                    : 'Exam questions with the highest error rates across spaced-repetition logs:'}
                 </p>
 
                 <div className="space-y-3">
@@ -1620,9 +1973,11 @@ export default function AdminPage() {
                             <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
                               {q.id}
                             </span>
-                            <span className="text-[11px] font-bold text-primary-600">{sub?.icon} {sub?.nameAr}</span>
+                            <span className="text-[11px] font-bold text-primary-600">
+                              {sub?.icon} {isAr ? sub?.nameAr : sub?.nameEn}
+                            </span>
                             <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${getDifficultyColor(q.difficulty)}`}>
-                              {getDifficultyLabel(q.difficulty, 'ar', q.difficultySource || 'heuristic')}
+                              {getDifficultyLabel(q.difficulty, isAr ? 'ar' : 'en', q.difficultySource || 'heuristic')}
                             </span>
                           </div>
                           <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
@@ -1633,10 +1988,10 @@ export default function AdminPage() {
                         <button
                           onClick={() => handleOpenEditById(q.id)}
                           className="btn-ghost text-xs py-1.5 px-2.5 text-blue-600 flex items-center gap-1 flex-shrink-0"
-                          title="تعديل السؤال"
+                          title={isAr ? 'تعديل السؤال' : 'Edit Question'}
                         >
                           <Edit className="w-3.5 h-3.5" />
-                          <span>فحص</span>
+                          <span>{isAr ? 'فحص' : 'Inspect'}</span>
                         </button>
                       </div>
                     );
@@ -1648,19 +2003,21 @@ export default function AdminPage() {
             {/* Reset to Original Questions Button (Safe Rollback) */}
             <div className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-900 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
               <span className="text-slate-500">
-                تلميح: جميع التعديلات والإضافات تُحفظ تلقائياً في المتصفح. يمكنك استعادة الأسئلة الأصلية (الـ 3,200 الأساسية) في أي وقت.
+                {isAr
+                  ? 'تلميح: جميع التعديلات والإضافات تُحفظ تلقائياً في المتصفح. يمكنك استعادة الأسئلة الأصلية (الـ 4,800 الأساسية) في أي وقت.'
+                  : 'Tip: Changes are persisted automatically. You can restore the original 4,800 questions at any time.'}
               </span>
               <button
                 onClick={() => {
-                  if (confirm('هل أنت متأكد من استعادة بنك الأسئلة الأصلي؟')) {
+                  if (confirm(isAr ? 'هل أنت متأكد من استعادة بنك الأسئلة الأصلي؟' : 'Are you sure you want to restore the original question bank?')) {
                     resetToOriginalQuestions();
-                    showToast('تمت استعادة الأسئلة الأصلية بنجاح!');
+                    showToast(isAr ? 'تمت استعادة الأسئلة الأصلية بنجاح!' : 'Original questions restored successfully!');
                   }
                 }}
                 className="btn-ghost text-xs text-slate-500 hover:text-red-500 flex items-center gap-1 whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>استعادة الأسئلة الأصلية</span>
+                <span>{isAr ? 'استعادة الأسئلة الأصلية' : 'Restore Original Bank'}</span>
               </button>
             </div>
           </div>
@@ -1673,24 +2030,28 @@ export default function AdminPage() {
           <div className="space-y-8 animate-fade-in">
             {/* Core Plans Pricing */}
             <div className="card p-6">
-              <h3 className="font-bold text-lg mb-2">💳 التحكم في أسعار الباقات الرئيسية</h3>
+              <h3 className="font-bold text-lg mb-2">
+                {isAr ? '💳 التحكم في أسعار الباقات الرئيسية' : '💳 Core Subscription Plans Pricing'}
+              </h3>
               <p className="text-xs text-slate-500 mb-6">
-                يمكنك هنا تغيير سعر أي اشتراك ليظهر فوراً لجميع الطلاب في صفحة الأسعار.
+                {isAr
+                  ? 'يمكنك هنا تغيير سعر أي اشتراك ليظهر فوراً لجميع الطلاب في صفحة الأسعار.'
+                  : 'Manage pricing tiers for student subscriptions. Changes apply in real-time.'}
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {plans.map((plan) => (
                   <div key={plan.id} className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-4">
                     <div className="flex items-center justify-between">
-                      <h4 className="font-bold text-sm">{plan.titleAr}</h4>
+                      <h4 className="font-bold text-sm">{isAr ? plan.titleAr : (plan.titleEn || plan.titleAr)}</h4>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${plan.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {plan.isActive ? 'نشط' : 'معطل'}
+                        {plan.isActive ? (isAr ? 'نشط' : 'Active') : (isAr ? 'معطل' : 'Disabled')}
                       </span>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-500 mb-1">
-                        السعر الحالي (بالجنيه المصري):
+                        {isAr ? 'السعر الحالي (بالجنيه المصري):' : 'Current Price (EGP):'}
                       </label>
                       <input
                         type="number"
@@ -1702,7 +2063,7 @@ export default function AdminPage() {
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-500 mb-1">
-                        السعر الأصلي المشطوب (قبل الخصم):
+                        {isAr ? 'السعر الأصلي المشطوب (قبل الخصم):' : 'Strikethrough Original Price (Before Discount):'}
                       </label>
                       <input
                         type="number"
@@ -1717,7 +2078,9 @@ export default function AdminPage() {
                         onClick={() => togglePlanActive(plan.id)}
                         className="btn-ghost text-xs w-full"
                       >
-                        {plan.isActive ? 'تعطيل الباقة' : 'تفعيل الباقة'}
+                        {plan.isActive
+                          ? (isAr ? 'تعطيل الباقة' : 'Disable Plan')
+                          : (isAr ? 'تفعيل الباقة' : 'Enable Plan')}
                       </button>
                     </div>
                   </div>
@@ -1727,20 +2090,24 @@ export default function AdminPage() {
 
             {/* Individual Subjects Pricing & Free Trial */}
             <div className="card p-6">
-              <h3 className="font-bold text-lg mb-2">📚 تسعير المواد منفردة والتجربة المجانية</h3>
+              <h3 className="font-bold text-lg mb-2">
+                {isAr ? '📚 تسعير المواد منفردة والتجربة المجانية' : '📚 Individual Subject Pricing & Free Trial'}
+              </h3>
               <p className="text-xs text-slate-500 mb-6">
-                حدد سعراً مخصصاً لكل كورس منفرد، أو عدّل عدد الأسئلة المفتوحة للتجربة المجانية قبل الاشتراك.
+                {isAr
+                  ? 'حدد سعراً مخصصاً لكل كورس منفرد، أو عدّل عدد الأسئلة المفتوحة للتجربة المجانية قبل الاشتراك.'
+                  : 'Customize individual course prices and set free-trial question quotas.'}
               </p>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs">
+                <table className={`w-full text-xs ${isAr ? 'text-right' : 'text-left'}`}>
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                      <th className="py-2.5 px-3">المادة</th>
-                      <th className="py-2.5 px-3">الفرقة</th>
-                      <th className="py-2.5 px-3">السعر المنفرد (ج.م)</th>
-                      <th className="py-2.5 px-3">أسئلة التجربة المجانية</th>
-                      <th className="py-2.5 px-3">إجراءات</th>
+                      <th className="py-2.5 px-3">{isAr ? 'المادة' : 'Subject'}</th>
+                      <th className="py-2.5 px-3">{isAr ? 'الفرقة' : 'Year Level'}</th>
+                      <th className="py-2.5 px-3">{isAr ? 'السعر المنفرد (ج.م)' : 'Single Price (EGP)'}</th>
+                      <th className="py-2.5 px-3">{isAr ? 'أسئلة التجربة المجانية' : 'Free Trial Quota'}</th>
+                      <th className="py-2.5 px-3">{isAr ? 'إجراءات' : 'Actions'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1752,10 +2119,10 @@ export default function AdminPage() {
                         <tr key={sub.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/40">
                           <td className="py-2.5 px-3 font-bold flex items-center gap-2">
                             <span>{sub.icon}</span>
-                            <span>{sub.nameAr}</span>
-                            <span className="text-[11px] text-slate-400">({sub.nameEn})</span>
+                            <span>{isAr ? sub.nameAr : sub.nameEn}</span>
+                            <span className="text-[11px] text-slate-400">({isAr ? sub.nameEn : sub.nameAr})</span>
                           </td>
-                          <td className="py-2.5 px-3">الفرقة {sub.yearLevel}</td>
+                          <td className="py-2.5 px-3">{isAr ? `الفرقة ${sub.yearLevel}` : `Year ${sub.yearLevel}`}</td>
                           <td className="py-2.5 px-3">
                             <input
                               type="number"
@@ -1771,14 +2138,14 @@ export default function AdminPage() {
                               onChange={(e) => updateSubjectFreeTrialCount(sub.id, parseInt(e.target.value) || 0)}
                               className="w-20 p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                             />
-                            <span className="mr-1 text-slate-400">سؤال</span>
+                            <span className="mx-1 text-slate-400">{isAr ? 'سؤال' : 'Q'}</span>
                           </td>
                           <td className="py-2.5 px-3">
                             <button
-                              onClick={() => showToast(`تم حفظ إعدادات مادة ${sub.nameAr}!`)}
+                              onClick={() => showToast(isAr ? `تم حفظ إعدادات مادة ${sub.nameAr}!` : `Settings saved for ${sub.nameEn}!`)}
                               className="text-primary-600 hover:underline font-bold"
                             >
-                              حفظ
+                              {isAr ? 'حفظ' : 'Save'}
                             </button>
                           </td>
                         </tr>
@@ -1791,15 +2158,21 @@ export default function AdminPage() {
 
             {/* Payment Methods & Instructions Editor */}
             <div className="card p-6">
-              <h3 className="font-bold text-lg mb-2">📱 بيانات وسائل الدفع والتحويل</h3>
+              <h3 className="font-bold text-lg mb-2">
+                {isAr ? '📱 بيانات وسائل الدفع والتحويل' : '📱 Payment Methods & Transfer Gateways'}
+              </h3>
               <p className="text-xs text-slate-500 mb-6">
-                أرقام المحافظ والحسابات التي تظهر للطالب أثناء عملية الاشتراك.
+                {isAr
+                  ? 'أرقام المحافظ والحسابات التي تظهر للطالب أثناء عملية الاشتراك.'
+                  : 'Wallet numbers and transfer details shown to students during checkout.'}
               </p>
 
               <form onSubmit={handleSavePaymentSettings} className="space-y-4 max-w-2xl">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold mb-1">رقم فودافون كاش / المحفظة:</label>
+                    <label className="block text-xs font-bold mb-1">
+                      {isAr ? 'رقم فودافون كاش / المحفظة:' : 'Vodafone Cash / Wallet Number:'}
+                    </label>
                     <input
                       type="text"
                       value={editingPayment.vodafoneCashNumber}
@@ -1809,7 +2182,9 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold mb-1">عنوان إنستاباي (InstaPay):</label>
+                    <label className="block text-xs font-bold mb-1">
+                      {isAr ? 'عنوان إنستاباي (InstaPay):' : 'InstaPay IPA Address:'}
+                    </label>
                     <input
                       type="text"
                       value={editingPayment.instaPayAddress}
@@ -1821,7 +2196,9 @@ export default function AdminPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold mb-1">كود خدمة فوري:</label>
+                    <label className="block text-xs font-bold mb-1">
+                      {isAr ? 'كود خدمة فوري:' : 'Fawry Service Code:'}
+                    </label>
                     <input
                       type="text"
                       value={editingPayment.fawryServiceNumber}
@@ -1831,7 +2208,9 @@ export default function AdminPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold mb-1">رقم الدعم الفني عبر واتساب:</label>
+                    <label className="block text-xs font-bold mb-1">
+                      {isAr ? 'رقم الدعم الفني عبر واتساب:' : 'Support WhatsApp Number:'}
+                    </label>
                     <input
                       type="text"
                       value={editingPayment.supportWhatsApp}
@@ -1842,7 +2221,9 @@ export default function AdminPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">تعليمات التحويل للطالب:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'تعليمات التحويل للطالب:' : 'Transfer Instructions for Student:'}
+                  </label>
                   <textarea
                     rows={2}
                     value={editingPayment.transferInstructionsAr}
@@ -1853,7 +2234,7 @@ export default function AdminPage() {
 
                 <button type="submit" className="btn-primary text-xs py-2.5 px-6 font-bold flex items-center gap-1.5">
                   <Save className="w-4 h-4" />
-                  <span>حفظ بيانات الدفع</span>
+                  <span>{isAr ? 'حفظ بيانات الدفع' : 'Save Payment Info'}</span>
                 </button>
               </form>
             </div>
@@ -1862,17 +2243,25 @@ export default function AdminPage() {
             <div className="card p-6 border border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2 mb-2">
                 <Settings className="w-5 h-5 text-primary-600" />
-                <h3 className="font-bold text-base text-slate-900 dark:text-white">التحكم في مصداقية وأقسام الصفحة الرئيسية</h3>
+                <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                  {isAr ? 'التحكم في مصداقية وأقسام الصفحة الرئيسية' : 'Homepage Credibility & Section Visibility Controls'}
+                </h3>
               </div>
               <p className="text-xs text-slate-500 mb-6">
-                يمكنك هنا إظهار أو إخفاء أقسام التدقيق الأكاديمي والمصادر بحسب رغبتك وسياسة المنصة:
+                {isAr
+                  ? 'يمكنك هنا إظهار أو إخفاء أقسام التدقيق الأكاديمي والمصادر بحسب رغبتك وسياسة المنصة:'
+                  : 'Toggle academic accreditation and Egyptian faculty references based on platform governance:'}
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white">قسم الاعتماد والتدقيق الأكاديمي</h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">يعرض مراجع Robbins, Guyton والتدقيق الثلاثي بالرئيسية</p>
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                      {isAr ? 'قسم الاعتماد والتدقيق الأكاديمي' : 'Academic Audit & Verification Section'}
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {isAr ? 'يعرض مراجع Robbins, Guyton والتدقيق الثلاثي بالرئيسية' : 'Displays Robbins, Guyton references & triple verification on homepage'}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -1883,14 +2272,20 @@ export default function AdminPage() {
                         : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                     }`}
                   >
-                    {siteSettings.academicClaimsVisible ? 'مفعّل ويظهر' : 'مخفي حالياً'}
+                    {siteSettings.academicClaimsVisible
+                      ? (isAr ? 'مفعّل ويظهر' : 'Active & Visible')
+                      : (isAr ? 'مخفي حالياً' : 'Currently Hidden')}
                   </button>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
                   <div>
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white">قسم مصادر الأسئلة والجامعات المصرية</h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">يعرض أسماء كليات قصر العيني وعين شمس والإسكندرية</p>
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                      {isAr ? 'قسم مصادر الأسئلة والجامعات المصرية' : 'Egyptian Universities & Sources Section'}
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {isAr ? 'يعرض أسماء كليات قصر العيني وعين شمس والإسكندرية' : 'Displays Kasr Al-Ainy, Ain Shams, and Alexandria faculty badges'}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -1901,7 +2296,9 @@ export default function AdminPage() {
                         : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                     }`}
                   >
-                    {siteSettings.sourcesSectionVisible ? 'مفعّل ويظهر' : 'مخفي حالياً'}
+                    {siteSettings.sourcesSectionVisible
+                      ? (isAr ? 'مفعّل ويظهر' : 'Active & Visible')
+                      : (isAr ? 'مخفي حالياً' : 'Currently Hidden')}
                   </button>
                 </div>
 
@@ -1909,13 +2306,15 @@ export default function AdminPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                        <span>سياسة ظهور واعتماد الأسئلة للطلاب</span>
+                        <span>{isAr ? 'سياسة ظهور واعتماد الأسئلة للطلاب' : 'Question Visibility & Approval Policy'}</span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 font-normal">
-                          الشفافية الأكاديمية
+                          {isAr ? 'الشفافية الأكاديمية' : 'Academic Transparency'}
                         </span>
                       </h4>
                       <p className="text-[11px] text-slate-500 mt-1">
-                        اختر ما إذا كان الطالب يرى فقط الأسئلة المعتمدة بشرياً، أم تتاح كافة الأسئلة مع شارة "قيد المراجعة الطبية" وتنبيه قبل الدفع:
+                        {isAr
+                          ? 'اختر ما إذا كان الطالب يرى فقط الأسئلة المعتمدة بشرياً، أم تتاح كافة الأسئلة مع شارة "قيد المراجعة الطبية" وتنبيه قبل الدفع:'
+                          : 'Select whether students only see human-reviewed questions, or all questions with "In Clinical Review" badge:'}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1928,7 +2327,7 @@ export default function AdminPage() {
                             : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                         }`}
                       >
-                        إظهار المعتمد فقط (Approved Only)
+                        {isAr ? 'إظهار المعتمد فقط (Approved Only)' : 'Approved Only'}
                       </button>
                       <button
                         type="button"
@@ -1939,7 +2338,7 @@ export default function AdminPage() {
                             : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                         }`}
                       >
-                        إظهار الكل مع شارة "قيد المراجعة" + تنبيه الدفع
+                        {isAr ? 'إظهار الكل مع شارة "قيد المراجعة" + تنبيه الدفع' : 'Show All with "In Review" Badge'}
                       </button>
                     </div>
                   </div>
@@ -1957,8 +2356,14 @@ export default function AdminPage() {
             <div className="card p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>
-                  <h3 className="font-bold text-lg">👥 إدارة وتفعيل اشتراكات الطلاب</h3>
-                  <p className="text-xs text-slate-500">قائمة بجميع المشتركين مع صلاحيات التمديد والإلغاء والتفعيل المباشر.</p>
+                  <h3 className="font-bold text-lg">
+                    {isAr ? '👥 إدارة وتفعيل اشتراكات الطلاب' : '👥 Student Subscriptions Management'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {isAr
+                      ? 'قائمة بجميع المشتركين مع صلاحيات التمديد والإلغاء والتفعيل المباشر.'
+                      : 'Enrolled students roster with extend, revoke, and direct grant controls.'}
+                  </p>
                 </div>
 
                 <button
@@ -1966,33 +2371,33 @@ export default function AdminPage() {
                   className="btn-primary text-xs py-2.5 px-4 font-bold flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>منح اشتراك لطالب جديد</span>
+                  <span>{isAr ? 'منح اشتراك لطالب جديد' : 'Grant New Subscription'}</span>
                 </button>
               </div>
 
               {/* Search */}
               <div className="relative mb-4">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Search className={`absolute ${isAr ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400`} />
                 <input
                   type="text"
-                  placeholder="ابحث باسم الطالب أو البريد الإلكتروني أو نوع الباقة..."
+                  placeholder={isAr ? 'ابحث باسم الطالب أو البريد الإلكتروني أو نوع الباقة...' : 'Search by student name, email, or plan...'}
                   value={subSearchQuery}
                   onChange={(e) => setSubSearchQuery(e.target.value)}
-                  className="w-full pr-10 pl-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  className={`w-full ${isAr ? 'pr-10 pl-4' : 'pl-10 pr-4'} py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs`}
                 />
               </div>
 
               {/* Subscriptions Table */}
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs">
+                <table className={`w-full text-xs ${isAr ? 'text-right' : 'text-left'}`}>
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                      <th className="py-3 px-3">الطالب</th>
-                      <th className="py-3 px-3">نوع الباقة</th>
-                      <th className="py-3 px-3">طريقة الدفع</th>
-                      <th className="py-3 px-3">تاريخ الانتهاء</th>
-                      <th className="py-3 px-3">الحالة</th>
-                      <th className="py-3 px-3">إجراءات الإدارة</th>
+                      <th className="py-3 px-3">{isAr ? 'الطالب' : 'Student'}</th>
+                      <th className="py-3 px-3">{isAr ? 'نوع الباقة' : 'Plan'}</th>
+                      <th className="py-3 px-3">{isAr ? 'طريقة الدفع' : 'Payment Method'}</th>
+                      <th className="py-3 px-3">{isAr ? 'تاريخ الانتهاء' : 'Expiry Date'}</th>
+                      <th className="py-3 px-3">{isAr ? 'الحالة' : 'Status'}</th>
+                      <th className="py-3 px-3">{isAr ? 'إجراءات الإدارة' : 'Actions'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2003,7 +2408,7 @@ export default function AdminPage() {
                           <div className="text-[11px] text-slate-400 font-mono">{sub.userEmail}</div>
                         </td>
                         <td className="py-3 px-3 font-semibold text-primary-600 dark:text-primary-400">
-                          {sub.planTitleAr}
+                          {isAr ? sub.planTitleAr : (sub.planType === 'monthly_all' ? 'All-Access Monthly Pass' : sub.planType === 'yearly_year' ? `Year ${sub.yearLevel} Full Access` : `Course: ${sub.subjectId}`)}
                         </td>
                         <td className="py-3 px-3">
                           <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full text-[10px] font-mono">
@@ -2011,47 +2416,47 @@ export default function AdminPage() {
                           </span>
                         </td>
                         <td className="py-3 px-3 font-mono">
-                          {new Date(sub.endDate).toLocaleDateString('ar-EG')}
+                          {new Date(sub.endDate).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}
                         </td>
                         <td className="py-3 px-3">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             sub.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
                           }`}>
-                            {sub.status === 'active' ? 'نشط ✅' : 'ملغي ❌'}
+                            {sub.status === 'active' ? (isAr ? 'نشط ✅' : 'Active ✅') : (isAr ? 'ملغي ❌' : 'Revoked ❌')}
                           </span>
                         </td>
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-2">
                             <button
-                              onClick={() => { extendSubscription(sub.id, 30); showToast('تم تمديد الاشتراك 30 يوماً!'); }}
+                              onClick={() => { extendSubscription(sub.id, 30); showToast(isAr ? 'تم تمديد الاشتراك 30 يوماً!' : 'Subscription extended by 30 days!'); }}
                               className="text-primary-600 hover:underline font-bold"
                             >
-                              +30 يوم
+                              {isAr ? '+30 يوم' : '+30 Days'}
                             </button>
                             <span className="text-slate-300">|</span>
                             {sub.status === 'active' ? (
                               <button
-                                onClick={() => { revokeSubscription(sub.id); showToast('تم إلغاء الاشتراك.'); }}
+                                onClick={() => { revokeSubscription(sub.id); showToast(isAr ? 'تم إلغاء الاشتراك.' : 'Subscription revoked.'); }}
                                 className="text-red-500 hover:underline"
                               >
-                                إلغاء
+                                {isAr ? 'إلغاء' : 'Revoke'}
                               </button>
                             ) : (
                               <button
-                                onClick={() => { extendSubscription(sub.id, 30); showToast('تم إعادة تفعيل الاشتراك!'); }}
+                                onClick={() => { extendSubscription(sub.id, 30); showToast(isAr ? 'تم إعادة تفعيل الاشتراك!' : 'Subscription reactivated!'); }}
                                 className="text-green-600 hover:underline"
                               >
-                                إعادة تفعيل
+                                {isAr ? 'إعادة تفعيل' : 'Reactivate'}
                               </button>
                             )}
                             <span className="text-slate-300">|</span>
                             <button
                               onClick={() => handleOpenResetDeviceModal(sub.userId, sub.userName)}
                               className="text-amber-600 hover:underline flex items-center gap-1 font-bold"
-                              title="إعادة ضبط أجهزة الطالب وإلغاء قفل التبديل"
+                              title={isAr ? 'إعادة ضبط أجهزة الطالب وإلغاء قفل التبديل' : 'Reset registered student devices & device lock'}
                             >
                               <Smartphone className="w-3.5 h-3.5" />
-                              <span>أجهزة الطالب</span>
+                              <span>{isAr ? 'أجهزة الطالب' : 'Devices'}</span>
                             </button>
                           </div>
                         </td>
@@ -2072,8 +2477,14 @@ export default function AdminPage() {
             <div className="card p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>
-                  <h3 className="font-bold text-lg">🎟️ أكواد التفعيل والخصم (Coupons & Codes)</h3>
-                  <p className="text-xs text-slate-500">أنشئ أكواداً للجامعات أو الطلاب لتفعيل الاشتراكات بخصومات أو مجاناً 100%.</p>
+                  <h3 className="font-bold text-lg">
+                    {isAr ? '🎟️ أكواد التفعيل والخصم (Coupons & Codes)' : '🎟️ Promo & Activation Codes'}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {isAr
+                      ? 'أنشئ أكواداً للجامعات أو الطلاب لتفعيل الاشتراكات بخصومات أو مجاناً 100%.'
+                      : 'Generate discount or 100% free passes for medical faculties and students.'}
+                  </p>
                 </div>
 
                 <button
@@ -2081,7 +2492,7 @@ export default function AdminPage() {
                   className="btn-primary text-xs py-2.5 px-4 font-bold flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>إنشاء كود تفعيل جديد</span>
+                  <span>{isAr ? 'إنشاء كود تفعيل جديد' : 'Create New Promo Code'}</span>
                 </button>
               </div>
 
@@ -2094,41 +2505,45 @@ export default function AdminPage() {
                         {codeItem.code}
                       </span>
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${codeItem.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {codeItem.isActive ? 'مفعل' : 'معطل'}
+                        {codeItem.isActive ? (isAr ? 'مفعل' : 'Active') : (isAr ? 'معطل' : 'Disabled')}
                       </span>
                     </div>
 
                     <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mb-3">
-                      {codeItem.description || `خصم ${codeItem.discountPercent}%`}
+                      {codeItem.description || (isAr ? `خصم ${codeItem.discountPercent}%` : `${codeItem.discountPercent}% Discount`)}
                     </p>
 
                     <div className="text-[11px] text-slate-500 space-y-1 mb-4 border-t border-slate-200 dark:border-slate-800 pt-2">
                       <div className="flex justify-between">
-                        <span>الخصم:</span>
-                        <strong className="text-green-600">{codeItem.discountPercent === 100 ? 'مجاني بالكامل (100%)' : `${codeItem.discountPercent}%`}</strong>
+                        <span>{isAr ? 'الخصم:' : 'Discount:'}</span>
+                        <strong className="text-green-600">
+                          {codeItem.discountPercent === 100
+                            ? (isAr ? 'مجاني بالكامل (100%)' : '100% Free Pass')
+                            : `${codeItem.discountPercent}%`}
+                        </strong>
                       </div>
                       <div className="flex justify-between">
-                        <span>المدة:</span>
-                        <span>{codeItem.durationDays} يوم</span>
+                        <span>{isAr ? 'المدة:' : 'Duration:'}</span>
+                        <span>{codeItem.durationDays} {isAr ? 'يوم' : 'Days'}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span>الاستخدامات:</span>
-                        <span>{codeItem.usedCount} من {codeItem.maxUses}</span>
+                        <span>{isAr ? 'الاستخدامات:' : 'Usage:'}</span>
+                        <span>{codeItem.usedCount} {isAr ? 'من' : 'of'} {codeItem.maxUses}</span>
                       </div>
                     </div>
 
                     <div className="flex gap-2">
                       <button
-                        onClick={() => { toggleActivationCode(codeItem.code); showToast('تم تحديث حالة الكود'); }}
+                        onClick={() => { toggleActivationCode(codeItem.code); showToast(isAr ? 'تم تحديث حالة الكود' : 'Promo code status updated'); }}
                         className="btn-ghost text-xs flex-1 py-1"
                       >
-                        {codeItem.isActive ? 'تعطيل' : 'تفعيل'}
+                        {codeItem.isActive ? (isAr ? 'تعطيل' : 'Disable') : (isAr ? 'تفعيل' : 'Enable')}
                       </button>
                       <button
-                        onClick={() => { deleteActivationCode(codeItem.code); showToast('تم حذف الكود'); }}
+                        onClick={() => { deleteActivationCode(codeItem.code); showToast(isAr ? 'تم حذف الكود' : 'Promo code deleted'); }}
                         className="text-red-500 hover:text-red-700 text-xs px-2"
                       >
-                        حذف
+                        {isAr ? 'حذف' : 'Delete'}
                       </button>
                     </div>
                   </div>
@@ -2147,9 +2562,13 @@ export default function AdminPage() {
             <div className="card p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
                 <div>
-                  <h3 className="font-bold text-lg">📚 إدارة محتوى المواد والأسئلة</h3>
+                  <h3 className="font-bold text-lg">
+                    {isAr ? '📚 إدارة محتوى المواد والأسئلة' : '📚 Question Bank & Curriculum Management'}
+                  </h3>
                   <p className="text-xs text-slate-500">
-                    أضف أو عدّل أو احذف أي سؤال من بنك الـ {questions.length} سؤال، وأدر الفصول والأبواب.
+                    {isAr
+                      ? `أضف أو عدّل أو احذف أي سؤال من بنك الـ ${questions.length} سؤال، وأدر الفصول والأبواب.`
+                      : `Manage, edit, or delete MCQs from the active bank of ${questions.length} questions, with chapters and tags.`}
                   </p>
                 </div>
 
@@ -2159,7 +2578,7 @@ export default function AdminPage() {
                     className="btn-primary text-xs py-2 px-3.5 font-bold flex items-center gap-1.5"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>إضافة سؤال جديد</span>
+                    <span>{isAr ? 'إضافة سؤال جديد' : 'Add Question'}</span>
                   </button>
 
                   <button
@@ -2167,7 +2586,7 @@ export default function AdminPage() {
                     className="btn-secondary text-xs py-2 px-3 font-bold flex items-center gap-1.5"
                   >
                     <Layers className="w-4 h-4" />
-                    <span>إضافة باب لمادة</span>
+                    <span>{isAr ? 'إضافة باب لمادة' : 'Add Chapter'}</span>
                   </button>
 
                   <button
@@ -2175,7 +2594,7 @@ export default function AdminPage() {
                     className="btn-ghost text-xs py-2 px-3 flex items-center gap-1.5"
                   >
                     <Download className="w-4 h-4" />
-                    <span>تصدير (JSON)</span>
+                    <span>{isAr ? 'تصدير (JSON)' : 'Export (JSON)'}</span>
                   </button>
 
                   <button
@@ -2183,7 +2602,7 @@ export default function AdminPage() {
                     className="btn-secondary text-xs py-2 px-3 font-bold flex items-center gap-1.5 !border-teal-500 !text-teal-600"
                   >
                     <Upload className="w-4 h-4" />
-                    <span>استيراد جماعي (CSV/Excel)</span>
+                    <span>{isAr ? 'استيراد جماعي (CSV/Excel)' : 'Bulk Import (CSV)'}</span>
                   </button>
                 </div>
               </div>
@@ -2192,7 +2611,9 @@ export default function AdminPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                 {/* Subject Filter */}
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">تصفية حسب المادة:</label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                    {isAr ? 'تصفية حسب المادة:' : 'Filter by Subject:'}
+                  </label>
                   <select
                     value={filterSubject}
                     onChange={(e) => {
@@ -2202,10 +2623,12 @@ export default function AdminPage() {
                     }}
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
                   >
-                    <option value="all">كل المواد (الـ 16 مادة)</option>
+                    <option value="all">
+                      {isAr ? 'كل المواد (الـ 16 مادة)' : 'All Subjects (16 Total)'}
+                    </option>
                     {subjects.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.icon} {s.nameAr} ({s.nameEn})
+                        {s.icon} {isAr ? s.nameAr : s.nameEn} ({isAr ? s.nameEn : s.nameAr})
                       </option>
                     ))}
                   </select>
@@ -2213,30 +2636,34 @@ export default function AdminPage() {
 
                 {/* Chapter Filter */}
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">تصفية حسب الباب:</label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                    {isAr ? 'تصفية حسب الباب:' : 'Filter by Chapter:'}
+                  </label>
                   <select
                     value={filterChapter}
                     onChange={(e) => { setFilterChapter(e.target.value); setCurrentPage(1); }}
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
                   >
-                    <option value="all">كل الأبواب</option>
+                    <option value="all">{isAr ? 'كل الأبواب' : 'All Chapters'}</option>
                     {currentSubjectObj?.chapters.map((ch) => (
-                      <option key={ch.id} value={ch.id}>{ch.nameAr}</option>
+                      <option key={ch.id} value={ch.id}>{isAr ? ch.nameAr : (ch.nameEn || ch.nameAr)}</option>
                     ))}
                   </select>
                 </div>
 
                 {/* Search query */}
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">بحث في نص السؤال:</label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                    {isAr ? 'بحث في نص السؤال:' : 'Search Question Text:'}
+                  </label>
                   <div className="relative">
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Search className={`absolute ${isAr ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400`} />
                     <input
                       type="text"
-                      placeholder="كلمة من السؤال..."
+                      placeholder={isAr ? 'كلمة من السؤال...' : 'Search query...'}
                       value={searchQuery}
                       onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                      className="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                      className={`w-full ${isAr ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs`}
                     />
                   </div>
                 </div>
@@ -2244,12 +2671,16 @@ export default function AdminPage() {
 
               <div className="text-xs text-slate-500 mb-3 flex items-center justify-between">
                 <div>
-                  تم العثور على <strong>{totalServerQuestions}</strong> سؤال
+                  {isAr ? (
+                    <>تم العثور على <strong>{totalServerQuestions}</strong> سؤال</>
+                  ) : (
+                    <>Found <strong>{totalServerQuestions}</strong> questions</>
+                  )}
                 </div>
                 {isLoadingServerQuestions && (
                   <div className="text-teal-600 dark:text-teal-400 text-xs flex items-center gap-1.5 animate-pulse font-medium">
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>جارٍ تحديث الأسئلة...</span>
+                    <span>{isAr ? 'جارٍ تحديث الأسئلة...' : 'Syncing questions...'}</span>
                   </div>
                 )}
               </div>
@@ -2265,23 +2696,23 @@ export default function AdminPage() {
                       <div className="flex items-start gap-3 justify-between">
                         <button
                           onClick={() => setExpandedQuestion(isExpanded ? null : q.id)}
-                          className="flex-1 text-right"
+                          className={`flex-1 ${isAr ? 'text-right' : 'text-left'}`}
                         >
                           <div className="flex items-center gap-2 mb-1">
                             <span className="text-[10px] font-mono text-slate-400 font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                               {q.id}
                             </span>
-                            <span className="text-xs font-bold text-primary-600">{sub?.icon} {sub?.nameAr}</span>
+                            <span className="text-xs font-bold text-primary-600">{sub?.icon} {isAr ? sub?.nameAr : sub?.nameEn}</span>
                             <span className={`text-[10px] px-2 py-0.5 rounded-full ${getDifficultyColor(q.difficulty)}`}>
-                              {getDifficultyLabel(q.difficulty, 'ar', q.difficultySource || 'heuristic')}
+                              {getDifficultyLabel(q.difficulty, isAr ? 'ar' : 'en', q.difficultySource || 'heuristic')}
                             </span>
                             {q.reviewedBy ? (
                               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold">
-                                ✓ معتمد: {q.reviewedBy}
+                                {isAr ? `✓ معتمد: ${q.reviewedBy}` : `✓ Verified: ${q.reviewedBy}`}
                               </span>
                             ) : (
                               <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-medium">
-                                لم يُوثق بشرياً
+                                {isAr ? 'لم يُوثق بشرياً' : 'Unverified'}
                               </span>
                             )}
                           </div>
@@ -2298,26 +2729,26 @@ export default function AdminPage() {
                                 ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100'
                                 : 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                             }`}
-                            title={q.reviewedBy ? `توثيق المراجعة: ${q.reviewedBy}` : 'توثيق واعتماد المراجعة الطبية'}
+                            title={q.reviewedBy ? (isAr ? `توثيق المراجعة: ${q.reviewedBy}` : `Peer review verified: ${q.reviewedBy}`) : (isAr ? 'توثيق واعتماد المراجعة الطبية' : 'Verify academic peer review')}
                           >
                             <CheckCircle className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleOpenEditQuestion(q)}
                             className="p-1.5 rounded-lg text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                            title="تعديل السؤال"
+                            title={isAr ? 'تعديل السؤال' : 'Edit Question'}
                           >
                             <Edit className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => {
-                              if (confirm(`هل أنت متأكد من حذف السؤال رقم (${q.id})؟`)) {
+                              if (confirm(isAr ? `هل أنت متأكد من حذف السؤال رقم (${q.id})؟` : `Are you sure you want to delete question #${q.id}?`)) {
                                 deleteQuestion(q.id);
-                                showToast('تم حذف السؤال.');
+                                showToast(isAr ? 'تم حذف السؤال.' : 'Question deleted.');
                               }
                             }}
                             className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
-                            title="حذف السؤال"
+                            title={isAr ? 'حذف السؤال' : 'Delete Question'}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -2343,19 +2774,19 @@ export default function AdminPage() {
                                     : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
                                 }`}
                               >
-                                {['أ', 'ب', 'ج', 'د'][i]}. {opt} {i === q.correctAnswer && '✅ (الإجابة الصحيحة)'}
+                                {(isAr ? ['أ', 'ب', 'ج', 'د'] : ['A', 'B', 'C', 'D'])[i]}. {opt} {i === q.correctAnswer && (isAr ? '✅ (الإجابة الصحيحة)' : '✅ (Correct Answer)')}
                               </div>
                             ))}
                           </div>
 
                           <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl text-slate-700 dark:text-slate-300">
-                            <strong>الشرح الطبي:</strong> {q.explanation}
+                            <strong>{isAr ? 'الشرح الطبي:' : 'Clinical Explanation:'}</strong> {q.explanation}
                           </div>
 
                           <div className="flex flex-wrap gap-4 text-[11px] text-slate-500">
-                            <span>المرجع: {q.reference || 'غير محدد'}</span>
-                            <span>الجامعة: {q.university || 'عام'}</span>
-                            <span>السنة: {q.year || '2024'}</span>
+                            <span>{isAr ? `المرجع: ${q.reference || 'غير محدد'}` : `Reference: ${q.reference || 'N/A'}`}</span>
+                            <span>{isAr ? `الجامعة: ${q.university || 'عام'}` : `University: ${q.university || 'General'}`}</span>
+                            <span>{isAr ? `السنة: ${q.year || '2024'}` : `Year: ${q.year || '2024'}`}</span>
                           </div>
                         </div>
                       )}
@@ -2375,7 +2806,7 @@ export default function AdminPage() {
                     <ChevronRight className="w-5 h-5" />
                   </button>
                   <span className="text-xs font-bold">
-                    صفحة {currentPage} من {totalPages}
+                    {isAr ? `صفحة ${currentPage} من ${totalPages}` : `Page ${currentPage} of ${totalPages}`}
                   </span>
                   <button
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
@@ -2400,10 +2831,14 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="w-5 h-5 text-amber-500" />
-                    <h3 className="font-bold text-lg">بلاغات وملاحظات الطلاب على الأسئلة</h3>
+                    <h3 className="font-bold text-lg">
+                      {isAr ? 'بلاغات وملاحظات الطلاب على الأسئلة' : 'Student Question Reports & Flags'}
+                    </h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    مراجعة البلاغات المرسلة من الطلاب أثناء جلسات التدريب والامتحانات للتدقيق الطبي والتصحيح الفوري.
+                    {isAr
+                      ? 'مراجعة البلاغات المرسلة من الطلاب أثناء جلسات التدريب والامتحانات للتدقيق الطبي والتصحيح الفوري.'
+                      : 'Review reports submitted by students during quiz sessions for rapid clinical audit and corrections.'}
                   </p>
                 </div>
 
@@ -2419,10 +2854,10 @@ export default function AdminPage() {
                           : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
-                      {st === 'all' && `الكل (${reportsList.length})`}
-                      {st === 'pending' && `جديدة (${reportsList.filter((r) => r.status === 'pending').length})`}
-                      {st === 'reviewed' && `تم التدقيق (${reportsList.filter((r) => r.status === 'reviewed').length})`}
-                      {st === 'resolved' && `محلولة (${reportsList.filter((r) => r.status === 'resolved').length})`}
+                      {st === 'all' && (isAr ? `الكل (${reportsList.length})` : `All (${reportsList.length})`)}
+                      {st === 'pending' && (isAr ? `جديدة (${reportsList.filter((r) => r.status === 'pending').length})` : `Pending (${reportsList.filter((r) => r.status === 'pending').length})`)}
+                      {st === 'reviewed' && (isAr ? `تم التدقيق (${reportsList.filter((r) => r.status === 'reviewed').length})` : `Audited (${reportsList.filter((r) => r.status === 'reviewed').length})`)}
+                      {st === 'resolved' && (isAr ? `محلولة (${reportsList.filter((r) => r.status === 'resolved').length})` : `Resolved (${reportsList.filter((r) => r.status === 'resolved').length})`)}
                     </button>
                   ))}
                 </div>
@@ -2431,8 +2866,12 @@ export default function AdminPage() {
               {filteredReports.length === 0 ? (
                 <div className="text-center py-12 text-slate-400">
                   <span className="text-4xl block mb-2">🎉</span>
-                  <p className="font-bold text-sm">لا توجد بلاغات في هذه الفئة حالياً</p>
-                  <p className="text-xs text-slate-500 mt-1">بنك الأسئلة مدقق ومحدث وفقاً لأحدث المراجع الطبية.</p>
+                  <p className="font-bold text-sm">
+                    {isAr ? 'لا توجد بلاغات في هذه الفئة حالياً' : 'No reports found in this category'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {isAr ? 'بنك الأسئلة مدقق ومحدث وفقاً لأحدث المراجع الطبية.' : 'All clinical items verified against standard guidelines.'}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -2457,7 +2896,7 @@ export default function AdminPage() {
                               {report.questionId}
                             </span>
                             <span className="text-xs font-bold text-primary-600">
-                              {subObj?.icon} {subObj?.nameAr || report.subjectId}
+                              {subObj?.icon} {isAr ? (subObj?.nameAr || report.subjectId) : (subObj?.nameEn || report.subjectId)}
                             </span>
                             <span className="text-xs bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold px-2 py-0.5 rounded-full">
                               {getReasonLabel(report.reason)}
@@ -2474,12 +2913,12 @@ export default function AdminPage() {
                                   : 'bg-green-100 text-green-800 dark:bg-green-900/60 dark:text-green-300'
                               }`}
                             >
-                              {report.status === 'pending' && '⏳ قيد المراجعة'}
-                              {report.status === 'reviewed' && '👁️ تم التدقيق'}
-                              {report.status === 'resolved' && '✅ تم التصحيح'}
+                              {report.status === 'pending' && (isAr ? '⏳ قيد المراجعة' : '⏳ Pending Review')}
+                              {report.status === 'reviewed' && (isAr ? '👁️ تم التدقيق' : '👁️ Audited')}
+                              {report.status === 'resolved' && (isAr ? '✅ تم التصحيح' : '✅ Resolved')}
                             </span>
                             <span className="text-[11px] text-slate-400">
-                              {new Date(report.createdAt).toLocaleDateString('ar-EG', {
+                              {new Date(report.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
                                 month: 'short',
                                 day: 'numeric',
                               })}
@@ -2489,19 +2928,23 @@ export default function AdminPage() {
 
                         {/* Student details */}
                         <div className="text-xs text-slate-600 dark:text-slate-400 mb-2">
-                          بواسطة: <strong className="text-slate-800 dark:text-slate-200">{report.userName}</strong> ({report.userEmail})
+                          {isAr ? 'بواسطة:' : 'By:'} <strong className="text-slate-800 dark:text-slate-200">{report.userName}</strong> ({report.userEmail})
                         </div>
 
                         {/* Report Note */}
                         <div className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 mb-3">
-                          <strong className="block text-slate-400 mb-1">تفاصيل وملاحظة الطالب:</strong>
+                          <strong className="block text-slate-400 mb-1">
+                            {isAr ? 'تفاصيل وملاحظة الطالب:' : 'Student Note & Feedback:'}
+                          </strong>
                           <p className="whitespace-pre-wrap">{report.details}</p>
                         </div>
 
                         {/* Question Snippet if available */}
                         {qObj && (
                           <div className="text-xs text-slate-500 bg-slate-100/70 dark:bg-slate-900/40 p-2.5 rounded-lg mb-3">
-                            <span className="font-bold text-slate-700 dark:text-slate-300">نص السؤال الحالي: </span>
+                            <span className="font-bold text-slate-700 dark:text-slate-300">
+                              {isAr ? 'نص السؤال الحالي: ' : 'Current Question Text: '}
+                            </span>
                             {qObj.text}
                           </div>
                         )}
@@ -2514,7 +2957,7 @@ export default function AdminPage() {
                               className="btn-primary text-xs py-1.5 px-3 font-bold flex items-center gap-1.5"
                             >
                               <Edit className="w-3.5 h-3.5" />
-                              <span>تعديل السؤال في البنك</span>
+                              <span>{isAr ? 'تعديل السؤال في البنك' : 'Edit Question in Bank'}</span>
                             </button>
                           )}
 
@@ -2523,7 +2966,7 @@ export default function AdminPage() {
                               onClick={() => handleUpdateReport(report.id, 'reviewed')}
                               className="btn-secondary text-xs py-1.5 px-3 font-bold text-blue-600 !border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40"
                             >
-                              👁️ تعليم كمراجع
+                              {isAr ? '👁️ تعليم كمراجع' : '👁️ Mark as Audited'}
                             </button>
                           )}
 
@@ -2533,7 +2976,7 @@ export default function AdminPage() {
                               className="btn-secondary text-xs py-1.5 px-3 font-bold text-green-600 !border-green-300 hover:bg-green-50 dark:hover:bg-green-950/40 flex items-center gap-1"
                             >
                               <CheckCircle className="w-3.5 h-3.5" />
-                              <span>تم الحل والتحديث</span>
+                              <span>{isAr ? 'تم الحل والتحديث' : 'Mark as Resolved'}</span>
                             </button>
                           )}
                         </div>
@@ -2556,10 +2999,14 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <MessageSquare className="w-5 h-5 text-teal-600" />
-                    <h3 className="font-bold text-lg">إدارة آراء وتجارب طلاب الطب</h3>
+                    <h3 className="font-bold text-lg">
+                      {isAr ? 'إدارة آراء وتجارب طلاب الطب' : 'Medical Student Testimonials & Reviews'}
+                    </h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    التحكم في الآراء والتقييمات التي تظهر في قسم الثقة وآراء الطلاب بالصفحة الرئيسية.
+                    {isAr
+                      ? 'التحكم في الآراء والتقييمات التي تظهر في قسم الثقة وآراء الطلاب بالصفحة الرئيسية.'
+                      : 'Manage student testimonials and ratings shown on the homepage credibility section.'}
                   </p>
                 </div>
 
@@ -2568,19 +3015,21 @@ export default function AdminPage() {
                   className="btn-primary text-xs py-2.5 px-4 font-bold flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>إضافة رأي طالب جديد</span>
+                  <span>{isAr ? 'إضافة رأي طالب جديد' : 'Add Testimonial'}</span>
                 </button>
               </div>
 
               {testimonialsList.length === 0 ? (
                 <div className="text-center py-12 text-slate-400">
                   <span className="text-4xl block mb-2">💬</span>
-                  <p className="font-bold text-sm">لا توجد آراء مسجلة حتى الآن</p>
+                  <p className="font-bold text-sm">
+                    {isAr ? 'لا توجد آراء مسجلة حتى الآن' : 'No testimonials recorded yet'}
+                  </p>
                   <button
                     onClick={() => setIsTestimonialModalOpen(true)}
                     className="btn-primary text-xs py-2 px-4 mt-3"
                   >
-                    أضف أول رأي لطالب
+                    {isAr ? 'أضف أول رأي لطالب' : 'Add First Testimonial'}
                   </button>
                 </div>
               ) : (
@@ -2602,7 +3051,7 @@ export default function AdminPage() {
                               </span>
                             </h4>
                             <p className="text-[11px] text-slate-500">
-                              {t.university} • الفرقة {t.yearLevel}
+                              {t.university} • {isAr ? `الفرقة ${t.yearLevel}` : `Year ${t.yearLevel}`}
                             </p>
                             {t.scoreHighlight && (
                               <span className="inline-block mt-1 text-[10px] bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300 font-bold px-2 py-0.5 rounded-md">
@@ -2618,7 +3067,9 @@ export default function AdminPage() {
                                 : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                             }`}
                           >
-                            {t.isApproved ? 'معتمد بالرئيسية' : 'مخفي / مسودة'}
+                            {t.isApproved
+                              ? (isAr ? 'معتمد بالرئيسية' : 'Approved on Homepage')
+                              : (isAr ? 'مخفي / مسودة' : 'Hidden / Draft')}
                           </span>
                         </div>
 
@@ -2634,7 +3085,9 @@ export default function AdminPage() {
                             t.isApproved ? 'text-amber-600' : 'text-green-600'
                           }`}
                         >
-                          {t.isApproved ? 'إخفاء من الصفحة الرئيسية' : 'إظهار في الصفحة الرئيسية'}
+                          {t.isApproved
+                            ? (isAr ? 'إخفاء من الصفحة الرئيسية' : 'Hide from Homepage')
+                            : (isAr ? 'إظهار في الصفحة الرئيسية' : 'Show on Homepage')}
                         </button>
 
                         <button
@@ -2642,7 +3095,7 @@ export default function AdminPage() {
                           className="text-red-500 hover:text-red-700 flex items-center gap-1"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          <span>حذف</span>
+                          <span>{isAr ? 'حذف' : 'Delete'}</span>
                         </button>
                       </div>
                     </div>
@@ -2663,23 +3116,31 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <CreditCard className="w-5 h-5 text-emerald-600" />
-                    <h3 className="font-bold text-lg">طلبات الدفع والتحويل اليدوي</h3>
+                    <h3 className="font-bold text-lg">
+                      {isAr ? 'طلبات الدفع والتحويل اليدوي' : 'Manual Transfers & Payments Review'}
+                    </h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    مراجعة تحويلات فودافون كاش وإنستاباي وفوري واعتماد تفعيل اشتراكات الطلاب بضغطة واحدة.
+                    {isAr
+                      ? 'مراجعة تحويلات فودافون كاش وإنستاباي وفوري واعتماد تفعيل اشتراكات الطلاب بضغطة واحدة.'
+                      : 'Review Vodafone Cash, InstaPay, and Fawry receipts and approve subscriptions with 1 click.'}
                   </p>
                 </div>
 
                 <div className="text-xs font-bold bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl">
-                  قيد المراجعة: <strong className="text-amber-600">{paymentsList.filter((p: any) => p.status === 'pending').length}</strong> طلب
+                  {isAr ? 'قيد المراجعة:' : 'Pending Review:'} <strong className="text-amber-600">{paymentsList.filter((p: any) => p.status === 'pending').length}</strong> {isAr ? 'طلب' : 'requests'}
                 </div>
               </div>
 
               {paymentsList.length === 0 ? (
                 <div className="text-center py-12 text-slate-400">
                   <span className="text-4xl block mb-2">💸</span>
-                  <p className="font-bold text-sm">لا توجد طلبات دفع جديدة حالياً</p>
-                  <p className="text-xs text-slate-500 mt-1">أي طلب تحويل يرسله الطالب سيظهر هنا مباشرة للمراجعة والاعتماد.</p>
+                  <p className="font-bold text-sm">
+                    {isAr ? 'لا توجد طلبات دفع جديدة حالياً' : 'No pending payment requests'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {isAr ? 'أي طلب تحويل يرسله الطالب سيظهر هنا مباشرة للمراجعة والاعتماد.' : 'Any receipt uploaded by students will appear here for verification.'}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -2701,9 +3162,15 @@ export default function AdminPage() {
                             <span className="text-xs text-slate-500 font-mono">({payment.userEmail})</span>
                           </div>
                           <p className="text-xs text-slate-500 mt-0.5">
-                            الباقة: <strong>{payment.planType === 'monthly_all' ? 'الباقة الشهرية الشاملة' : payment.planType === 'yearly_year' ? `باقة السنة ${payment.yearLevel}` : `كورس ${payment.subjectId}`}</strong>
-                            {' • '}المبلغ: <strong className="text-primary-600 font-black">{payment.amount} ج.م</strong>
-                            {' • '}الوسيلة: <strong className="uppercase">{payment.method}</strong>
+                            {isAr ? 'الباقة:' : 'Plan:'} <strong>
+                              {payment.planType === 'monthly_all'
+                                ? (isAr ? 'الباقة الشهرية الشاملة' : 'All-Access Monthly Pass')
+                                : payment.planType === 'yearly_year'
+                                ? (isAr ? `باقة السنة ${payment.yearLevel}` : `Year ${payment.yearLevel} Full Access`)
+                                : (isAr ? `كورس ${payment.subjectId}` : `Course: ${payment.subjectId}`)}
+                            </strong>
+                            {' • '}{isAr ? 'المبلغ:' : 'Amount:'} <strong className="text-primary-600 font-black">{payment.amount} {isAr ? 'ج.م' : 'EGP'}</strong>
+                            {' • '}{isAr ? 'الوسيلة:' : 'Method:'} <strong className="uppercase">{payment.method}</strong>
                           </p>
                         </div>
 
@@ -2717,12 +3184,12 @@ export default function AdminPage() {
                                 : 'bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-300'
                             }`}
                           >
-                            {payment.status === 'pending' && '⏳ قيد المراجعة'}
-                            {payment.status === 'completed' && '✅ تم الاعتماد والتفعيل'}
-                            {payment.status === 'rejected' && '❌ مرفوض'}
+                            {payment.status === 'pending' && (isAr ? '⏳ قيد المراجعة' : '⏳ Pending Review')}
+                            {payment.status === 'completed' && (isAr ? '✅ تم الاعتماد والتفعيل' : '✅ Approved & Activated')}
+                            {payment.status === 'rejected' && (isAr ? '❌ مرفوض' : '❌ Rejected')}
                           </span>
                           <span className="text-[11px] text-slate-400">
-                            {new Date(payment.createdAt).toLocaleDateString('ar-EG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            {new Date(payment.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
                       </div>
@@ -2730,14 +3197,14 @@ export default function AdminPage() {
                       {/* Transfer Reference / Sender details */}
                       <div className="p-3 bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 mb-3 flex flex-wrap gap-4">
                         {payment.senderNumber && (
-                          <span>رقم المحول منه: <strong className="font-mono text-primary-600">{payment.senderNumber}</strong></span>
+                          <span>{isAr ? 'رقم المحول منه:' : 'Sender Wallet:'} <strong className="font-mono text-primary-600">{payment.senderNumber}</strong></span>
                         )}
                         {payment.transferRef && (
-                          <span>كود العملية / المرجع: <strong className="font-mono text-primary-600">{payment.transferRef}</strong></span>
+                          <span>{isAr ? 'كود العملية / المرجع:' : 'Transaction Reference:'} <strong className="font-mono text-primary-600">{payment.transferRef}</strong></span>
                         )}
                         {payment.proofImageUrl && (
                           <a href={payment.proofImageUrl} target="_blank" rel="noreferrer" className="text-teal-600 hover:underline font-bold">
-                            🔍 معاينة صورة إيصال التحويل
+                            {isAr ? '🔍 معاينة صورة إيصال التحويل' : '🔍 View Payment Receipt'}
                           </a>
                         )}
                       </div>
@@ -2750,18 +3217,18 @@ export default function AdminPage() {
                             className="btn-primary text-xs py-1.5 px-3.5 font-bold flex items-center gap-1.5"
                           >
                             <CheckCircle className="w-3.5 h-3.5" />
-                            <span>اعتماد التحويل وتفعيل الاشتراك فوراً</span>
+                            <span>{isAr ? 'اعتماد التحويل وتفعيل الاشتراك فوراً' : 'Approve Transfer & Activate'}</span>
                           </button>
 
                           <button
                             onClick={() => {
-                              if (confirm('هل أنت متأكد من رفض هذا الطلب؟')) {
+                              if (confirm(isAr ? 'هل أنت متأكد من رفض هذا الطلب؟' : 'Are you sure you want to reject this request?')) {
                                 handleReviewPayment(payment.id, 'rejected');
                               }
                             }}
                             className="btn-ghost text-xs py-1.5 px-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
                           >
-                            رفض الطلب
+                            {isAr ? 'رفض الطلب' : 'Reject Request'}
                           </button>
                         </div>
                       )}
@@ -2784,10 +3251,14 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <ShieldAlert className="w-5 h-5 text-rose-600" />
-                    <h3 className="font-bold text-lg">الأمان ومكافحة السحب الآلي للأسئلة</h3>
+                    <h3 className="font-bold text-lg">
+                      {isAr ? 'الأمان ومكافحة السحب الآلي للأسئلة' : 'Security & Anti-Scraping Defense'}
+                    </h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    مراقبة وتتبع الحسابات المشبوهة، والإيقاف التلقائي لمحاولات السحب (&gt;20 سؤال خلال 10 ثوان)، ومراقبة أكثر الحسابات استهلاكاً للـ API.
+                    {isAr
+                      ? 'مراقبة وتتبع الحسابات المشبوهة، والإيقاف التلقائي لمحاولات السحب (>20 سؤال خلال 10 ثوان)، ومراقبة أكثر الحسابات استهلاكاً للـ API.'
+                      : 'Monitor suspicious accounts, automated bot-scraping triggers (>20 questions in 10s), and high-frequency API consumers.'}
                   </p>
                 </div>
 
@@ -2796,54 +3267,138 @@ export default function AdminPage() {
                   className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>تحديث السجلات</span>
+                  <span>{isAr ? 'تحديث السجلات' : 'Refresh Logs'}</span>
                 </button>
               </div>
 
               {/* Security Metrics */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
                 <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50">
-                  <span className="text-xs text-rose-700 dark:text-rose-300 font-bold block mb-1">الحسابات الموقوفة حالياً</span>
+                  <span className="text-xs text-rose-700 dark:text-rose-300 font-bold block mb-1">
+                    {isAr ? 'الحسابات الموقوفة حالياً' : 'Suspended Accounts'}
+                  </span>
                   <div className="text-2xl font-black text-rose-600">{securityData.suspendedUsers.length}</div>
-                  <span className="text-[11px] text-rose-500 mt-1 block">نشاط غير بشري مشبوه</span>
+                  <span className="text-[11px] text-rose-500 mt-1 block">
+                    {isAr ? 'نشاط غير بشري مشبوه' : 'Automated scraping alerts'}
+                  </span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-slate-500 font-bold block mb-1">السقف اليومي للاشتراك</span>
-                  <div className="text-2xl font-black text-slate-900 dark:text-white">400 سؤال/يوم</div>
-                  <span className="text-[11px] text-slate-500 mt-1 block">20 سؤال/يوم للتجربة</span>
+                  <span className="text-xs text-slate-500 font-bold block mb-1">
+                    {isAr ? 'السقف اليومي للاشتراك' : 'Daily Quota Cap'}
+                  </span>
+                  <div className="text-2xl font-black text-slate-900 dark:text-white">
+                    {isAr ? '400 سؤال/يوم' : '400 Qs / day'}
+                  </div>
+                  <span className="text-[11px] text-slate-500 mt-1 block">
+                    {isAr ? '20 سؤال/يوم للتجربة' : '20 Qs / day for trial'}
+                  </span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                  <span className="text-xs text-slate-500 font-bold block mb-1">حساس كشف السحب السريع</span>
-                  <div className="text-2xl font-black text-slate-900 dark:text-white">&gt; 20 في 10s</div>
-                  <span className="text-[11px] text-slate-500 mt-1 block">إيقاف فوري + تنبيه للمسؤول</span>
+                  <span className="text-xs text-slate-500 font-bold block mb-1">
+                    {isAr ? 'حساس كشف السحب السريع' : 'High-Speed Scraping Trigger'}
+                  </span>
+                  <div className="text-2xl font-black text-slate-900 dark:text-white">&gt; 20 in 10s</div>
+                  <span className="text-[11px] text-slate-500 mt-1 block">
+                    {isAr ? 'إيقاف فوري + تنبيه للمسؤول' : 'Instant ban + admin alert'}
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Suspended Accounts Table */}
+            {/* Admin Password Change Card */}
+            <div className="card p-6 border-primary-500/30 bg-primary-950/10">
+              <div className="flex items-center gap-2 mb-2">
+                <Lock className="w-5 h-5 text-primary-500" />
+                <h4 className="font-bold text-base text-slate-900 dark:text-white">
+                  {isAr
+                    ? `🔑 تغيير وتأمين كلمة مرور حساب المدير (${user?.email || 'alihassanofficial911@gmail.com'})`
+                    : `🔑 Change & Secure Admin Password (${user?.email || 'alihassanofficial911@gmail.com'})`}
+                </h4>
+              </div>
+              <p className="text-xs text-slate-500 mb-4">
+                {isAr
+                  ? 'قم بتحديث كلمة المرور الخاصة بحسابك الإداري فوراً. يتم تشفير كلمة المرور وتحديثها في قاعدة البيانات المحلية و Supabase Auth.'
+                  : 'Update your administrative account password immediately. It is encrypted and synced with the database and Supabase Auth.'}
+              </p>
+
+              {adminPasswordMsg && (
+                <div
+                  className={`p-3 rounded-xl text-xs mb-4 border ${
+                    adminPasswordMsg.error
+                      ? 'bg-red-500/20 text-red-300 border-red-500/30'
+                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                  }`}
+                >
+                  {adminPasswordMsg.text}
+                </div>
+              )}
+
+              <form onSubmit={handleAdminChangePassword} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    {isAr ? 'كلمة المرور الجديدة:' : 'New Password:'}
+                  </label>
+                  <input
+                    type="password"
+                    value={adminNewPassword}
+                    onChange={(e) => setAdminNewPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="input-field w-full text-xs"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    {isAr ? 'تأكيد كلمة المرور:' : 'Confirm Password:'}
+                  </label>
+                  <input
+                    type="password"
+                    value={adminConfirmPassword}
+                    onChange={(e) => setAdminConfirmPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="input-field w-full text-xs"
+                    required
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    disabled={adminPasswordLoading}
+                    className="btn-primary w-full py-2.5 text-xs font-bold flex items-center justify-center gap-2"
+                  >
+                    {adminPasswordLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    <span>{isAr ? 'حفظ كلمة المرور الجديدة' : 'Save New Password'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
             <div className="card p-6">
               <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                 <UserX className="w-4 h-4 text-rose-600" />
-                <span>قائمة الحسابات الموقوفة وتنبيهات الإدارة</span>
+                <span>{isAr ? 'قائمة الحسابات الموقوفة وتنبيهات الإدارة' : 'Suspended Accounts & Security Alerts'}</span>
               </h4>
 
               {securityData.suspendedUsers.length === 0 ? (
                 <div className="text-center py-8 text-slate-400">
                   <Shield className="w-10 h-10 mx-auto text-emerald-500 mb-2 opacity-80" />
-                  <p className="font-bold text-sm text-slate-700 dark:text-slate-300">لا توجد حسابات موقوفة حالياً</p>
-                  <p className="text-xs text-slate-500 mt-1">كافة الحسابات تعمل ضمن المعدلات الطبيعية والآمنة.</p>
+                  <p className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                    {isAr ? 'لا توجد حسابات موقوفة حالياً' : 'No suspended accounts'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {isAr ? 'كافة الحسابات تعمل ضمن المعدلات الطبيعية والآمنة.' : 'All accounts are operating within standard human learning thresholds.'}
+                  </p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-right text-xs">
+                  <table className={`w-full text-xs ${isAr ? 'text-right' : 'text-left'}`}>
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-bold">
-                        <th className="py-2.5 px-3">الطالب</th>
-                        <th className="py-2.5 px-3">سبب الإيقاف</th>
-                        <th className="py-2.5 px-3">تاريخ الإيقاف</th>
-                        <th className="py-2.5 px-3">الإجراء</th>
+                        <th className="py-2.5 px-3">{isAr ? 'الطالب' : 'Student'}</th>
+                        <th className="py-2.5 px-3">{isAr ? 'سبب الإيقاف' : 'Reason'}</th>
+                        <th className="py-2.5 px-3">{isAr ? 'تاريخ الإيقاف' : 'Suspension Date'}</th>
+                        <th className="py-2.5 px-3">{isAr ? 'الإجراء' : 'Action'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2854,10 +3409,10 @@ export default function AdminPage() {
                             <div className="text-[11px] text-slate-400">{user.email}</div>
                           </td>
                           <td className="py-3 px-3 font-semibold text-rose-600">
-                            {user.suspensionReason || alert?.reason || 'اشتباه سحب آلي'}
+                            {user.suspensionReason || alert?.reason || (isAr ? 'اشتباه سحب آلي' : 'Scraping suspicion')}
                           </td>
                           <td className="py-3 px-3 text-slate-500">
-                            {user.suspendedAt ? new Date(user.suspendedAt).toLocaleString('ar-EG') : 'الآن'}
+                            {user.suspendedAt ? new Date(user.suspendedAt).toLocaleString(isAr ? 'ar-EG' : 'en-US') : (isAr ? 'الآن' : 'Now')}
                           </td>
                           <td className="py-3 px-3">
                             <button
@@ -2865,7 +3420,7 @@ export default function AdminPage() {
                               className="btn-primary text-xs py-1.5 px-3 font-bold bg-emerald-600 hover:bg-emerald-700 flex items-center gap-1"
                             >
                               <UserCheck className="w-3.5 h-3.5" />
-                              <span>رفع الإيقاف</span>
+                              <span>{isAr ? 'رفع الإيقاف' : 'Unsuspend'}</span>
                             </button>
                           </td>
                         </tr>
@@ -2880,19 +3435,19 @@ export default function AdminPage() {
             <div className="card p-6">
               <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-primary-600" />
-                <span>أعلى الحسابات استهلاكاً للـ API وفحص الأسئلة</span>
+                <span>{isAr ? 'أعلى الحسابات استهلاكاً للـ API وفحص الأسئلة' : 'Top API & Question Consumers'}</span>
               </h4>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs">
+                <table className={`w-full text-xs ${isAr ? 'text-right' : 'text-left'}`}>
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-bold">
-                      <th className="py-2.5 px-3">المستخدم</th>
-                      <th className="py-2.5 px-3">الكلية والفرقة</th>
-                      <th className="py-2.5 px-3 text-center">الأسئلة اليوم</th>
-                      <th className="py-2.5 px-3 text-center">إجمالي الحل</th>
-                      <th className="py-2.5 px-3 text-center">طلبات الـ API</th>
-                      <th className="py-2.5 px-3 text-center">الحالة</th>
+                      <th className="py-2.5 px-3">{isAr ? 'المستخدم' : 'User'}</th>
+                      <th className="py-2.5 px-3">{isAr ? 'الكلية والفرقة' : 'Faculty & Year'}</th>
+                      <th className="py-2.5 px-3 text-center">{isAr ? 'الأسئلة اليوم' : 'Daily Qs'}</th>
+                      <th className="py-2.5 px-3 text-center">{isAr ? 'إجمالي الحل' : 'Total Solved'}</th>
+                      <th className="py-2.5 px-3 text-center">{isAr ? 'طلبات الـ API' : 'API Calls'}</th>
+                      <th className="py-2.5 px-3 text-center">{isAr ? 'الحالة' : 'Status'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2903,7 +3458,7 @@ export default function AdminPage() {
                           <div className="text-[11px] text-slate-400">{consumer.email}</div>
                         </td>
                         <td className="py-3 px-3 text-slate-500">
-                          {consumer.university ? `${consumer.university} (سنة ${consumer.yearLevel})` : '-'}
+                          {consumer.university ? `${consumer.university} (${isAr ? `سنة ${consumer.yearLevel}` : `Year ${consumer.yearLevel}`})` : '-'}
                         </td>
                         <td className="py-3 px-3 text-center font-bold text-primary-600">
                           {consumer.dailyAnswerCount || 0}
@@ -2917,11 +3472,11 @@ export default function AdminPage() {
                         <td className="py-3 px-3 text-center">
                           {consumer.isSuspended ? (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
-                              موقوف
+                              {isAr ? 'موقوف' : 'Suspended'}
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
-                              نشط
+                              {isAr ? 'نشط' : 'Active'}
                             </span>
                           )}
                         </td>
@@ -2944,23 +3499,31 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <RotateCcw className="w-5 h-5 text-amber-600" />
-                    <h3 className="font-bold text-lg">إدارة ومراجعة طلبات استرجاع الأموال</h3>
+                    <h3 className="font-bold text-lg">
+                      {isAr ? 'إدارة ومراجعة طلبات استرجاع الأموال' : 'Refunds & Money-Back Requests'}
+                    </h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    ضمان 14 يوماً مع شرط الاستخدام العادل (حل أقل من 100 سؤال) لحماية بنك الأسئلة من الاستهلاك الكامل قبل الاسترجاع.
+                    {isAr
+                      ? 'ضمان 14 يوماً مع شرط الاستخدام العادل (حل أقل من 100 سؤال) لحماية بنك الأسئلة من الاستهلاك الكامل قبل الاسترجاع.'
+                      : '14-day refund guarantee with fair use policy (<100 questions solved) to protect the question bank.'}
                   </p>
                 </div>
 
                 <div className="text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 px-3 py-1.5 rounded-xl">
-                  طلبات معلقة: {refundsList.filter((r) => r.status === 'pending').length}
+                  {isAr ? 'طلبات معلقة:' : 'Pending Requests:'} {refundsList.filter((r) => r.status === 'pending').length}
                 </div>
               </div>
 
               {refundsList.length === 0 ? (
                 <div className="text-center py-10 text-slate-400">
                   <RotateCcw className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700 mb-2" />
-                  <p className="font-bold text-sm text-slate-700 dark:text-slate-300">لا توجد طلبات استرجاع مقدمة حالياً</p>
-                  <p className="text-xs text-slate-500 mt-1">أي طلب يرسله طالب سيظهر هنا للمراجعة وتأكيد التحويل العكسي.</p>
+                  <p className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                    {isAr ? 'لا توجد طلبات استرجاع مقدمة حالياً' : 'No refund requests submitted'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {isAr ? 'أي طلب يرسله طالب سيظهر هنا للمراجعة وتأكيد التحويل العكسي.' : 'Any student refund request will appear here for verification.'}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -2989,17 +3552,21 @@ export default function AdminPage() {
                                   : 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200'
                               }`}
                             >
-                              {refund.status === 'pending' ? 'قيد المراجعة' : refund.status === 'approved' ? 'تمت الموافقة' : 'مرفوض'}
+                              {refund.status === 'pending'
+                                ? (isAr ? 'قيد المراجعة' : 'Pending Review')
+                                : refund.status === 'approved'
+                                ? (isAr ? 'تمت الموافقة' : 'Approved')
+                                : (isAr ? 'مرفوض' : 'Rejected')}
                             </span>
                           </div>
                           <div className="text-xs text-slate-500 mt-1">
-                            المبلغ: <strong>{refund.pricePaid} ج.م</strong> | الباقة: <strong>{refund.planType}</strong> | تاريخ الطلب: {refund.createdAt ? new Date(refund.createdAt).toLocaleDateString('ar-EG') : 'اليوم'}
+                            {isAr ? 'المبلغ:' : 'Amount:'} <strong>{refund.pricePaid} {isAr ? 'ج.م' : 'EGP'}</strong> | {isAr ? 'الباقة:' : 'Plan:'} <strong>{refund.planType}</strong> | {isAr ? 'تاريخ الطلب:' : 'Date:'} {refund.createdAt ? new Date(refund.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US') : (isAr ? 'اليوم' : 'Today')}
                           </div>
                         </div>
 
                         {/* Questions answered check */}
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-slate-500">الأسئلة المُجابة:</span>
+                          <span className="text-xs text-slate-500">{isAr ? 'الأسئلة المُجابة:' : 'Questions Solved:'}</span>
                           <span
                             className={`px-2.5 py-1 rounded-xl text-xs font-bold ${
                               refund.questionsAnsweredCount <= 100
@@ -3007,13 +3574,15 @@ export default function AdminPage() {
                                 : 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
                             }`}
                           >
-                            {refund.questionsAnsweredCount} سؤال {refund.questionsAnsweredCount <= 100 ? '✓ ضمن الحد' : '⚠️ تجاوز 100'}
+                            {refund.questionsAnsweredCount} {isAr ? 'سؤال' : 'Q'} {refund.questionsAnsweredCount <= 100 ? (isAr ? '✓ ضمن الحد' : '✓ Under Limit') : (isAr ? '⚠️ تجاوز 100' : '⚠️ Exceeded 100')}
                           </span>
                         </div>
                       </div>
 
                       <div className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 mb-3">
-                        <strong className="block text-[11px] text-slate-400 mb-1">سبب طلب الاسترجاع:</strong>
+                        <strong className="block text-[11px] text-slate-400 mb-1">
+                          {isAr ? 'سبب طلب الاسترجاع:' : 'Refund Reason:'}
+                        </strong>
                         {refund.reason}
                       </div>
 
@@ -3024,14 +3593,14 @@ export default function AdminPage() {
                             className="btn-primary text-xs py-1.5 px-3.5 font-bold flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700"
                           >
                             <CheckCircle className="w-3.5 h-3.5" />
-                            <span>الموافقة على الاسترجاع وإلغاء الاشتراك</span>
+                            <span>{isAr ? 'الموافقة على الاسترجاع وإلغاء الاشتراك' : 'Approve Refund & Revoke Access'}</span>
                           </button>
 
                           <button
                             onClick={() => handleReviewRefund(refund.id, 'rejected')}
                             className="btn-ghost text-xs py-1.5 px-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
                           >
-                            رفض الطلب
+                            {isAr ? 'رفض الطلب' : 'Reject Refund'}
                           </button>
                         </div>
                       )}
@@ -3054,10 +3623,14 @@ export default function AdminPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <Layers className="w-5 h-5 text-indigo-600" />
-                    <h3 className="font-bold text-lg">تدقيق جودة المحتوى وتوازن الصعوبة</h3>
+                    <h3 className="font-bold text-lg">
+                      {isAr ? 'تدقيق جودة المحتوى وتوازن الصعوبة' : 'Content Quality & Difficulty Balance Audit'}
+                    </h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    كشف الاختلال في مستويات صعوبة الفصول (تنبيه عند تجاوز مستوى واحد 70%)، وفحص تشابه الأسئلة لمنع التكرار.
+                    {isAr
+                      ? 'كشف الاختلال في مستويات صعوبة الفصول (تنبيه عند تجاوز مستوى واحد 70%)، وفحص تشابه الأسئلة لمنع التكرار.'
+                      : 'Detect imbalance in chapter difficulty distributions (alert if any level >70%) and check question similarity.'}
                   </p>
                 </div>
 
@@ -3066,7 +3639,7 @@ export default function AdminPage() {
                   className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>إعادة فحص المحتوى</span>
+                  <span>{isAr ? 'إعادة فحص المحتوى' : 'Re-run Content Audit'}</span>
                 </button>
               </div>
 
@@ -3074,7 +3647,11 @@ export default function AdminPage() {
                 <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2.5">
                   <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
                   <span>
-                    يوجد <strong>{contentAuditData.imbalancedChaptersCount}</strong> فصل دراسي بحاجة لإعادة توازن حيث تطغى صعوبة واحدة بنسبة تفوق 70%.
+                    {isAr ? (
+                      <>يوجد <strong>{contentAuditData.imbalancedChaptersCount}</strong> فصل دراسي بحاجة لإعادة توازن حيث تطغى صعوبة واحدة بنسبة تفوق 70%.</>
+                    ) : (
+                      <>There are <strong>{contentAuditData.imbalancedChaptersCount}</strong> chapters requiring rebalancing (a single difficulty tier exceeds 70%).</>
+                    )}
                   </span>
                 </div>
               )}
@@ -3083,27 +3660,29 @@ export default function AdminPage() {
             {/* Chapters Difficulty Breakdown */}
             <div className="card p-6">
               <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-4">
-                توزيع مستويات الصعوبة عبر الفصول الدراسية
+                {isAr ? 'توزيع مستويات الصعوبة عبر الفصول الدراسية' : 'Difficulty Distribution Across Chapters'}
               </h4>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs">
+                <table className={`w-full text-xs ${isAr ? 'text-right' : 'text-left'}`}>
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-bold">
-                      <th className="py-2.5 px-3">المادة الدراسية</th>
-                      <th className="py-2.5 px-3">الفصل</th>
-                      <th className="py-2.5 px-3 text-center">إجمالي الأسئلة</th>
-                      <th className="py-2.5 px-3 text-center">سهل</th>
-                      <th className="py-2.5 px-3 text-center">متوسط</th>
-                      <th className="py-2.5 px-3 text-center">صعب</th>
-                      <th className="py-2.5 px-3 text-center">التوازن</th>
+                      <th className="py-2.5 px-3">{isAr ? 'المادة الدراسية' : 'Subject'}</th>
+                      <th className="py-2.5 px-3">{isAr ? 'الفصل' : 'Chapter'}</th>
+                      <th className="py-2.5 px-3 text-center">{isAr ? 'إجمالي الأسئلة' : 'Total Questions'}</th>
+                      <th className="py-2.5 px-3 text-center">{isAr ? 'سهل' : 'Easy'}</th>
+                      <th className="py-2.5 px-3 text-center">{isAr ? 'متوسط' : 'Medium'}</th>
+                      <th className="py-2.5 px-3 text-center">{isAr ? 'صعب' : 'Hard'}</th>
+                      <th className="py-2.5 px-3 text-center">{isAr ? 'التوازن' : 'Balance'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {contentAuditData.difficultyReport.slice(0, 30).map((row, idx) => (
                       <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                         <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
-                          {subjects.find((s) => s.id === row.subjectId)?.nameAr || row.subjectId}
+                          {isAr
+                            ? (subjects.find((s) => s.id === row.subjectId)?.nameAr || row.subjectId)
+                            : (subjects.find((s) => s.id === row.subjectId)?.nameEn || row.subjectId)}
                         </td>
                         <td className="py-3 px-3 text-slate-600 dark:text-slate-400">
                           {row.chapterId}
@@ -3121,11 +3700,11 @@ export default function AdminPage() {
                         <td className="py-3 px-3 text-center">
                           {row.hasImbalance ? (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                              ⚠️ اختلال &gt;70%
+                              {isAr ? '⚠️ اختلال >70%' : '⚠️ Imbalance >70%'}
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                              ✓ متوازن
+                              {isAr ? '✓ متوازن' : '✓ Balanced'}
                             </span>
                           )}
                         </td>
@@ -3140,21 +3719,29 @@ export default function AdminPage() {
             <div className="card p-6">
               <h4 className="font-bold text-sm text-slate-900 dark:text-white mb-4 flex items-center gap-2">
                 <FileText className="w-4 h-4 text-indigo-600" />
-                <span>كاشف الأسئلة المكررة والمتطابقة ({contentAuditData.duplicateCount})</span>
+                <span>
+                  {isAr
+                    ? `كاشف الأسئلة المكررة والمتطابقة (${contentAuditData.duplicateCount})`
+                    : `Duplicate Questions Detector (${contentAuditData.duplicateCount})`}
+                </span>
               </h4>
 
               {contentAuditData.duplicateCount === 0 ? (
                 <div className="text-center py-6 text-slate-400">
                   <CheckCircle className="w-8 h-8 mx-auto text-emerald-500 mb-2 opacity-80" />
-                  <p className="font-bold text-xs text-slate-700 dark:text-slate-300">لم يتم العثور على أي أسئلة مكررة</p>
-                  <p className="text-[11px] text-slate-500 mt-1">كافة نصوص الأسئلة فريدة ومتميزة.</p>
+                  <p className="font-bold text-xs text-slate-700 dark:text-slate-300">
+                    {isAr ? 'لم يتم العثور على أي أسئلة مكررة' : 'No duplicate questions found'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    {isAr ? 'كافة نصوص الأسئلة فريدة ومتميزة.' : 'All question vignettes are distinct and unique.'}
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {contentAuditData.duplicateQuestions.map((dup, i) => (
                     <div key={i} className="p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/40 text-xs space-y-1.5">
                       <div className="flex items-center justify-between font-bold text-amber-900 dark:text-amber-200">
-                        <span>نسبة التطابق: {Math.round(dup.similarity * 100)}%</span>
+                        <span>{isAr ? `نسبة التطابق: ${Math.round(dup.similarity * 100)}%` : `Similarity: ${Math.round(dup.similarity * 100)}%`}</span>
                         <span className="text-[10px] text-slate-400">{dup.q1.id} ↔ {dup.q2.id}</span>
                       </div>
                       <p className="text-slate-700 dark:text-slate-300">1: {dup.q1.text}</p>
@@ -3170,90 +3757,132 @@ export default function AdminPage() {
         {/* ======================================================== */}
         {/* TAB: VIDEO LECTURES MANAGEMENT */}
         {/* ======================================================== */}
+        {/* ======================================================== */}
+        {/* VIDEOS & CLINICAL LECTURES MANAGEMENT HUB */}
+        {/* ======================================================== */}
         {activeTab === 'videos' && (
           <div className="space-y-6 animate-fade-in">
             {/* Header and Controls */}
             <div className="card p-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
                 <div>
                   <div className="flex items-center gap-2">
                     <VideoIcon className="w-6 h-6 text-rose-600" />
-                    <h3 className="font-bold text-xl">إدارة محاضرات الفيديو والشروحات السريرية</h3>
+                    <h3 className="font-bold text-xl">
+                      {isAr ? 'إدارة محاضرات الفيديو والشروحات السريرية' : 'Videos & Clinical Lectures Hub'}
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                      {adminVideos.length} {isAr ? 'محاضرة' : 'Lectures'}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    إدارة شروحات المواد عبر يوتيوب (فيديوهات غير مدرجة) مع تحكم كامل في الصلاحيات والمعاينات المجانية.
+                    {isAr
+                      ? 'تحكم كامل في رفع الفيديوهات، والروابط المباشرة، والمشغل التفاعلي، وإدارة الفصول والملخصات والمرفقات والأسئلة.'
+                      : 'Full control over video uploads, direct streaming, built-in interactive player, clinical notes, attachments, and recall questions.'}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     onClick={openCreateVideoModal}
-                    className="btn-primary text-xs sm:text-sm font-bold flex items-center gap-2 px-4 py-2.5 shadow-md"
+                    className="btn-primary text-xs sm:text-sm font-bold flex items-center gap-1.5 px-4 py-2.5 shadow-md"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>إضافة فيديو جديد</span>
+                    <span>{isAr ? '➕ إضافة محاضرة جديدة' : '➕ Add New Lecture'}</span>
                   </button>
+
+                  <button
+                    onClick={handleClearAllVideos}
+                    className="px-3.5 py-2.5 rounded-xl border border-red-300 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 hover:bg-red-100 text-xs font-bold transition-all flex items-center gap-1.5"
+                    title={isAr ? 'تفريغ كافة المحاضرات الحالية لبدء إضافة محاضراتك الخاصة' : 'Clear all current lectures to start adding your own'}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{isAr ? '🗑️ تفريغ كافة المحاضرات' : '🗑️ Clear All Lectures'}</span>
+                  </button>
+
+                  <button
+                    onClick={handleResetDefaultVideos}
+                    className="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 text-xs font-bold transition-all flex items-center gap-1.5"
+                    title={isAr ? 'استعادة المحاضرات الافتراضية للمنصة' : 'Restore default sample lectures'}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{isAr ? '🔄 استعادة الافتراضية' : '🔄 Restore Defaults'}</span>
+                  </button>
+
                   <button
                     onClick={fetchAdminVideos}
                     disabled={adminVideosLoading}
-                    className="btn-secondary text-xs sm:text-sm p-2.5"
-                    title="تحديث القائمة"
+                    className="btn-secondary text-xs p-2.5"
+                    title={isAr ? 'تحديث القائمة' : 'Refresh list'}
                   >
                     <RefreshCw className={`w-4 h-4 ${adminVideosLoading ? 'animate-spin' : ''}`} />
                   </button>
                 </div>
               </div>
 
-              {/* Mandatory Admin Warning Banner */}
-              <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs sm:text-sm space-y-1 mb-4">
-                <div className="flex items-center gap-2 font-bold">
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  <span>تنبيه إلزامي لإعدادات الفيديو في YouTube Studio:</span>
-                </div>
-                <ul className="list-disc list-inside space-y-0.5 text-xs text-amber-800 dark:text-amber-300 pr-2">
-                  <li>يجب ضبط مستوى الرؤية كـ <strong>(غير مدرج - Unlisted)</strong> حتى لا يظهر في البحث العام ليوتيوب.</li>
-                  <li>يجب تفعيل خيار <strong>(السماح بالتضمين - Allow embedding)</strong> ليعمل داخل المشغل.</li>
-                  <li>يجب ألا يكون الفيديو <strong>(مخصصاً للأطفال - Not made for kids)</strong> ليعمل مشغل IFrame بدون قيود.</li>
-                </ul>
-              </div>
-
-              {/* YouTube Technical Disclaimer */}
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed mb-4">
-                ℹ️ <strong>إخلاء مسؤولية أمني:</strong> يقوم النظام بحفظ معرّف الفيديو (11 خانة) فقط وليس الرابط الكامل، ولا يرسله نهائياً في كود الصفحة للزوار أو غير المشتركين. يوتيوب حل استضافة اقتصادي وعالي السرعة في مصر، ولكنه لا يوفر تشفير DRM مانعاً للنسخ بنسبة 100%. التصميم مبني بـ Provider Adapter يسمح بالتحويل إلى Bunny Stream أو Cloudflare Stream مستقبلاً دون تعديل الواجهة.
-              </div>
-
-              {/* Subject Filter */}
-              <div className="flex items-center gap-3 pt-2">
-                <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">تصفية حسب المادة:</label>
-                <select
-                  value={videoSubjectFilter}
-                  onChange={(e) => setVideoSubjectFilter(e.target.value)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-                >
-                  <option value="all">كل المواد ({adminVideos.length})</option>
-                  {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nameAr}
+              {/* Subject Filter & Quick Search */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                    {isAr ? 'تصفية بالمادة:' : 'Filter by Subject:'}
+                  </label>
+                  <select
+                    value={videoSubjectFilter}
+                    onChange={(e) => setVideoSubjectFilter(e.target.value)}
+                    className="w-full text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-500 transition-colors"
+                  >
+                    <option value="all">
+                      {isAr ? `كل المواد (${adminVideos.length})` : `All Subjects (${adminVideos.length})`}
                     </option>
-                  ))}
-                </select>
+                    {subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {isAr ? s.nameAr : s.nameEn} ({adminVideos.filter((v) => v.subjectId === s.id).length})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Search className="w-4 h-4 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder={isAr ? 'بحث سريع في عناوين المحاضرات...' : 'Quick search in lecture titles...'}
+                    onChange={(e) => {
+                      const query = e.target.value.toLowerCase().trim();
+                      if (!query) {
+                        fetchAdminVideos();
+                      } else {
+                        setAdminVideos((prev) =>
+                          prev.filter(
+                            (v) =>
+                              v.titleAr.toLowerCase().includes(query) ||
+                              v.titleEn.toLowerCase().includes(query) ||
+                              v.subjectId.toLowerCase().includes(query)
+                          )
+                        );
+                      }
+                    }}
+                    className="w-full text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary-500 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
+                  />
+                </div>
               </div>
             </div>
 
             {/* Video List Table */}
             <div className="card overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs">
+                <table className={`w-full ${isAr ? 'text-right' : 'text-left'} text-xs`}>
                   <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                     <tr>
-                      <th className="py-3 px-4 font-bold">الترتيب</th>
-                      <th className="py-3 px-4 font-bold">المادة</th>
-                      <th className="py-3 px-4 font-bold">عنوان المحاضرة</th>
-                      <th className="py-3 px-4 font-bold">المزوّد والمعرّف</th>
-                      <th className="py-3 px-4 font-bold">المدة</th>
-                      <th className="py-3 px-4 font-bold">نوع الوصول</th>
-                      <th className="py-3 px-4 font-bold">حالة النشر</th>
-                      <th className="py-3 px-4 font-bold text-center">إجراءات</th>
+                      <th className="py-3 px-4 font-bold">{isAr ? 'الترتيب' : 'Order'}</th>
+                      <th className="py-3 px-4 font-bold">{isAr ? 'المادة والباب' : 'Subject & Module'}</th>
+                      <th className="py-3 px-4 font-bold">{isAr ? 'عنوان المحاضرة' : 'Lecture Title'}</th>
+                      <th className="py-3 px-4 font-bold">{isAr ? 'نوع المصدر' : 'Source Type'}</th>
+                      <th className="py-3 px-4 font-bold">{isAr ? 'المدة' : 'Duration'}</th>
+                      <th className="py-3 px-4 font-bold">{isAr ? 'المرفقات والأسئلة' : 'Files & MCQs'}</th>
+                      <th className="py-3 px-4 font-bold">{isAr ? 'نوع الوصول' : 'Access Level'}</th>
+                      <th className="py-3 px-4 font-bold">{isAr ? 'حالة النشر' : 'Status'}</th>
+                      <th className="py-3 px-4 font-bold text-center">{isAr ? 'إجراءات' : 'Actions'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -3261,46 +3890,86 @@ export default function AdminPage() {
                       .filter((v) => videoSubjectFilter === 'all' || v.subjectId === videoSubjectFilter)
                       .map((v) => {
                         const subjectObj = subjects.find((s) => s.id === v.subjectId);
+                        const isUploaded = v.provider === 'file' || (v.providerVideoId && v.providerVideoId.startsWith('/uploads/'));
+                        const isDirectUrl = v.provider === 'url';
+                        const isInteractive = v.provider === 'interactive';
+
                         return (
                           <tr key={v.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
                             <td className="py-3 px-4 font-mono font-bold text-slate-500">
                               #{v.displayOrder || 1}
                             </td>
-                            <td className="py-3 px-4 font-medium text-slate-800 dark:text-slate-200">
-                              {subjectObj ? subjectObj.nameAr : v.subjectId}
+                            <td className="py-3 px-4">
+                              <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                {isAr ? (subjectObj ? subjectObj.nameAr : v.subjectId) : (subjectObj ? subjectObj.nameEn : v.subjectId)}
+                              </div>
+                              {v.chapterId && (
+                                <div className="text-[10px] text-slate-400 font-mono">
+                                  {v.chapterId}
+                                </div>
+                              )}
                             </td>
                             <td className="py-3 px-4">
                               <div className="font-bold text-slate-900 dark:text-white max-w-xs truncate">
-                                {v.titleAr}
+                                {isAr ? v.titleAr : (v.titleEn || v.titleAr)}
                               </div>
                               <div className="text-[11px] text-slate-500 font-sans max-w-xs truncate">
-                                {v.titleEn}
+                                {isAr ? v.titleEn : (v.titleAr !== v.titleEn ? v.titleAr : '')}
                               </div>
                             </td>
-                            <td className="py-3 px-4 font-mono">
-                              <span className="inline-block px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                                {v.provider}: {v.providerVideoId}
-                              </span>
+                            <td className="py-3 px-4">
+                              {isUploaded ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                  📁 {isAr ? 'ملف مرفوع (HTML5)' : 'Uploaded Video'}
+                                </span>
+                              ) : isDirectUrl ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">
+                                  🔗 {isAr ? 'رابط خارجي' : 'Direct Stream'}
+                                </span>
+                              ) : isInteractive ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                                  📑 {isAr ? 'مشغل مدمج' : 'Built-in Player'}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                                  📺 YouTube
+                                </span>
+                              )}
                             </td>
-                            <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
-                              {Math.ceil(v.durationSeconds / 60)} دقيقة
+                            <td className="py-3 px-4 text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                              {Math.ceil((v.durationSeconds || 900) / 60)} {isAr ? 'دقيقة' : 'min'}
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2 text-[11px]">
+                                <span className="text-slate-500">
+                                  📎 {v.attachments?.length || 0}
+                                </span>
+                                <span>•</span>
+                                <span className="text-slate-500">
+                                  ❓ {v.quickQuestions?.length || 0}
+                                </span>
+                                <span>•</span>
+                                <span className="text-slate-500">
+                                  📑 {v.timestamps?.length || 0}
+                                </span>
+                              </div>
                             </td>
                             <td className="py-3 px-4">
                               {v.isFreePreview ? (
                                 <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                  معاينة مجانية
+                                  {isAr ? 'معاينة مجانية' : 'Free Preview'}
                                 </span>
                               ) : (
                                 <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 dark:bg-primary-950/60 dark:text-primary-300 border border-primary-200 dark:border-primary-800">
-                                  مشمول بالاشتراك
+                                  {isAr ? 'للمشتركين فقط' : 'Subscribers Only'}
                                 </span>
                               )}
                             </td>
                             <td className="py-3 px-4">
                               {v.isPublished ? (
-                                <span className="text-emerald-600 dark:text-emerald-400 font-bold">منشور ✅</span>
+                                <span className="text-emerald-600 dark:text-emerald-400 font-bold">{isAr ? 'منشور ✅' : 'Published ✅'}</span>
                               ) : (
-                                <span className="text-amber-600 dark:text-amber-400 font-bold">مسودة ⏸️</span>
+                                <span className="text-amber-600 dark:text-amber-400 font-bold">{isAr ? 'مسودة ⏸️' : 'Draft ⏸️'}</span>
                               )}
                             </td>
                             <td className="py-3 px-4 text-center">
@@ -3309,21 +3978,21 @@ export default function AdminPage() {
                                   href={`/videos/${v.id}`}
                                   target="_blank"
                                   className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-primary-600"
-                                  title="معاينة في الموقع"
+                                  title={isAr ? 'معاينة في الموقع' : 'Preview Live'}
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />
                                 </Link>
                                 <button
                                   onClick={() => openEditVideoModal(v)}
                                   className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
-                                  title="تعديل المحاضرة"
+                                  title={isAr ? 'تعديل المحاضرة' : 'Edit Lecture'}
                                 >
                                   <Edit className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => handleDeleteVideo(v.id, v.titleAr)}
                                   className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600"
-                                  title="حذف المحاضرة"
+                                  title={isAr ? 'حذف المحاضرة' : 'Delete Lecture'}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -3337,8 +4006,10 @@ export default function AdminPage() {
               </div>
 
               {adminVideos.length === 0 && !adminVideosLoading && (
-                <div className="p-8 text-center text-slate-500">
-                  لا توجد محاضرات فيديو مضافة حالياً. اضغط &quot;إضافة فيديو جديد&quot; للبدء.
+                <div className="p-12 text-center text-slate-500">
+                  <VideoIcon className="w-12 h-12 mx-auto text-slate-400 mb-3 opacity-60" />
+                  <p className="font-bold text-sm">لا توجد محاضرات فيديو مضافة حالياً.</p>
+                  <p className="text-xs text-slate-400 mt-1">اضغط &quot;إضافة محاضرة جديدة&quot; لرفع أو إضافة محاضراتك، أو &quot;استعادة الافتراضية&quot;.</p>
                 </div>
               )}
             </div>
@@ -3347,286 +4018,842 @@ export default function AdminPage() {
       </div>
 
       {/* ======================================================== */}
-      {/* MODAL: ADD / EDIT VIDEO LECTURE */}
+      {/* COMPREHENSIVE MODAL: ADD / EDIT MEDICAL LECTURE */}
       {/* ======================================================== */}
       {isVideoModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-            <button
-              onClick={() => setIsVideoModalOpen(false)}
-              className="absolute top-5 left-5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-              <VideoIcon className="w-6 h-6 text-rose-600" />
-              <span>{editingVideoId ? '✏️ تعديل محاضرة الفيديو' : '➕ إضافة محاضرة فيديو جديدة'}</span>
-            </h3>
-
-            {/* Mandatory Warning Banner */}
-            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs mb-5 space-y-1">
-              <div className="flex items-center gap-1.5 font-bold">
-                <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                <span>شروط يوتيوب لعمل المشغل بسلاسة:</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in" dir={isAr ? 'rtl' : 'ltr'}>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-4xl w-full p-5 sm:p-7 shadow-2xl relative max-h-[92vh] overflow-y-auto flex flex-col justify-between">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-rose-500/10 text-rose-600 flex items-center justify-center font-bold">
+                  <VideoIcon className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                    {editingVideoId
+                      ? (isAr ? '✏️ تعديل وتخصيص المحاضرة السريرية' : '✏️ Edit & Customize Clinical Lecture')
+                      : (isAr ? '➕ إضافة محاضرة سريرية جديدة ومرفقاتها' : '➕ Add New Clinical Lecture & Attachments')}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {isAr
+                      ? 'تحكم في مصدر الفيديو، والشرائح، والملخص السريري، والمرفقات القابلة للتحميل، والأسئلة التدريبية.'
+                      : 'Full control over video source, slides, clinical notes, downloadable attachments, and recall questions.'}
+                  </p>
+                </div>
               </div>
-              <p className="text-[11px] text-amber-800 dark:text-amber-300">
-                تأكد في YouTube Studio من ضبط الفيديو كـ <strong>(غير مدرج - Unlisted)</strong>، وتفعيل <strong>(السماح بالتضمين - Allow embedding)</strong>، وألا يكون مخصصاً للأطفال.
-              </p>
+
+              <button
+                onClick={() => setIsVideoModalOpen(false)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Navigation Tabs */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-4 border-b border-slate-100 dark:border-slate-800 text-xs font-bold">
+              {[
+                { id: 'source', label: isAr ? '🎬 مصدر وبيانات المحاضرة' : '🎬 Source & Basic Info' },
+                { id: 'chapters', label: isAr ? `📑 الفصول والشرائح (${videoForm.timestamps?.length || 0})` : `📑 Chapters & Slides (${videoForm.timestamps?.length || 0})` },
+                { id: 'notes', label: isAr ? '📝 الشرح والملخص السريري' : '📝 Clinical Notes & Pearls' },
+                { id: 'files', label: isAr ? `📎 الملفات والمرفقات (${videoForm.attachments?.length || 0})` : `📎 Files & Handouts (${videoForm.attachments?.length || 0})` },
+                { id: 'quiz', label: isAr ? `❓ أسئلة الاسترجاع (${videoForm.quickQuestions?.length || 0})` : `❓ Recall Questions (${videoForm.quickQuestions?.length || 0})` },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setVideoModalTab(tab.id as any)}
+                  className={`px-3 py-2 rounded-xl whitespace-nowrap transition-all ${
+                    videoModalTab === tab.id
+                      ? 'bg-primary-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             {videoFormError && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs mb-4">
+              <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-xs mb-4">
                 {videoFormError}
               </div>
             )}
 
             <form onSubmit={handleSaveVideo} className="space-y-4 text-xs sm:text-sm">
-              {/* URL or Video ID with Real-Time Extractor & Live Preview */}
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
-                <label className="block font-bold text-slate-800 dark:text-slate-200">
-                  رابط يوتيوب أو المعرّف (يدعم youtu.be, watch?v=, embed, shorts أو 11 خانة):
-                </label>
-                <input
-                  type="text"
-                  value={videoForm.urlOrId}
-                  onChange={(e) => setVideoForm({ ...videoForm, urlOrId: e.target.value })}
-                  placeholder="https://www.youtube.com/watch?v=... أو معرّف 11 خانة"
-                  dir="ltr"
-                  className="input-field w-full font-mono text-xs"
-                  required
-                />
-
-                {/* Real-time Extractor Status */}
-                {(() => {
-                  const adapter = getVideoProvider(videoForm.provider);
-                  const extracted = adapter.extractVideoId(videoForm.urlOrId);
-                  const isValid = extracted ? adapter.isValidVideoId(extracted) : false;
-
-                  if (!videoForm.urlOrId.trim()) return null;
-
-                  return (
-                    <div className="space-y-3 pt-1">
-                      <div className="flex items-center justify-between text-xs font-mono">
-                        <span>
-                          المعرّف المستخرج:{' '}
-                          <strong className={isValid ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}>
-                            {extracted || 'غير صالح'}
-                          </strong>
-                        </span>
-                        <span>
-                          {isValid ? (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-bold">صيغة صحيحة (11 خانة) ✅</span>
-                          ) : (
-                            <span className="text-red-500 font-bold">صيغة غير صحيحة ❌</span>
-                          )}
-                        </span>
+              {/* TAB 1: SOURCE & BASIC DATA */}
+              {videoModalTab === 'source' && (
+                <div className="space-y-4">
+                  {/* Video Source Choice Cards */}
+                  <div>
+                    <label className="block font-bold text-slate-800 dark:text-slate-200 mb-2">
+                      {isAr ? 'اختر طريقة تشغيل ومصدر المحاضرة:' : 'Select Lecture Playback Method & Source:'}
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div
+                        onClick={() => {
+                          setVideoSourceMode('file');
+                          setVideoForm({ ...videoForm, provider: 'file' });
+                        }}
+                        className={`p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                          videoSourceMode === 'file'
+                            ? 'border-primary-500 bg-primary-50/60 dark:bg-primary-950/40 shadow-sm'
+                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white mb-1">
+                          <Upload className="w-4 h-4 text-primary-600" />
+                          <span>{isAr ? '📁 رفع فيديو من جهازي' : '📁 Upload Video File'}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          {isAr ? 'رفع ملف MP4 أو WebM وتشغيله بالمشغل السريع مباشرة' : 'Upload MP4/WebM video file and stream directly'}
+                        </p>
                       </div>
 
-                      {/* Live Preview IFrame */}
-                      {isValid && extracted && (
-                        <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-black border border-slate-700 shadow-md">
-                          <iframe
-                            src={`https://www.youtube-nocookie.com/embed/${extracted}?rel=0&modestbranding=1`}
-                            title="Admin Preview"
-                            className="w-full h-full border-0"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                            allowFullScreen
-                          />
+                      <div
+                        onClick={() => {
+                          setVideoSourceMode('url');
+                          setVideoForm({ ...videoForm, provider: 'url' });
+                        }}
+                        className={`p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                          videoSourceMode === 'url'
+                            ? 'border-primary-500 bg-primary-50/60 dark:bg-primary-950/40 shadow-sm'
+                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white mb-1">
+                          <ExternalLink className="w-4 h-4 text-primary-600" />
+                          <span>{isAr ? '🔗 رابط مباشر أو يوتيوب' : '🔗 Direct Video Stream / YouTube'}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          {isAr ? 'وضع رابط فيديو سحابي مباشر أو معرّف يوتيوب' : 'Direct cloud video URL or YouTube video identifier'}
+                        </p>
+                      </div>
+
+                      <div
+                        onClick={() => {
+                          setVideoSourceMode('interactive');
+                          setVideoForm({ ...videoForm, provider: 'interactive', urlOrId: 'interactive_slides' });
+                        }}
+                        className={`p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                          videoSourceMode === 'interactive'
+                            ? 'border-primary-500 bg-primary-50/60 dark:bg-primary-950/40 shadow-sm'
+                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white mb-1">
+                          <Layers className="w-4 h-4 text-primary-600" />
+                          <span>{isAr ? '📑 المشغل التفاعلي المدمج' : '📑 Built-in Interactive Player'}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          {isAr ? 'عرض شرائح سريرية تفاعلية ودُرَر الامتحانات مع شرح صوتي' : 'Interactive clinical slides, exam pearls, and voice narration'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mode Specific Inputs */}
+                  {videoSourceMode === 'file' && (
+                    <div className="p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <label className="font-bold text-blue-950 dark:text-blue-200">
+                          {isAr ? 'اختر ملف الفيديو لرفعه من جهازك (MP4 / WebM):' : 'Select video file to upload (MP4 / WebM):'}
+                        </label>
+                        {videoForm.urlOrId && videoForm.urlOrId.startsWith('/uploads/') && (
+                          <span className="text-[11px] text-emerald-600 font-bold">
+                            {isAr ? '✅ تم رفع الملف بنجاح' : '✅ File uploaded successfully'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm,video/ogg"
+                          onChange={handleVideoFileUpload}
+                          disabled={isUploadingVideo}
+                          className="input-field w-full text-xs file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary-600 file:text-white hover:file:bg-primary-500"
+                        />
+                        {isUploadingVideo && (
+                          <div className="flex items-center gap-1.5 text-xs text-primary-600 font-bold whitespace-nowrap">
+                            <RefreshCw className="w-4 h-4 animate-spin" />
+                            <span>{isAr ? 'جارٍ الرفع...' : 'Uploading...'}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {videoForm.urlOrId && (
+                        <div className="text-[11px] font-mono text-slate-500 truncate" dir="ltr">
+                          {isAr ? 'مسار الملف:' : 'File path:'} {videoForm.urlOrId}
                         </div>
                       )}
                     </div>
-                  );
-                })()}
-              </div>
-
-              {/* Title Ar & En */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">عنوان المحاضرة (بالعربية):</label>
-                  <input
-                    type="text"
-                    value={videoForm.titleAr}
-                    onChange={(e) => setVideoForm({ ...videoForm, titleAr: e.target.value })}
-                    placeholder="مثال: تشريح الضفيرة العضدية"
-                    className="input-field w-full"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">عنوان المحاضرة (بالإنجليزية):</label>
-                  <input
-                    type="text"
-                    value={videoForm.titleEn}
-                    onChange={(e) => setVideoForm({ ...videoForm, titleEn: e.target.value })}
-                    placeholder="e.g. Brachial Plexus Clinical Anatomy"
-                    className="input-field w-full font-sans"
-                    dir="ltr"
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Subject & Chapter */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">المادة الطبية:</label>
-                  <select
-                    value={videoForm.subjectId}
-                    onChange={(e) => {
-                      const subj = subjects.find((s) => s.id === e.target.value);
-                      setVideoForm({
-                        ...videoForm,
-                        subjectId: e.target.value,
-                        chapterId: subj && subj.chapters.length > 0 ? subj.chapters[0].id : '',
-                      });
-                    }}
-                    className="input-field w-full"
-                  >
-                    {subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nameAr} ({s.nameEn})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold mb-1">الباب / الفصل (اختياري):</label>
-                  <select
-                    value={videoForm.chapterId}
-                    onChange={(e) => setVideoForm({ ...videoForm, chapterId: e.target.value })}
-                    className="input-field w-full"
-                  >
-                    <option value="">بدون باب محدد (المادة كاملة)</option>
-                    {subjects
-                      .find((s) => s.id === videoForm.subjectId)
-                      ?.chapters.map((ch) => (
-                        <option key={ch.id} value={ch.id}>
-                          {ch.nameAr}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Duration & Order */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">المدة التقديرية (بالدقائق):</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="300"
-                    value={videoForm.durationMinutes}
-                    onChange={(e) => setVideoForm({ ...videoForm, durationMinutes: parseInt(e.target.value) || 1 })}
-                    className="input-field w-full"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">ترتيب العرض:</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={videoForm.displayOrder}
-                    onChange={(e) => setVideoForm({ ...videoForm, displayOrder: parseInt(e.target.value) || 1 })}
-                    className="input-field w-full"
-                  />
-                </div>
-              </div>
-
-              {/* Checkboxes: Free Preview & Published */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={videoForm.isFreePreview}
-                    onChange={(e) => setVideoForm({ ...videoForm, isFreePreview: e.target.checked })}
-                    className="w-4 h-4 rounded text-primary-600"
-                  />
-                  <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">معاينة مجانية (Free Preview)</span>
-                    <p className="text-[11px] text-slate-500">متاحة لجميع الطلاب والزوار بدون اشتراك</p>
-                  </div>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={videoForm.isPublished}
-                    onChange={(e) => setVideoForm({ ...videoForm, isPublished: e.target.checked })}
-                    className="w-4 h-4 rounded text-primary-600"
-                  />
-                  <div>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">نشر المحاضرة (Published)</span>
-                    <p className="text-[11px] text-slate-500">تظهر للطلاب في قائمة المحاضرات</p>
-                  </div>
-                </label>
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="block font-semibold mb-1">الوصف السريري للمحاضرة:</label>
-                <textarea
-                  rows={2}
-                  value={videoForm.descriptionAr}
-                  onChange={(e) => setVideoForm({ ...videoForm, descriptionAr: e.target.value })}
-                  placeholder="نبذة عن النقاط السريرية الأساسية المشروحة في الفيديو..."
-                  className="input-field w-full"
-                />
-              </div>
-
-              {/* Arabic Transcript */}
-              <div>
-                <label className="block font-semibold mb-1">التفريغ النصي للشرح الطبي (Transcript):</label>
-                <textarea
-                  rows={4}
-                  value={videoForm.transcriptAr}
-                  onChange={(e) => setVideoForm({ ...videoForm, transcriptAr: e.target.value })}
-                  placeholder="أدخل نص المحاضرة أو النقاط المفتاحية والتفريغ الطبي..."
-                  className="input-field w-full leading-relaxed"
-                />
-              </div>
-
-              {/* Custom Thumbnail URL */}
-              <div>
-                <label className="block font-semibold mb-1">
-                  رابط صورة البوستر المخصص (Custom Thumbnail URL):
-                </label>
-                <input
-                  type="text"
-                  value={videoForm.thumbnailUrl}
-                  onChange={(e) => setVideoForm({ ...videoForm, thumbnailUrl: e.target.value })}
-                  placeholder="/images/video-placeholders/custom.svg (يحمي معرّف يوتيوب من التسريب)"
-                  className="input-field w-full font-mono text-xs"
-                  dir="ltr"
-                />
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  استخدام بوستر مخصص يمنع المتصفح من طلب صور img.youtube.com التي تكشف معرّف الفيديو في الشبكة لغير المشتركين.
-                </p>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => setIsVideoModalOpen(false)}
-                  className="btn-secondary px-5 py-2"
-                >
-                  إلغاء
-                </button>
-                <button
-                  type="submit"
-                  disabled={videoFormSaving}
-                  className="btn-primary px-6 py-2 font-bold flex items-center gap-2"
-                >
-                  {videoFormSaving ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Save className="w-4 h-4" />
                   )}
-                  <span>{editingVideoId ? 'حفظ التعديلات' : 'إضافة المحاضرة'}</span>
-                </button>
+
+                  {videoSourceMode === 'url' && (
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                      <label className="block font-bold text-slate-800 dark:text-slate-200">
+                        {isAr ? 'أدخل رابط الفيديو المباشر أو رابط يوتيوب:' : 'Enter direct video stream URL or YouTube link:'}
+                      </label>
+                      <input
+                        type="text"
+                        value={videoForm.urlOrId}
+                        onChange={(e) => setVideoForm({ ...videoForm, urlOrId: e.target.value })}
+                        placeholder={isAr ? 'https://... أو معرّف يوتيوب 11 خانة' : 'https://... or 11-char YouTube ID'}
+                        dir="ltr"
+                        className="input-field w-full font-mono text-xs"
+                      />
+                    </div>
+                  )}
+
+                  {videoSourceMode === 'interactive' && (
+                    <div className="p-3.5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/50 text-xs text-purple-900 dark:text-purple-200 leading-relaxed">
+                      💡 <strong>{isAr ? 'ملاحظة المشغل التفاعلي:' : 'Interactive Player Note:'}</strong>{' '}
+                      {isAr
+                        ? 'لا يتطلب المشغل التفاعلي رفع ملف فيديو خارجي؛ يتم توليد الشرائح ومزامنة المحاضرة تلقائياً من الفصول والملخص السريري ودُرَر الامتحانات التي تكتبها في التبويبات التالية.'
+                        : 'The interactive player generates clinical slides, high-yield exam pearls, and synchronized voice narration directly from the chapters and summary tabs below.'}
+                    </div>
+                  )}
+
+                  {/* Title Ar & En */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        {isAr ? 'عنوان المحاضرة (بالعربية):' : 'Lecture Title (Arabic):'}
+                      </label>
+                      <input
+                        type="text"
+                        value={videoForm.titleAr}
+                        onChange={(e) => setVideoForm({ ...videoForm, titleAr: e.target.value })}
+                        placeholder={isAr ? 'مثال: تشريح الضفيرة العضدية السريري' : 'e.g. تشريح الضفيرة العضدية'}
+                        className="input-field w-full"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        {isAr ? 'عنوان المحاضرة (بالإنجليزية):' : 'Lecture Title (English):'}
+                      </label>
+                      <input
+                        type="text"
+                        value={videoForm.titleEn}
+                        onChange={(e) => setVideoForm({ ...videoForm, titleEn: e.target.value })}
+                        placeholder="e.g. Brachial Plexus Clinical Anatomy"
+                        className="input-field w-full font-sans"
+                        dir="ltr"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* Subject & Chapter */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        {isAr ? 'المادة الطبية:' : 'Medical Subject:'}
+                      </label>
+                      <select
+                        value={videoForm.subjectId}
+                        onChange={(e) => {
+                          const subj = subjects.find((s) => s.id === e.target.value);
+                          setVideoForm({
+                            ...videoForm,
+                            subjectId: e.target.value,
+                            chapterId: subj && subj.chapters.length > 0 ? subj.chapters[0].id : '',
+                          });
+                        }}
+                        className="input-field w-full"
+                      >
+                        {subjects.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {isAr ? s.nameAr : s.nameEn} ({isAr ? s.nameEn : s.nameAr})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        {isAr ? 'الباب / الفصل:' : 'Chapter / Module:'}
+                      </label>
+                      <select
+                        value={videoForm.chapterId}
+                        onChange={(e) => setVideoForm({ ...videoForm, chapterId: e.target.value })}
+                        className="input-field w-full"
+                      >
+                        <option value="">{isAr ? 'بدون باب محدد (المادة كاملة)' : 'No specific chapter (Full course)'}</option>
+                        {subjects
+                          .find((s) => s.id === videoForm.subjectId)
+                          ?.chapters.map((ch) => (
+                            <option key={ch.id} value={ch.id}>
+                              {ch.nameAr}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Duration & Order */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        {isAr ? 'المدة (بالدقائق):' : 'Duration (Minutes):'}
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="300"
+                        value={videoForm.durationMinutes}
+                        onChange={(e) => setVideoForm({ ...videoForm, durationMinutes: parseInt(e.target.value) || 1 })}
+                        className="input-field w-full"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        {isAr ? 'ترتيب العرض:' : 'Display Order:'}
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={videoForm.displayOrder}
+                        onChange={(e) => setVideoForm({ ...videoForm, displayOrder: parseInt(e.target.value) || 1 })}
+                        className="input-field w-full"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Access & Published Toggles */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={videoForm.isFreePreview}
+                        onChange={(e) => setVideoForm({ ...videoForm, isFreePreview: e.target.checked })}
+                        className="w-4 h-4 rounded text-primary-600"
+                      />
+                      <div>
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          {isAr ? 'معاينة مجانية (Free Preview)' : 'Free Preview'}
+                        </span>
+                        <p className="text-[11px] text-slate-500">
+                          {isAr ? 'متاحة لجميع الطلاب والزوار بدون اشتراك' : 'Accessible to all students and visitors without subscription'}
+                        </p>
+                      </div>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={videoForm.isPublished}
+                        onChange={(e) => setVideoForm({ ...videoForm, isPublished: e.target.checked })}
+                        className="w-4 h-4 rounded text-primary-600"
+                      />
+                      <div>
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          {isAr ? 'نشر المحاضرة (Published)' : 'Published'}
+                        </span>
+                        <p className="text-[11px] text-slate-500">
+                          {isAr ? 'تظهر للطلاب في قائمة المحاضرات بالموقع' : 'Visible to students in the public lectures catalog'}
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+
+                  {/* Description */}
+                  <div>
+                    <label className="block font-semibold mb-1">
+                      {isAr ? 'الوصف العام للمحاضرة:' : 'Lecture Description:'}
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={videoForm.descriptionAr}
+                      onChange={(e) => setVideoForm({ ...videoForm, descriptionAr: e.target.value })}
+                      placeholder={isAr ? 'نبذة سريعة عن المحاضرة والنقاط السريرية التي تغطيها...' : 'Brief summary of the lecture and high-yield clinical concepts...'}
+                      className="input-field w-full text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: CHAPTERS & TIMESTAMPS */}
+              {videoModalTab === 'chapters' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                        {isAr ? 'فصول وشرائح المحاضرة' : 'Lecture Chapters & Slides'}
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        {isAr
+                          ? 'تظهر في الشريط الجانبي للمشغل وتتيح الانتقال السريع بين أقسام الشرح'
+                          : 'Shown in the player sidebar enabling quick navigation across topics'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const count = videoForm.timestamps?.length || 0;
+                        const newTime = `${(count * 3).toString().padStart(2, '0')}:00`;
+                        const newSeconds = count * 180;
+                        setVideoForm({
+                          ...videoForm,
+                          timestamps: [
+                            ...(videoForm.timestamps || []),
+                            {
+                              time: newTime,
+                              seconds: newSeconds,
+                              title: isAr ? `فصل جديد ${count + 1}` : `Chapter ${count + 1}`,
+                              bullets: [isAr ? 'نقطة سريرية أولى' : 'Key clinical concept'],
+                              examPearl: '',
+                            },
+                          ],
+                        });
+                      }}
+                      className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1 font-bold"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'إضافة فصل جديد' : 'Add New Chapter'}</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {videoForm.timestamps?.map((ts, idx) => (
+                      <div key={idx} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-xs text-primary-600">
+                            {isAr ? `الفصل #${idx + 1}` : `Chapter #${idx + 1}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = videoForm.timestamps.filter((_, i) => i !== idx);
+                              setVideoForm({ ...videoForm, timestamps: updated });
+                            }}
+                            className="text-red-500 hover:text-red-700 p-1"
+                            title={isAr ? 'حذف الفصل' : 'Delete Chapter'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                              {isAr ? 'التوقيت (MM:SS):' : 'Timestamp (MM:SS):'}
+                            </label>
+                            <input
+                              type="text"
+                              value={ts.time}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const parts = val.split(':');
+                                const secs = parts.length === 2 ? parseInt(parts[0]) * 60 + parseInt(parts[1]) : 0;
+                                const updated = [...videoForm.timestamps];
+                                updated[idx] = { ...updated[idx], time: val, seconds: isNaN(secs) ? 0 : secs };
+                                setVideoForm({ ...videoForm, timestamps: updated });
+                              }}
+                              className="input-field w-full text-xs font-mono"
+                              placeholder="02:30"
+                              dir="ltr"
+                            />
+                          </div>
+
+                          <div className="sm:col-span-2">
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                              {isAr ? 'عنوان الفصل:' : 'Chapter Title:'}
+                            </label>
+                            <input
+                              type="text"
+                              value={ts.title}
+                              onChange={(e) => {
+                                const updated = [...videoForm.timestamps];
+                                updated[idx] = { ...updated[idx], title: e.target.value };
+                                setVideoForm({ ...videoForm, timestamps: updated });
+                              }}
+                              className="input-field w-full text-xs"
+                              placeholder={isAr ? 'مثال: الآلية الفسيولوجية' : 'e.g. Pathophysiology'}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                            {isAr ? 'نقاط الشرح السريري (نقطة في كل سطر):' : 'Clinical Slide Bullets (one per line):'}
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={(ts.bullets || []).join('\n')}
+                            onChange={(e) => {
+                              const lines = e.target.value.split('\n');
+                              const updated = [...videoForm.timestamps];
+                              updated[idx] = { ...updated[idx], bullets: lines };
+                              setVideoForm({ ...videoForm, timestamps: updated });
+                            }}
+                            className="input-field w-full text-xs"
+                            placeholder={isAr ? 'نقطة 1\nنقطة 2' : 'Key bullet 1\nKey bullet 2'}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-amber-600 dark:text-amber-400 mb-0.5">
+                            {isAr ? '🎯 درة الامتحان (Exam Pearl) لهذا الفصل:' : '🎯 High-Yield Exam Pearl for Chapter:'}
+                          </label>
+                          <input
+                            type="text"
+                            value={ts.examPearl || ''}
+                            onChange={(e) => {
+                              const updated = [...videoForm.timestamps];
+                              updated[idx] = { ...updated[idx], examPearl: e.target.value };
+                              setVideoForm({ ...videoForm, timestamps: updated });
+                            }}
+                            className="input-field w-full text-xs"
+                            placeholder={isAr ? 'مفتاح الإجابة السريع في أسئلة السيناريو...' : 'Quick differentiator in clinical vignette questions...'}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: LECTURE NOTES & SUMMARY */}
+              {videoModalTab === 'notes' && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                        {isAr ? 'الملخص السريري المكتوب للمحاضرة' : 'Clinical Summary & High-Yield Notes'}
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        {isAr
+                          ? 'يدعم تنسيق Markdown والعناوين ودُرَر الامتحانات ومفاتيح الحفظ السريع'
+                          : 'Supports Markdown formatting, headers, exam pearls, and mnemonics'}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setVideoNotesPreview(!videoNotesPreview)}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>{videoNotesPreview ? (isAr ? 'تحرير النص' : 'Edit Text') : (isAr ? 'معاينة التنسيق الحية' : 'Live Preview')}</span>
+                    </button>
+                  </div>
+
+                  {/* Markdown Quick Insert Toolbar */}
+                  {!videoNotesPreview && (
+                    <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setVideoForm({ ...videoForm, lectureNotes: videoForm.lectureNotes + '\n# عنوان رئيسي\n' })}
+                        className="px-2 py-1 rounded bg-white dark:bg-slate-700 font-bold hover:bg-slate-200 text-[11px]"
+                      >
+                        {isAr ? '# عنوان رئيسي' : '# Main Header'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVideoForm({ ...videoForm, lectureNotes: videoForm.lectureNotes + '\n### عنوان فرعي\n' })}
+                        className="px-2 py-1 rounded bg-white dark:bg-slate-700 font-bold hover:bg-slate-200 text-[11px]"
+                      >
+                        {isAr ? '### عنوان فرعي' : '### Subheader'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVideoForm({ ...videoForm, lectureNotes: videoForm.lectureNotes + '\n🎯 **درة الامتحان (Exam Pearl):**\n' })}
+                        className="px-2 py-1 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold hover:bg-amber-500/30 text-[11px]"
+                      >
+                        {isAr ? '🎯 درة الامتحان' : '🎯 Exam Pearl'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVideoForm({ ...videoForm, lectureNotes: videoForm.lectureNotes + '\n💡 **تنبيه سريري:**\n' })}
+                        className="px-2 py-1 rounded bg-blue-500/20 text-blue-700 dark:text-blue-300 font-bold hover:bg-blue-500/30 text-[11px]"
+                      >
+                        {isAr ? '💡 تنبيه سريري' : '💡 Clinical Alert'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVideoForm({ ...videoForm, lectureNotes: videoForm.lectureNotes + '\n- نقطة سريرية هامة\n' })}
+                        className="px-2 py-1 rounded bg-white dark:bg-slate-700 font-bold hover:bg-slate-200 text-[11px]"
+                      >
+                        {isAr ? '- نقطة قائمة' : '- Bullet Item'}
+                      </button>
+                    </div>
+                  )}
+
+                  {videoNotesPreview ? (
+                    <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 max-h-[50vh] overflow-y-auto">
+                      <MarkdownNotesViewer content={videoForm.lectureNotes} />
+                    </div>
+                  ) : (
+                    <textarea
+                      rows={12}
+                      value={videoForm.lectureNotes}
+                      onChange={(e) => setVideoForm({ ...videoForm, lectureNotes: e.target.value })}
+                      placeholder={isAr ? 'اكتب هنا الملخص السريري الشامل باستخدام صيغة Markdown...' : 'Write comprehensive clinical summary notes here using Markdown format...'}
+                      className="input-field w-full font-mono text-xs leading-relaxed"
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* TAB 4: ATTACHMENTS & STUDY FILES */}
+              {videoModalTab === 'files' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                        {isAr ? 'الملفات والمرفقات القابلة للتحميل' : 'Downloadable Study Files & Attachments'}
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        {isAr
+                          ? 'ملفات PDF، خرائط ذهنية، سلايدات المحاضرة، وخوارزميات التشخيص'
+                          : 'PDFs, mind maps, lecture slides, and diagnostic algorithms'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* File Upload Box */}
+                  <div className="p-4 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 text-center space-y-2">
+                    <Upload className="w-8 h-8 text-primary-500 mx-auto" />
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      {isAr
+                        ? 'اضغط لاختيار ملف ورفعه إلى المحاضرة (PDF / صور / مستندات)'
+                        : 'Click to upload files to this lecture (PDF / Images / Docs)'}
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      {isAr
+                        ? 'يتم حفظ الملف في مسار المرفقات الآمن وتوليد رابط تحميل ومعاينة فورية للطلاب'
+                        : 'Securely saved to attachments storage with instant preview and download for students'}
+                    </p>
+                    <input
+                      type="file"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.txt"
+                      onChange={handleAttachmentFileUpload}
+                      disabled={isUploadingAttachment}
+                      className="mx-auto block text-xs file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary-600 file:text-white hover:file:bg-primary-500"
+                    />
+                    {isUploadingAttachment && (
+                      <p className="text-xs text-primary-600 font-bold animate-pulse">
+                        {isAr ? 'جارٍ رفع الملف المرفق...' : 'Uploading attachment...'}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Uploaded Attachments List */}
+                  <div className="space-y-2">
+                    {videoForm.attachments?.map((att, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-100 text-primary-800 dark:bg-primary-950 dark:text-primary-300 uppercase">
+                            {att.type}
+                          </span>
+                          <input
+                            type="text"
+                            value={att.title}
+                            onChange={(e) => {
+                              const updated = [...videoForm.attachments];
+                              updated[idx] = { ...updated[idx], title: e.target.value };
+                              setVideoForm({ ...videoForm, attachments: updated });
+                            }}
+                            className="input-field text-xs py-1 flex-1 font-bold"
+                            placeholder={isAr ? 'عنوان الملف المرفق' : 'Attachment title'}
+                          />
+                          {att.size && <span className="text-[11px] font-mono text-slate-400">{att.size}</span>}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = videoForm.attachments.filter((_, i) => i !== idx);
+                            setVideoForm({ ...videoForm, attachments: updated });
+                          }}
+                          className="text-red-500 hover:text-red-700 p-1"
+                          title={isAr ? 'حذف المرفق' : 'Delete Attachment'}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 5: QUICK RECALL QUESTIONS */}
+              {videoModalTab === 'quiz' && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                        {isAr ? 'أسئلة الاسترجاع السريع للمحاضرة' : 'Quick Recall Questions'}
+                      </h4>
+                      <p className="text-xs text-slate-500">
+                        {isAr
+                          ? 'أسئلة MCQ فورية تختبر فهم الطالب بعد مشاهدة المحاضرة'
+                          : 'Immediate MCQs testing student comprehension after watching the lecture'}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const count = videoForm.quickQuestions?.length || 0;
+                        setVideoForm({
+                          ...videoForm,
+                          quickQuestions: [
+                            ...(videoForm.quickQuestions || []),
+                            {
+                              id: `q_${Date.now()}`,
+                              questionText: isAr ? `سؤال استرجاعي رقم ${count + 1}:` : `Recall Question #${count + 1}:`,
+                              options: isAr
+                                ? ['الخيار أ', 'الخيار ب', 'الخيار ج', 'الخيار د']
+                                : ['Option A', 'Option B', 'Option C', 'Option D'],
+                              correctOption: 0,
+                              explanation: isAr ? 'الشرح السريري للإجابة الصحيحة' : 'Clinical rationale for correct option',
+                            },
+                          ],
+                        });
+                      }}
+                      className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1 font-bold"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'إضافة سؤال جديد' : 'Add Question'}</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {videoForm.quickQuestions?.map((q, idx) => (
+                      <div key={idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-primary-600">
+                            {isAr ? `السؤال #${idx + 1}` : `Question #${idx + 1}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = videoForm.quickQuestions.filter((_, i) => i !== idx);
+                              setVideoForm({ ...videoForm, quickQuestions: updated });
+                            }}
+                            className="text-red-500 hover:text-red-700 p-1"
+                            title={isAr ? 'حذف السؤال' : 'Delete Question'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                            {isAr ? 'نص السؤال السريري:' : 'Clinical Question Text:'}
+                          </label>
+                          <input
+                            type="text"
+                            value={q.questionText}
+                            onChange={(e) => {
+                              const updated = [...videoForm.quickQuestions];
+                              updated[idx] = { ...updated[idx], questionText: e.target.value };
+                              setVideoForm({ ...videoForm, quickQuestions: updated });
+                            }}
+                            className="input-field w-full text-xs font-semibold"
+                            placeholder={isAr ? 'نص السؤال...' : 'Question vignette...'}
+                          />
+                        </div>
+
+                        {/* Options */}
+                        <div className="space-y-1.5">
+                          <label className="block text-[11px] font-semibold text-slate-500">
+                            {isAr ? 'الخيارات الأربعة (حدد الدائرة للإجابة الصحيحة):' : 'Four Options (select radio for correct answer):'}
+                          </label>
+                          {q.options.map((opt, oIdx) => (
+                            <div key={oIdx} className="flex items-center gap-2">
+                              <input
+                                type="radio"
+                                name={`correct_${idx}`}
+                                checked={q.correctOption === oIdx}
+                                onChange={() => {
+                                  const updated = [...videoForm.quickQuestions];
+                                  updated[idx] = { ...updated[idx], correctOption: oIdx };
+                                  setVideoForm({ ...videoForm, quickQuestions: updated });
+                                }}
+                                className="w-4 h-4 text-primary-600"
+                              />
+                              <span className="font-mono text-slate-400 font-bold">{['A', 'B', 'C', 'D'][oIdx]}:</span>
+                              <input
+                                type="text"
+                                value={opt}
+                                onChange={(e) => {
+                                  const updated = [...videoForm.quickQuestions];
+                                  const opts = [...updated[idx].options];
+                                  opts[oIdx] = e.target.value;
+                                  updated[idx] = { ...updated[idx], options: opts };
+                                  setVideoForm({ ...videoForm, quickQuestions: updated });
+                                }}
+                                className="input-field w-full text-xs py-1.5"
+                              />
+                            </div>
+                          ))}
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                            {isAr ? 'الشرح الطبي للإجابة الصحيحة:' : 'Clinical Explanation for Correct Answer:'}
+                          </label>
+                          <textarea
+                            rows={2}
+                            value={q.explanation}
+                            onChange={(e) => {
+                              const updated = [...videoForm.quickQuestions];
+                              updated[idx] = { ...updated[idx], explanation: e.target.value };
+                              setVideoForm({ ...videoForm, quickQuestions: updated });
+                            }}
+                            className="input-field w-full text-xs"
+                            placeholder={isAr ? 'شرح سبب صحة الخيار...' : 'Explanation rationale...'}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Modal Footer Actions */}
+              <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-slate-700">
+                <span className="text-[11px] text-slate-400">
+                  {videoModalTab === 'source'
+                    ? (isAr ? 'الخطوة 1 من 5' : 'Step 1 of 5')
+                    : (isAr ? `تبويب: ${videoModalTab}` : `Tab: ${videoModalTab}`)}
+                </span>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsVideoModalOpen(false)}
+                    className="btn-secondary px-5 py-2 text-xs"
+                  >
+                    {isAr ? 'إلغاء' : 'Cancel'}
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={videoFormSaving}
+                    className="btn-primary px-6 py-2.5 font-bold text-xs flex items-center gap-2 shadow-md"
+                  >
+                    {videoFormSaving ? (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Save className="w-4 h-4" />
+                    )}
+                    <span>
+                      {editingVideoId
+                        ? (isAr ? 'حفظ كافة التعديلات' : 'Save Changes')
+                        : (isAr ? 'حفظ ونشر المحاضرة' : 'Save & Publish Lecture')}
+                    </span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -3641,19 +4868,23 @@ export default function AdminPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsQuestionModalOpen(false)}
-              className="absolute top-5 left-5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className={`absolute top-5 ${isAr ? 'left-5' : 'right-5'} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200`}
             >
               <X className="w-5 h-5" />
             </button>
 
             <h3 className="text-xl font-bold mb-4">
-              {editingQuestionId ? '✏️ تعديل السؤال' : '➕ إضافة سؤال طبي جديد'}
+              {editingQuestionId
+                ? (isAr ? '✏️ تعديل السؤال' : '✏️ Edit Question')
+                : (isAr ? '➕ إضافة سؤال طبي جديد' : '➕ Add New Clinical MCQ')}
             </h3>
 
             <form onSubmit={handleSaveQuestion} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold mb-1">المادة:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'المادة:' : 'Subject:'}
+                  </label>
                   <select
                     value={questionFormData.subjectId}
                     onChange={(e) => {
@@ -3669,14 +4900,16 @@ export default function AdminPage() {
                   >
                     {subjects.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.icon} {s.nameAr}
+                        {s.icon} {isAr ? s.nameAr : s.nameEn}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">الباب / الفصل:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'الباب / الفصل:' : 'Chapter / System:'}
+                  </label>
                   <select
                     value={questionFormData.chapterId}
                     onChange={(e) => setQuestionFormData({ ...questionFormData, chapterId: e.target.value })}
@@ -3686,7 +4919,7 @@ export default function AdminPage() {
                       .find((s) => s.id === questionFormData.subjectId)
                       ?.chapters.map((ch) => (
                         <option key={ch.id} value={ch.id}>
-                          {ch.nameAr}
+                          {isAr ? ch.nameAr : (ch.nameEn || ch.nameAr)}
                         </option>
                       ))}
                   </select>
@@ -3694,20 +4927,24 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">نص السؤال (يدعم العربي والمصطلحات الطبية بالإنجليزية):</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'نص السؤال (يدعم العربي والمصطلحات الطبية بالإنجليزية):' : 'Question Vignette (Bilingual / Medical Terms):'}
+                </label>
                 <textarea
                   rows={3}
                   required
                   value={questionFormData.text}
                   onChange={(e) => setQuestionFormData({ ...questionFormData, text: e.target.value })}
-                  placeholder="اكتب نص السؤال الطبي هنا..."
+                  placeholder={isAr ? 'اكتب نص السؤال الطبي هنا...' : 'Write clinical vignette here...'}
                   className="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium focus:ring-2 focus:ring-primary-500 outline-none"
                 />
               </div>
 
               {/* Options */}
               <div>
-                <label className="block text-xs font-bold mb-2">الخيارات الأربعة (حدد الإجابة الصحيحة):</label>
+                <label className="block text-xs font-bold mb-2">
+                  {isAr ? 'الخيارات الأربعة (حدد الإجابة الصحيحة):' : 'Four Options (select radio for correct answer):'}
+                </label>
                 <div className="space-y-2">
                   {questionFormData.options.map((opt, i) => (
                     <div key={i} className="flex items-center gap-2">
@@ -3717,9 +4954,11 @@ export default function AdminPage() {
                         checked={questionFormData.correctAnswer === i}
                         onChange={() => setQuestionFormData({ ...questionFormData, correctAnswer: i })}
                         className="w-4 h-4 text-green-600 focus:ring-green-500"
-                        title="اختر هذا الخيار كإجابة صحيحة"
+                        title={isAr ? 'اختر هذا الخيار كإجابة صحيحة' : 'Select as correct answer'}
                       />
-                      <span className="text-xs font-bold w-4 text-center">{['أ', 'ب', 'ج', 'د'][i]}</span>
+                      <span className="text-xs font-bold w-4 text-center">
+                        {(isAr ? ['أ', 'ب', 'ج', 'د'] : ['A', 'B', 'C', 'D'])[i]}
+                      </span>
                       <input
                         type="text"
                         required
@@ -3729,7 +4968,7 @@ export default function AdminPage() {
                           newOpts[i] = e.target.value;
                           setQuestionFormData({ ...questionFormData, options: newOpts });
                         }}
-                        placeholder={`الخيار ${['أ', 'ب', 'ج', 'د'][i]}`}
+                        placeholder={isAr ? `الخيار ${['أ', 'ب', 'ج', 'د'][i]}` : `Option ${['A', 'B', 'C', 'D'][i]}`}
                         className="flex-1 p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                       />
                     </div>
@@ -3739,77 +4978,89 @@ export default function AdminPage() {
 
               {/* Explanation */}
               <div>
-                <label className="block text-xs font-bold mb-1">الشرح الطبي والتعليل:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'الشرح الطبي والتعليل:' : 'Clinical Explanation & Rationale:'}
+                </label>
                 <textarea
                   rows={2}
                   required
                   value={questionFormData.explanation}
                   onChange={(e) => setQuestionFormData({ ...questionFormData, explanation: e.target.value })}
-                  placeholder="شرح الإجابة ولماذا هذا الخيار هو الصحيح..."
+                  placeholder={isAr ? 'شرح الإجابة ولماذا هذا الخيار هو الصحيح...' : 'Clinical explanation and diagnostic pearl...'}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold mb-1">مستوى الصعوبة:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'مستوى الصعوبة:' : 'Difficulty Level:'}
+                  </label>
                   <select
                     value={questionFormData.difficulty}
                     onChange={(e) => setQuestionFormData({ ...questionFormData, difficulty: e.target.value as Difficulty })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   >
-                    <option value="easy">سهل (Easy)</option>
-                    <option value="medium">متوسط (Medium)</option>
-                    <option value="hard">صعب (Hard)</option>
+                    <option value="easy">{isAr ? 'سهل (Easy)' : 'Easy'}</option>
+                    <option value="medium">{isAr ? 'متوسط (Medium)' : 'Medium'}</option>
+                    <option value="hard">{isAr ? 'صعب (Hard)' : 'Hard'}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">الجامعة:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'الجامعة:' : 'University:'}
+                  </label>
                   <select
                     value={questionFormData.university}
                     onChange={(e) => setQuestionFormData({ ...questionFormData, university: e.target.value })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   >
                     {universities.map((u) => (
-                      <option key={u.id} value={u.id}>{u.nameAr}</option>
+                      <option key={u.id} value={u.id}>{isAr ? u.nameAr : (u.nameEn || u.nameAr)}</option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">المرجع الطبي:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'المرجع الطبي:' : 'Clinical Reference:'}
+                  </label>
                   <input
                     type="text"
                     value={questionFormData.reference}
                     onChange={(e) => setQuestionFormData({ ...questionFormData, reference: e.target.value })}
-                    placeholder="مثلاً: Robbins Pathology"
+                    placeholder={isAr ? 'مثلاً: Robbins Pathology' : 'e.g. Robbins Pathology'}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">رابط الصورة الطبية (اختياري - أشعة، شريحة، تشريح):</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'رابط الصورة الطبية (اختياري - أشعة، شريحة، تشريح):' : 'Medical Image URL (Optional - X-Ray, Slide, Anatomy):'}
+                </label>
                 <input
                   type="text"
                   value={questionFormData.imageUrl || ''}
                   onChange={(e) => setQuestionFormData({ ...questionFormData, imageUrl: e.target.value })}
-                  placeholder="https://... أو /images/histology-slide.jpg"
+                  placeholder="https://... or /images/histology-slide.jpg"
                   className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs ltr-text"
                 />
               </div>
 
               <div className="flex gap-3 pt-4">
                 <button type="submit" className="btn-primary flex-1 py-3 text-xs font-bold">
-                  {editingQuestionId ? 'حفظ التعديلات' : 'إضافة السؤال للبنك'}
+                  {editingQuestionId
+                    ? (isAr ? 'حفظ التعديلات' : 'Save Changes')
+                    : (isAr ? 'إضافة السؤال للبنك' : 'Add Question to Bank')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsQuestionModalOpen(false)}
                   className="btn-ghost text-xs px-4"
                 >
-                  إلغاء
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
             </form>
@@ -3825,7 +5076,7 @@ export default function AdminPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               onClick={() => setIsImportModalOpen(false)}
-              className="absolute top-5 left-5 text-slate-400 hover:text-slate-600"
+              className={`absolute top-5 ${isAr ? 'left-5' : 'right-5'} text-slate-400 hover:text-slate-600`}
             >
               <X className="w-5 h-5" />
             </button>
@@ -3835,21 +5086,33 @@ export default function AdminPage() {
                 <Upload className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-lg font-bold">📥 استيراد جماعي للأسئلة (CSV / Excel)</h3>
+                <h3 className="text-lg font-bold">
+                  {isAr ? '📥 استيراد جماعي للأسئلة (CSV / Excel)' : '📥 Bulk Import Questions (CSV / Excel)'}
+                </h3>
                 <p className="text-xs text-slate-500">
-                  الصق أسطر الأسئلة بصيغة مفصولة بفواصل أو مسافات جدولة (Tab) لإضافتها للمادة المختارة حالياً.
+                  {isAr
+                    ? 'الصق أسطر الأسئلة بصيغة مفصولة بفواصل أو مسافات جدولة (Tab) لإضافتها للمادة المختارة حالياً.'
+                    : 'Paste CSV or Tab-separated question rows to import directly into the selected course.'}
                 </p>
               </div>
             </div>
 
             <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-[11px] font-mono mb-4 text-slate-600 dark:text-slate-300 overflow-x-auto">
-              <p className="font-bold text-slate-800 dark:text-slate-100 mb-1">صيغة الأعمدة المطلوبة لكل سطر:</p>
-              <code>نص السؤال, الخيار أ, الخيار ب, الخيار ج, الخيار د, رقم الإجابة الصحيحة (0-3), الشرح الطبي, الصعوبة (easy/medium/hard), المرجع, رابط الصورة (اختياري)</code>
+              <p className="font-bold text-slate-800 dark:text-slate-100 mb-1">
+                {isAr ? 'صيغة الأعمدة المطلوبة لكل سطر:' : 'Required column sequence per row:'}
+              </p>
+              <code>
+                {isAr
+                  ? 'نص السؤال, الخيار أ, الخيار ب, الخيار ج, الخيار د, رقم الإجابة الصحيحة (0-3), الشرح الطبي, الصعوبة (easy/medium/hard), المرجع, رابط الصورة (اختياري)'
+                  : 'Question Text, Option A, Option B, Option C, Option D, Correct Index (0-3), Explanation, Difficulty (easy/medium/hard), Reference, Image URL (optional)'}
+              </code>
             </div>
 
             <form onSubmit={handleImportCsv} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1">البيانات المراد استيرادها:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'البيانات المراد استيرادها:' : 'Data to Import:'}
+                </label>
                 <textarea
                   rows={8}
                   required
@@ -3862,14 +5125,14 @@ export default function AdminPage() {
 
               <div className="flex gap-2 pt-2">
                 <button type="submit" className="btn-primary flex-1 py-3 text-xs font-bold bg-teal-600 hover:bg-teal-700">
-                  استيراد وتثبيت في بنك الأسئلة ⚡
+                  {isAr ? 'استيراد وتثبيت في بنك الأسئلة ⚡' : 'Import & Save to Question Bank ⚡'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsImportModalOpen(false)}
                   className="btn-ghost text-xs px-4"
                 >
-                  إلغاء
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
             </form>
@@ -3885,41 +5148,49 @@ export default function AdminPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setIsChapterModalOpen(false)}
-              className="absolute top-5 left-5 text-slate-400 hover:text-slate-600"
+              className={`absolute top-5 ${isAr ? 'left-5' : 'right-5'} text-slate-400 hover:text-slate-600`}
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-bold mb-4">📖 إضافة باب جديد لمادة دراسية</h3>
+            <h3 className="text-lg font-bold mb-4">
+              {isAr ? '📖 إضافة باب جديد لمادة دراسية' : '📖 Add New Chapter / Section'}
+            </h3>
 
             <form onSubmit={handleSaveChapter} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1">اختر المادة:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'اختر المادة:' : 'Select Subject:'}
+                </label>
                 <select
                   value={newChapterSubjectId}
                   onChange={(e) => setNewChapterSubjectId(e.target.value)}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
                 >
                   {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>{s.icon} {s.nameAr}</option>
+                    <option key={s.id} value={s.id}>{s.icon} {isAr ? s.nameAr : s.nameEn}</option>
                   ))}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">اسم الباب بالعربية:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'اسم الباب بالعربية:' : 'Chapter Name (Arabic):'}
+                </label>
                 <input
                   type="text"
                   required
                   value={newChapterNameAr}
                   onChange={(e) => setNewChapterNameAr(e.target.value)}
-                  placeholder="مثلاً: الجهاز الهضمي"
+                  placeholder={isAr ? 'مثلاً: الجهاز الهضمي' : 'e.g. الجهاز الهضمي'}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">اسم الباب بالإنجليزية:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'اسم الباب بالإنجليزية:' : 'Chapter Name (English):'}
+                </label>
                 <input
                   type="text"
                   value={newChapterNameEn}
@@ -3931,14 +5202,14 @@ export default function AdminPage() {
 
               <div className="flex gap-2 pt-2">
                 <button type="submit" className="btn-primary flex-1 py-2.5 text-xs font-bold">
-                  إضافة الباب
+                  {isAr ? 'إضافة الباب' : 'Add Chapter'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsChapterModalOpen(false)}
                   className="btn-ghost text-xs px-4"
                 >
-                  إلغاء
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
             </form>
@@ -3954,16 +5225,20 @@ export default function AdminPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setIsGrantModalOpen(false)}
-              className="absolute top-5 left-5 text-slate-400 hover:text-slate-600"
+              className={`absolute top-5 ${isAr ? 'left-5' : 'right-5'} text-slate-400 hover:text-slate-600`}
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-bold mb-4">⚡ منح اشتراك يدوي لطالب</h3>
+            <h3 className="text-lg font-bold mb-4">
+              {isAr ? '⚡ منح اشتراك يدوي لطالب' : '⚡ Grant Manual Subscription Pass'}
+            </h3>
 
             <form onSubmit={handleGrantSubscription} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1">بريد الطالب الإلكتروني:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'بريد الطالب الإلكتروني:' : 'Student Email:'}
+                </label>
                 <input
                   type="email"
                   required
@@ -3975,39 +5250,51 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">اسم الطالب:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'اسم الطالب:' : 'Student Name:'}
+                </label>
                 <input
                   type="text"
                   value={grantForm.userName}
                   onChange={(e) => setGrantForm({ ...grantForm, userName: e.target.value })}
-                  placeholder="اسم الطالب (اختياري)"
+                  placeholder={isAr ? 'اسم الطالب (اختياري)' : 'Student Name (Optional)'}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">نوع الباقة المراد منحها:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'نوع الباقة المراد منحها:' : 'Subscription Plan Type:'}
+                </label>
                 <select
                   value={grantForm.planType}
                   onChange={(e) => setGrantForm({ ...grantForm, planType: e.target.value as SubscriptionPlanType })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
                 >
-                  <option value="monthly_all">الباقة الشهرية الشاملة (جميع المواد والسنوات)</option>
-                  <option value="yearly_year">باقة العام الدراسي الكامل (سنة محددة)</option>
-                  <option value="single_subject">اشتراك مادة واحدة فقط (كورس منفرد)</option>
+                  <option value="monthly_all">
+                    {isAr ? 'الباقة الشهرية الشاملة (جميع المواد والسنوات)' : 'All-Access Monthly Pass (All Subjects & Years)'}
+                  </option>
+                  <option value="yearly_year">
+                    {isAr ? 'باقة العام الدراسي الكامل (سنة محددة)' : 'Full Academic Year Pass (Target Year)'}
+                  </option>
+                  <option value="single_subject">
+                    {isAr ? 'اشتراك مادة واحدة فقط (كورس منفرد)' : 'Single Course / Subject Access'}
+                  </option>
                 </select>
               </div>
 
               {grantForm.planType === 'yearly_year' && (
                 <div>
-                  <label className="block text-xs font-bold mb-1">اختر الفرقة الدراسية:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'اختر الفرقة الدراسية:' : 'Select Academic Year:'}
+                  </label>
                   <select
                     value={grantForm.yearLevel}
                     onChange={(e) => setGrantForm({ ...grantForm, yearLevel: parseInt(e.target.value) as YearLevel })}
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   >
                     {[1, 2, 3, 4, 5, 6].map((lvl) => (
-                      <option key={lvl} value={lvl}>الفرقة {lvl}</option>
+                      <option key={lvl} value={lvl}>{isAr ? `الفرقة ${lvl}` : `Year ${lvl}`}</option>
                     ))}
                   </select>
                 </div>
@@ -4015,21 +5302,25 @@ export default function AdminPage() {
 
               {grantForm.planType === 'single_subject' && (
                 <div>
-                  <label className="block text-xs font-bold mb-1">اختر المادة:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'اختر المادة:' : 'Select Subject:'}
+                  </label>
                   <select
                     value={grantForm.subjectId}
                     onChange={(e) => setGrantForm({ ...grantForm, subjectId: e.target.value })}
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   >
                     {subjects.map((s) => (
-                      <option key={s.id} value={s.id}>{s.icon} {s.nameAr}</option>
+                      <option key={s.id} value={s.id}>{s.icon} {isAr ? s.nameAr : s.nameEn}</option>
                     ))}
                   </select>
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-bold mb-1">المدة (بالأيام):</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'المدة (بالأيام):' : 'Duration (Days):'}
+                </label>
                 <input
                   type="number"
                   value={grantForm.durationDays}
@@ -4040,14 +5331,14 @@ export default function AdminPage() {
 
               <div className="flex gap-2 pt-2">
                 <button type="submit" className="btn-primary flex-1 py-2.5 text-xs font-bold">
-                  تفعيل الاشتراك للطالب فوراً
+                  {isAr ? 'تفعيل الاشتراك للطالب فوراً' : 'Activate Pass Immediately'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsGrantModalOpen(false)}
                   className="btn-ghost text-xs px-4"
                 >
-                  إلغاء
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
             </form>
@@ -4063,16 +5354,20 @@ export default function AdminPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setIsCodeModalOpen(false)}
-              className="absolute top-5 left-5 text-slate-400 hover:text-slate-600"
+              className={`absolute top-5 ${isAr ? 'left-5' : 'right-5'} text-slate-400 hover:text-slate-600`}
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-lg font-bold mb-4">🎟️ إنشاء كود تفعيل جديد</h3>
+            <h3 className="text-lg font-bold mb-4">
+              {isAr ? '🎟️ إنشاء كود تفعيل جديد' : '🎟️ Create Promo & Activation Code'}
+            </h3>
 
             <form onSubmit={handleCreateCode} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1">رمز الكود (مثلاً: DOCTOR2026):</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'رمز الكود (مثلاً: DOCTOR2026):' : 'Promo Code (e.g. DOCTOR2026):'}
+                </label>
                 <input
                   type="text"
                   required
@@ -4085,7 +5380,9 @@ export default function AdminPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold mb-1">نسبة الخصم %:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'نسبة الخصم %:' : 'Discount %:'}
+                  </label>
                   <input
                     type="number"
                     min={1}
@@ -4094,11 +5391,15 @@ export default function AdminPage() {
                     onChange={(e) => setCodeForm({ ...codeForm, discountPercent: parseInt(e.target.value) || 100 })}
                     className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   />
-                  <span className="text-[10px] text-slate-400">100 = مجاني بالكامل</span>
+                  <span className="text-[10px] text-slate-400">
+                    {isAr ? '100 = مجاني بالكامل' : '100 = 100% Free Pass'}
+                  </span>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">المدة (أيام):</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'المدة (أيام):' : 'Duration (Days):'}
+                  </label>
                   <input
                     type="number"
                     value={codeForm.durationDays}
@@ -4109,20 +5410,24 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">ينطبق على باقة:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'ينطبق على باقة:' : 'Applies to Plan:'}
+                </label>
                 <select
                   value={codeForm.planType}
                   onChange={(e) => setCodeForm({ ...codeForm, planType: e.target.value as SubscriptionPlanType })}
                   className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                 >
-                  <option value="monthly_all">الباقة الشهرية الشاملة</option>
-                  <option value="yearly_year">باقة العام الدراسي</option>
-                  <option value="single_subject">اشتراك مادة واحدة</option>
+                  <option value="monthly_all">{isAr ? 'الباقة الشهرية الشاملة' : 'All-Access Monthly Pass'}</option>
+                  <option value="yearly_year">{isAr ? 'باقة العام الدراسي' : 'Full Academic Year Pass'}</option>
+                  <option value="single_subject">{isAr ? 'اشتراك مادة واحدة' : 'Single Course'}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">الحد الأقصى لمرات الاستخدام:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'الحد الأقصى لمرات الاستخدام:' : 'Maximum Uses Quota:'}
+                </label>
                 <input
                   type="number"
                   value={codeForm.maxUses}
@@ -4133,14 +5438,14 @@ export default function AdminPage() {
 
               <div className="flex gap-2 pt-2">
                 <button type="submit" className="btn-primary flex-1 py-2.5 text-xs font-bold">
-                  إنشاء الكود
+                  {isAr ? 'إنشاء الكود' : 'Create Code'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsCodeModalOpen(false)}
                   className="btn-ghost text-xs px-4"
                 >
-                  إلغاء
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
             </form>
@@ -4156,74 +5461,98 @@ export default function AdminPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setIsTestimonialModalOpen(false)}
-              className="absolute top-5 left-5 text-slate-400 hover:text-slate-600"
+              className={`absolute top-5 ${isAr ? 'left-5' : 'right-5'} text-slate-400 hover:text-slate-600`}
             >
               <X className="w-5 h-5" />
             </button>
 
             <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
               <MessageSquare className="w-5 h-5 text-teal-600" />
-              <span>إضافة رأي طالب جديد</span>
+              <span>{isAr ? 'إضافة رأي طالب جديد' : 'Add Medical Student Testimonial'}</span>
             </h3>
 
             <form onSubmit={handleAddTestimonial} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1">اسم الطالب (مثلاً: د. أحمد محمود):</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'اسم الطالب (مثلاً: د. أحمد محمود):' : 'Student Name (e.g. Dr. Ahmed Mahmoud):'}
+                </label>
                 <input
                   type="text"
                   required
                   value={testimonialForm.name}
                   onChange={(e) => setTestimonialForm({ ...testimonialForm, name: e.target.value })}
-                  placeholder="د. أحمد كمال"
+                  placeholder={isAr ? 'د. أحمد كمال' : 'Dr. Ahmed Kamal'}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold mb-1">الجامعة / الكلية:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'الجامعة / الكلية:' : 'Faculty of Medicine:'}
+                  </label>
                   <select
                     value={testimonialForm.university}
                     onChange={(e) => setTestimonialForm({ ...testimonialForm, university: e.target.value })}
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   >
-                    <option value="طب قصر العيني - جامعة القاهرة">طب قصر العيني (القاهرة)</option>
-                    <option value="كلية الطب - جامعة عين شمس">طب عين شمس</option>
-                    <option value="كلية الطب - جامعة الإسكندرية">طب الإسكندرية</option>
-                    <option value="كلية الطب - جامعة المنصورة">طب المنصورة</option>
-                    <option value="كلية الطب - جامعة أسيوط">طب أسيوط</option>
-                    <option value="كلية الطب - جامعة الزقازيق">طب الزقازيق</option>
-                    <option value="كلية الطب - جامعة طنطا">طب طنطا</option>
+                    <option value="طب قصر العيني - جامعة القاهرة">
+                      {isAr ? 'طب قصر العيني (القاهرة)' : 'Kasr Al-Ainy (Cairo Univ)'}
+                    </option>
+                    <option value="كلية الطب - جامعة عين شمس">
+                      {isAr ? 'طب عين شمس' : 'Ain Shams Medicine'}
+                    </option>
+                    <option value="كلية الطب - جامعة الإسكندرية">
+                      {isAr ? 'طب الإسكندرية' : 'Alexandria Medicine'}
+                    </option>
+                    <option value="كلية الطب - جامعة المنصورة">
+                      {isAr ? 'طب المنصورة' : 'Mansoura Medicine'}
+                    </option>
+                    <option value="كلية الطب - جامعة أسيوط">
+                      {isAr ? 'طب أسيوط' : 'Assiut Medicine'}
+                    </option>
+                    <option value="كلية الطب - جامعة الزقازيق">
+                      {isAr ? 'طب الزقازيق' : 'Zagazig Medicine'}
+                    </option>
+                    <option value="كلية الطب - جامعة طنطا">
+                      {isAr ? 'طب طنطا' : 'Tanta Medicine'}
+                    </option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">الفرقة الدراسية:</label>
+                  <label className="block text-xs font-bold mb-1">
+                    {isAr ? 'الفرقة الدراسية:' : 'Academic Year:'}
+                  </label>
                   <select
                     value={testimonialForm.yearLevel}
                     onChange={(e) => setTestimonialForm({ ...testimonialForm, yearLevel: parseInt(e.target.value) || 6 })}
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   >
                     {[1, 2, 3, 4, 5, 6].map((lvl) => (
-                      <option key={lvl} value={lvl}>الفرقة {lvl}</option>
+                      <option key={lvl} value={lvl}>{isAr ? `الفرقة ${lvl}` : `Year ${lvl}`}</option>
                     ))}
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">إنجاز أو تقدير مميز (اختياري):</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'إنجاز أو تقدير مميز (اختياري):' : 'Score Highlight / Award (Optional):'}
+                </label>
                 <input
                   type="text"
                   value={testimonialForm.scoreHighlight}
                   onChange={(e) => setTestimonialForm({ ...testimonialForm, scoreHighlight: e.target.value })}
-                  placeholder="مثال: امتياز مع مرتبة الشرف في الباطنة (94%)"
+                  placeholder={isAr ? 'مثال: امتياز مع مرتبة الشرف في الباطنة (94%)' : 'e.g. Honors in Internal Medicine (94%)'}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">التقييم:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'التقييم:' : 'Star Rating:'}
+                </label>
                 <div className="flex gap-2">
                   {[5, 4, 3].map((stars) => (
                     <button
@@ -4236,7 +5565,7 @@ export default function AdminPage() {
                           : 'border-slate-200 dark:border-slate-800 text-slate-500'
                       }`}
                     >
-                      <span>{stars} نجوم</span>
+                      <span>{stars} {isAr ? 'نجوم' : 'Stars'}</span>
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                     </button>
                   ))}
@@ -4244,27 +5573,29 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">نص الرأي والتجربة (بالعربية):</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'نص الرأي والتجربة (بالعربية):' : 'Student Quote / Testimonial:'}
+                </label>
                 <textarea
                   rows={3}
                   required
                   value={testimonialForm.quoteAr}
                   onChange={(e) => setTestimonialForm({ ...testimonialForm, quoteAr: e.target.value })}
-                  placeholder="اكتب تجربة الطالب مع بنك الأسئلة ومميزاته..."
+                  placeholder={isAr ? 'اكتب تجربة الطالب مع بنك الأسئلة ومميزاته...' : 'Student experience with the question bank and clinical lectures...'}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:ring-2 focus:ring-primary-500"
                 />
               </div>
 
               <div className="flex gap-2 pt-2">
                 <button type="submit" className="btn-primary flex-1 py-2.5 text-xs font-bold">
-                  حفظ واعتماد الرأي
+                  {isAr ? 'حفظ واعتماد الرأي' : 'Save & Publish Review'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsTestimonialModalOpen(false)}
                   className="btn-ghost text-xs px-4"
                 >
-                  إلغاء
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
             </form>
@@ -4281,10 +5612,12 @@ export default function AdminPage() {
                 <Shield className="w-8 h-8" />
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                تغيير كلمة مرور المدير إلزامي (أول دخول)
+                {isAr ? 'تغيير كلمة مرور المدير إلزامي (أول دخول)' : 'Mandatory Admin Password Change (First Login)'}
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                لحماية المنصة، يجب تعيين كلمة مرور جديدة قوية (10 خانات على الأقل، أحرف كبيرة وصغيرة وأرقام ورموز).
+                {isAr
+                  ? 'لحماية المنصة، يجب تعيين كلمة مرور جديدة قوية (10 خانات على الأقل، أحرف كبيرة وصغيرة وأرقام ورموز).'
+                  : 'To protect the platform, set a strong new password (minimum 10 characters, upper & lowercase, numbers, and symbols).'}
               </p>
             </div>
 
@@ -4296,7 +5629,9 @@ export default function AdminPage() {
 
             <form onSubmit={handleChangeAdminPassword} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1">كلمة المرور الجديدة:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'كلمة المرور الجديدة:' : 'New Password:'}
+                </label>
                 <input
                   type="password"
                   required
@@ -4308,7 +5643,9 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">تأكيد كلمة المرور الجديدة:</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'تأكيد كلمة المرور الجديدة:' : 'Confirm New Password:'}
+                </label>
                 <input
                   type="password"
                   required
@@ -4324,7 +5661,9 @@ export default function AdminPage() {
                 disabled={changePassLoading}
                 className="btn-primary w-full py-3 text-xs font-bold flex items-center justify-center gap-2"
               >
-                {changePassLoading ? 'جاري الحفظ والتأمين...' : 'تحديث كلمة المرور وتأمين اللوحة'}
+                {changePassLoading
+                  ? (isAr ? 'جاري الحفظ والتأمين...' : 'Saving & Securing...')
+                  : (isAr ? 'تحديث كلمة المرور وتأمين اللوحة' : 'Update Password & Secure Panel')}
               </button>
             </form>
           </div>
@@ -4340,21 +5679,27 @@ export default function AdminPage() {
                 <Smartphone className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                إعادة ضبط أجهزة الطالب: {targetStudentForReset?.name}
+                {isAr
+                  ? `إعادة ضبط أجهزة الطالب: ${targetStudentForReset?.name}`
+                  : `Reset Devices for Student: ${targetStudentForReset?.name}`}
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                سيؤدي هذا الإجراء إلى تسجيل الخروج من كافة أجهزة الطالب وتصفير عداد التبديل الشهري ليتمكن من التسجيل من جهاز جديد.
+                {isAr
+                  ? 'سيؤدي هذا الإجراء إلى تسجيل الخروج من كافة أجهزة الطالب وتصفير عداد التبديل الشهري ليتمكن من التسجيل من جهاز جديد.'
+                  : 'This action will log the student out of all registered devices and reset their monthly device switch counter.'}
               </p>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-bold mb-1">سبب إعادة التعيين (لسجل التدقيق والرقابة):</label>
+                <label className="block text-xs font-bold mb-1">
+                  {isAr ? 'سبب إعادة التعيين (لسجل التدقيق والرقابة):' : 'Reset Reason (for audit log):'}
+                </label>
                 <input
                   type="text"
                   value={resetReason}
                   onChange={(e) => setResetReason(e.target.value)}
-                  placeholder="مثال: الطالب قام بتغيير هاتفه وتواصل مع الدعم"
+                  placeholder={isAr ? 'مثال: الطالب قام بتغيير هاتفه وتواصل مع الدعم' : 'e.g. Student changed phone and contacted support'}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                 />
               </div>
@@ -4367,14 +5712,18 @@ export default function AdminPage() {
                   className="btn-primary flex-1 py-2.5 text-xs font-bold flex items-center justify-center gap-1.5"
                 >
                   <Check className="w-4 h-4" />
-                  <span>{resetLoading ? 'جاري الإعادة...' : 'تأكيد إعادة الضبط'}</span>
+                  <span>
+                    {resetLoading
+                      ? (isAr ? 'جاري الإعادة...' : 'Resetting...')
+                      : (isAr ? 'تأكيد إعادة الضبط' : 'Confirm Reset')}
+                  </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsResetDeviceModalOpen(false)}
                   className="btn-ghost text-xs px-4"
                 >
-                  إلغاء
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
             </div>
@@ -4390,74 +5739,94 @@ export default function AdminPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative">
             <button
               onClick={() => setIsReviewModalOpen(false)}
-              className="absolute top-5 left-5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className={`absolute top-5 ${isAr ? 'left-5' : 'right-5'} text-slate-400 hover:text-slate-600 dark:hover:text-slate-200`}
             >
               <X className="w-5 h-5" />
             </button>
 
             <h3 className="text-lg font-bold mb-2 flex items-center gap-2">
               <CheckCircle className="w-5 h-5 text-emerald-600" />
-              <span>توثيق المراجعة والتدقيق الأكاديمي</span>
+              <span>{isAr ? 'توثيق المراجعة والتدقيق الأكاديمي' : 'Academic Peer Review & Audit Verification'}</span>
             </h3>
             <p className="text-xs text-slate-500 mb-4">
-              وفقاً لمعايير النزاهة الأكاديمية، لا تظهر بيانات المراجع في الواجهة إلا إذا كان مراجعاً بشرياً حقيقياً مسجلاً بالاسم واللقب.
+              {isAr
+                ? 'وفقاً لمعايير النزاهة الأكاديمية، لا تظهر بيانات المراجع في الواجهة إلا إذا كان مراجعاً بشرياً حقيقياً مسجلاً بالاسم واللقب.'
+                : 'In compliance with academic integrity standards, peer-reviewer details are displayed only when vetted by certified medical faculty.'}
             </p>
 
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs mb-4">
-              <span className="font-bold block text-slate-400 mb-0.5">السؤال رقم ({reviewTargetQuestion.id}):</span>
+              <span className="font-bold block text-slate-400 mb-0.5">
+                {isAr ? `السؤال رقم (${reviewTargetQuestion.id}):` : `Question #${reviewTargetQuestion.id}:`}
+              </span>
               <p className="text-slate-800 dark:text-slate-200 font-semibold line-clamp-2">{reviewTargetQuestion.text}</p>
             </div>
 
             <form onSubmit={handleSaveQuestionReview} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold mb-1">اسم الطبيب / المراجع البشري:</label>
+                <label className="block font-bold mb-1">
+                  {isAr ? 'اسم الطبيب / المراجع البشري:' : 'Physician / Peer Reviewer Name:'}
+                </label>
                 <input
                   type="text"
                   required
                   value={reviewFormData.reviewerName}
                   onChange={(e) => setReviewFormData({ ...reviewFormData, reviewerName: e.target.value })}
-                  placeholder="مثال: د. أحمد حسام"
+                  placeholder={isAr ? 'مثال: د. أحمد حسام' : 'e.g. Dr. Ahmed Hossam'}
                   className="input w-full py-2 px-3 text-xs rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block font-bold mb-1">اللقب والدرجة الأكاديمية:</label>
+                <label className="block font-bold mb-1">
+                  {isAr ? 'اللقب والدرجة الأكاديمية:' : 'Academic Degree & Title:'}
+                </label>
                 <input
                   type="text"
                   value={reviewFormData.reviewerTitle}
                   onChange={(e) => setReviewFormData({ ...reviewFormData, reviewerTitle: e.target.value })}
-                  placeholder="مثال: مدرس جراحة المسالك - قصر العيني"
+                  placeholder={isAr ? 'مثال: مدرس جراحة المسالك - قصر العيني' : 'e.g. Lecturer of Urology, Kasr Al-Ainy'}
                   className="input w-full py-2 px-3 text-xs rounded-xl"
                 />
               </div>
 
               <div>
-                <label className="block font-bold mb-1">مصدر السؤال الأكاديمي:</label>
+                <label className="block font-bold mb-1">
+                  {isAr ? 'مصدر السؤال الأكاديمي:' : 'Academic Question Source:'}
+                </label>
                 <input
                   type="text"
                   value={reviewFormData.source}
                   onChange={(e) => setReviewFormData({ ...reviewFormData, source: e.target.value })}
-                  placeholder="مثال: امتحانات قصر العيني 2024 / Davidson 24th ed"
+                  placeholder={isAr ? 'مثال: امتحانات قصر العيني 2024 / Davidson 24th ed' : 'e.g. Kasr Al-Ainy Exams 2024 / Davidson 24th ed'}
                   className="input w-full py-2 px-3 text-xs rounded-xl"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1">حالة المراجعة والنشر:</label>
+                  <label className="block font-bold mb-1">
+                    {isAr ? 'حالة المراجعة والنشر:' : 'Audit Status & Visibility:'}
+                  </label>
                   <select
                     value={reviewFormData.status}
                     onChange={(e) => setReviewFormData({ ...reviewFormData, status: e.target.value as any })}
                     className="input w-full py-2 px-3 text-xs rounded-xl font-bold bg-white dark:bg-slate-900"
                   >
-                    <option value="approved">✅ معتمد للنشر (Approved - يظهر للطلاب)</option>
-                    <option value="in_review">⏳ قيد المراجعة (In Review - محجوب عن الطلاب)</option>
-                    <option value="unreviewed">❌ غير مراجع (Unreviewed - محجوب عن الطلاب)</option>
+                    <option value="approved">
+                      {isAr ? '✅ معتمد للنشر (Approved - يظهر للطلاب)' : '✅ Approved for Publication (Visible to Students)'}
+                    </option>
+                    <option value="in_review">
+                      {isAr ? '⏳ قيد المراجعة (In Review - محجوب عن الطلاب)' : '⏳ In Review (Hidden from Students)'}
+                    </option>
+                    <option value="unreviewed">
+                      {isAr ? '❌ غير مراجع (Unreviewed - محجوب عن الطلاب)' : '❌ Unreviewed (Hidden from Students)'}
+                    </option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold mb-1">تاريخ المراجعة الطبية:</label>
+                  <label className="block font-bold mb-1">
+                    {isAr ? 'تاريخ المراجعة الطبية:' : 'Review Date:'}
+                  </label>
                   <input
                     type="date"
                     value={reviewFormData.reviewedAt}
@@ -4476,20 +5845,22 @@ export default function AdminPage() {
                   className="rounded text-primary-600 focus:ring-primary-500"
                 />
                 <label htmlFor="allowPublic" className="font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
-                  السماح بعرض اسم المراجع علناً للطلاب مع السؤال
+                  {isAr
+                    ? 'السماح بعرض اسم المراجع علناً للطلاب مع السؤال'
+                    : 'Allow displaying reviewer credentials publicly with question'}
                 </label>
               </div>
 
               <div className="flex items-center gap-2 pt-2">
                 <button type="submit" className="btn-primary py-2 px-5 text-xs font-bold flex-1 bg-emerald-600 hover:bg-emerald-700">
-                  حفظ واعتماد التوثيق
+                  {isAr ? 'حفظ واعتماد التوثيق' : 'Save & Verify Review'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsReviewModalOpen(false)}
                   className="btn-ghost py-2 px-4 text-xs"
                 >
-                  إلغاء
+                  {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
             </form>

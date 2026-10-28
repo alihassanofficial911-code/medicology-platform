@@ -90,6 +90,10 @@ export async function GET(request: NextRequest) {
         providerVideoId: isAccessible ? v.providerVideoId : null,
         hasAccess: isAccessible,
         userProgress: progress,
+        lectureNotes: v.lectureNotes,
+        timestamps: v.timestamps,
+        attachments: v.attachments,
+        quickQuestions: v.quickQuestions,
       };
     });
 

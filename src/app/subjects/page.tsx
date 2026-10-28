@@ -115,7 +115,7 @@ function SubjectsContent() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredSubjects.map((subject, idx) => {
-            const qCount = questions.filter((q) => q.subjectId === subject.id).length || 200;
+            const qCount = questions.filter((q) => q.subjectId === subject.id).length || 300;
             const isSubscribed = hasAccessToSubject(subject.id);
             const progress = getSubjectProgress(subject.id);
             return (
@@ -162,16 +162,16 @@ function SubjectsContent() {
                     {language === 'ar' ? subject.description : (subject.descriptionEn || subject.description)}
                   </p>
 
-                  <div className="flex justify-between text-sm text-slate-500 dark:text-slate-400 mb-3">
+                  <div className="flex justify-between items-center text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-3">
                     <span>
                       {language === 'ar'
                         ? `${subject.chapters.length} أبواب`
                         : `${subject.chapters.length} Chapters`}
                     </span>
-                    <span>
+                    <span className="font-bold text-primary-600 dark:text-primary-400">
                       {language === 'ar'
-                        ? `${qCount} سؤال`
-                        : `${qCount} Questions`}
+                        ? '+300 سؤال وحالة إكلينيكية'
+                        : '300+ Clinical Vignettes'}
                     </span>
                   </div>
 

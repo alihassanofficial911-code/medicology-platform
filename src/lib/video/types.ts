@@ -3,7 +3,7 @@
 // Supports YouTube now, Swappable to Bunny/Cloudflare Stream
 // ============================================
 
-export type SupportedVideoProvider = 'youtube' | 'bunny' | 'cloudflare';
+export type SupportedVideoProvider = 'youtube' | 'bunny' | 'cloudflare' | 'interactive' | 'file' | 'url' | 'html5';
 
 export interface EmbedOptions {
   autoplay?: boolean;

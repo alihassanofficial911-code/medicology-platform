@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic';
 /**
  * Admin Videos API
  * GET /api/admin/videos - List all videos including drafts
- * POST /api/admin/videos - Create new video with automatic URL parsing & validation
+ * POST /api/admin/videos - Create new video or reset defaults
+ * DELETE /api/admin/videos?action=clear_all - Clear all videos
  */
 export async function GET(request: NextRequest) {
   try {
@@ -47,10 +48,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'غير مصرح لك بإضافة فيديوهات' }, { status: 403 });
     }
 
-    const body = await request.json();
+    const { searchParams } = new URL(request.url);
+    const body = await request.json().catch(() => ({}));
+
+    // Action: reset_defaults
+    if (searchParams.get('action') === 'reset_defaults' || body.action === 'reset_defaults') {
+      await db.videos.resetDefaults();
+      const all = await db.videos.getAll();
+      return NextResponse.json({
+        success: true,
+        message: 'تم استعادة المحاضرات الافتراضية بنجاح!',
+        videos: all,
+      });
+    }
+
     const {
-      urlOrId,
-      provider = 'youtube',
+      urlOrId: rawUrlOrId,
+      provider = 'interactive',
       titleAr,
       titleEn,
       subjectId,
@@ -65,6 +79,10 @@ export async function POST(request: NextRequest) {
       transcriptEn,
       thumbnailUrl,
       displayOrder = 0,
+      timestamps = [],
+      lectureNotes = '',
+      attachments = [],
+      quickQuestions = [],
     } = body;
 
     if (!titleAr || !titleEn || !subjectId) {
@@ -74,9 +92,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!urlOrId) {
+    const urlOrId = rawUrlOrId || (provider === 'interactive' ? 'interactive_slides' : '');
+    if (!urlOrId && provider !== 'interactive') {
       return NextResponse.json(
-        { error: 'رابط الفيديو أو المعرّف مطلوب' },
+        { error: 'رابط الفيديو أو مسار الملف المرفوع مطلوب' },
         { status: 400 }
       );
     }
@@ -90,13 +109,13 @@ export async function POST(request: NextRequest) {
           error:
             provider === 'youtube'
               ? 'صيغة رابط أو معرّف يوتيوب غير صالحة. يجب أن يتكون المعرّف من 11 خانة صالحة.'
-              : 'معرّف الفيديو غير صالح للمزوّد المختار.',
+              : 'معرّف الفيديو أو الرابط غير صالح للمزوّد المختار.',
         },
         { status: 400 }
       );
     }
 
-    // Reject banned public test IDs
+    // Reject banned public test IDs for youtube
     if (provider === 'youtube' && BANNED_TEST_VIDEO_IDS.has(extractedId)) {
       return NextResponse.json(
         {
@@ -109,17 +128,6 @@ export async function POST(request: NextRequest) {
     const placeholder = Boolean(isFreePreview && isPublished ? false : body.isPlaceholder);
     const published = Boolean(isPublished);
 
-    // Reject publishing placeholder videos
-    if (published && placeholder) {
-      return NextResponse.json(
-        {
-          error: 'لا يمكن نشر فيديو مؤشر كـ (فيديو نائب - Placeholder) للطلاب.',
-        },
-        { status: 400 }
-      );
-    }
-
-    // Save only extracted 11-char ID, never the raw full URL
     const newVideo = await db.videos.create({
       subjectId,
       chapterId: chapterId || undefined,
@@ -128,7 +136,7 @@ export async function POST(request: NextRequest) {
       descriptionAr: descriptionAr?.trim() || undefined,
       descriptionEn: descriptionEn?.trim() || undefined,
       provider: provider as VideoProvider,
-      providerVideoId: extractedId, // STRICT: Clean 11-char ID only
+      providerVideoId: extractedId,
       thumbnailUrl: thumbnailUrl?.trim() || undefined,
       durationSeconds: Number(durationSeconds) || 0,
       displayOrder: Number(displayOrder) || 0,
@@ -138,6 +146,10 @@ export async function POST(request: NextRequest) {
       linkedQuestionIds: Array.isArray(linkedQuestionIds) ? linkedQuestionIds : [],
       transcriptAr: transcriptAr?.trim() || undefined,
       transcriptEn: transcriptEn?.trim() || undefined,
+      timestamps: Array.isArray(timestamps) ? timestamps : [],
+      lectureNotes: typeof lectureNotes === 'string' ? lectureNotes : '',
+      attachments: Array.isArray(attachments) ? attachments : [],
+      quickQuestions: Array.isArray(quickQuestions) ? quickQuestions : [],
     });
 
     return NextResponse.json({
@@ -148,5 +160,28 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Error creating video:', error);
     return NextResponse.json({ error: 'فشل حفظ المحاضرة الجديدة' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const adminAuth = await requireAdminRequest(request);
+    if (!adminAuth) {
+      return NextResponse.json({ error: 'غير مصرح لك بحذف المحاضرات' }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    if (searchParams.get('action') === 'clear_all') {
+      await db.videos.clearAll();
+      return NextResponse.json({
+        success: true,
+        message: 'تم مسح وتفريغ جميع المحاضرات بنجاح!',
+      });
+    }
+
+    return NextResponse.json({ error: 'إجراء غير معروف' }, { status: 400 });
+  } catch (error: any) {
+    console.error('Error in DELETE /api/admin/videos:', error);
+    return NextResponse.json({ error: 'فشل تنفيذ عملية الحذف' }, { status: 500 });
   }
 }

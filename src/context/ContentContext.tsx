@@ -24,7 +24,7 @@ const ContentContext = createContext<ContentContextType | undefined>(undefined);
 export function ContentProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
-  // Store changes relative to base 3,200 questions to maintain high performance and low storage
+  // Store changes relative to base 4,800 questions to maintain high performance and low storage
   const [customQuestions, setCustomQuestions] = useState<Question[]>([]);
   const [editedQuestions, setEditedQuestions] = useState<Record<string, Partial<Question>>>({});
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
@@ -75,7 +75,7 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     });
   }, [customChapters]);
 
-  // Active custom/edited questions only (Base 3,200 questions are queried on-demand from server/API)
+  // Active custom/edited questions only (Base 4,800 questions are queried on-demand from server/API)
   const questions = useMemo(() => {
     const deletedSet = new Set(deletedIds);
     return customQuestions
@@ -174,7 +174,7 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     [subjects]
   );
 
-  // Reset all questions and chapters back to the default original 3,200
+  // Reset all questions and chapters back to the default original 4,800
   const resetToOriginalQuestions = useCallback(() => {
     setCustomQuestions([]);
     setEditedQuestions({});

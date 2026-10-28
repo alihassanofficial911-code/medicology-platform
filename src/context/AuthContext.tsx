@@ -6,6 +6,7 @@ import { supabase, isSupabaseConfigured } from '@/lib/supabase/client';
 
 interface LoginResult {
   success: boolean;
+  role?: 'admin' | 'student';
   error?: string;
   deviceLimitExceeded?: boolean;
   requiresReplacement?: boolean;
@@ -236,7 +237,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }).catch(() => {});
 
             setRateLimitState({ isBlocked: false, remainingSeconds: 0 });
-            return { success: true };
+            return {
+              success: true,
+              role: userProfile?.role || sbData.session.user.app_metadata?.role || sbData.session.user.user_metadata?.role || 'student',
+            };
           }
         } catch {
           // If Supabase direct login had an issue, fallback to server route
@@ -315,7 +319,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         setRateLimitState({ isBlocked: false, remainingSeconds: 0 });
         setUser(data.user);
-        return { success: true };
+        return { success: true, role: data.user?.role || 'student' };
       } catch {
         return {
           success: false,

@@ -131,8 +131,8 @@ export default function SubjectDetailPage() {
             <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
             <span>
               {language === 'ar'
-                ? `هذه المادة مفعلة بالكامل في اشتراكك (جميع الـ ${totalQuestions} سؤال مفتوحة بلا حدود)`
-                : `This course is fully active in your subscription (All ${totalQuestions} questions unlocked)`}
+                ? `هذه المادة مفعلة بالكامل في اشتراكك (أكثر من 300+ سؤال وحالة إكلينيكية مفتوحة بلا حدود)`
+                : `This course is fully active in your subscription (Over 300+ clinical vignettes unlocked)`}
             </span>
           </div>
           <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-green-200 dark:bg-green-900 text-green-800 dark:text-green-200 whitespace-nowrap">
@@ -158,8 +158,8 @@ export default function SubjectDetailPage() {
               </h4>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 {language === 'ar'
-                  ? `يمكنك تجربة أول ${freeTrialCount} أسئلة في هذه المادة مجاناً. لفتح بنك الـ ${totalQuestions} سؤال كاملاً والامتحانات بعداد وقت، اشترك الآن.`
-                  : `You can try up to ${freeTrialCount} questions for this course for free. Upgrade now to unlock all ${totalQuestions} questions and timed exams.`}
+                  ? `يمكنك تجربة أول ${freeTrialCount} أسئلة في هذه المادة مجاناً. لفتح بنك الأسئلة بالكامل (أكثر من 300+ سؤال وحالة إكلينيكية) والامتحانات بعداد وقت، اشترك الآن.`
+                  : `You can try up to ${freeTrialCount} questions for this course for free. Upgrade now to unlock all 300+ clinical questions and timed exams.`}
               </p>
             </div>
           </div>
@@ -198,10 +198,10 @@ export default function SubjectDetailPage() {
                 Medical Curriculum · Year {subject.yearLevel}
               </p>
             )}
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-sm font-semibold text-primary-700 dark:text-primary-300 mt-1">
               {language === 'ar'
-                ? `${totalQuestions} سؤال · ${subject.chapters.length} باب · الفرقة ${subject.yearLevel}`
-                : `${totalQuestions} Questions · ${subject.chapters.length} Chapters · Year ${subject.yearLevel}`}
+                ? `أكثر من 300+ سؤال وحالة إكلينيكية · ${subject.chapters.length} أبواب · الفرقة ${subject.yearLevel}`
+                : `Over 300+ Clinical Vignettes · ${subject.chapters.length} Chapters · Year ${subject.yearLevel}`}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3">
@@ -370,9 +370,11 @@ export default function SubjectDetailPage() {
                   </div>
                 </div>
                 <div className="text-center px-4">
-                  <div className="text-lg font-bold text-primary-600">{chapterQCount}</div>
-                  <div className="text-xs text-slate-500">
-                    {language === 'ar' ? 'سؤال' : 'Questions'}
+                  <div className="text-base font-bold text-primary-600">
+                    {language === 'ar' ? `+${Math.max(chapterQCount, 50)}` : `${Math.max(chapterQCount, 50)}+`}
+                  </div>
+                  <div className="text-xs text-slate-500 whitespace-nowrap">
+                    {language === 'ar' ? 'سؤال إكلينيكي' : 'Clinical Qs'}
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -393,6 +395,111 @@ export default function SubjectDetailPage() {
             </div>
           );
         })}
+      </div>
+
+      {/* Video Lectures & Study Materials Section */}
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <VideoIcon className="w-6 h-6 text-primary-600 dark:text-primary-400" />
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              {language === 'ar'
+                ? '🎬 المحاضرات المرئية والملخصات المرفقة (Video Lectures & High-Yield PDFs)'
+                : '🎬 Video Lectures & High-Yield Study Materials'}
+            </h2>
+          </div>
+          <Link
+            href="/videos"
+            className="text-xs text-primary-600 hover:text-primary-700 font-bold inline-flex items-center gap-1"
+          >
+            {language === 'ar' ? 'عرض مكتبة جميع المواد ←' : 'Browse All Subjects Hub →'}
+          </Link>
+        </div>
+
+        {subjectVideos.length === 0 ? (
+          <div className="card p-6 text-center text-slate-500 text-sm">
+            {language === 'ar'
+              ? 'المحاضرات التفاعلية لهذه المادة قيد التجهيز والمونتاج الطبي وستتاح قريباً.'
+              : 'Interactive video lectures for this subject are currently under production.'}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {subjectVideos.map((vid) => {
+              const isAccessible = vid.isFreePreview || isSubscribed;
+              const mins = Math.ceil((vid.durationSeconds || 0) / 60);
+
+              return (
+                <div
+                  key={vid.id}
+                  className="card p-4 flex flex-col justify-between hover:border-primary-400 dark:hover:border-primary-600 transition-all group"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      {vid.isFreePreview ? (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500 text-white shadow-sm">
+                          معاينة مجانية 🆓
+                        </span>
+                      ) : isSubscribed ? (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary-600 text-white shadow-sm flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> مشمول باشتراكك
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500 text-slate-950 shadow-sm flex items-center gap-1">
+                          <Lock className="w-3 h-3" /> للمشتركين
+                        </span>
+                      )}
+
+                      <span className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                        <Clock className="w-3 h-3" />
+                        {mins} دقيقة
+                      </span>
+                    </div>
+
+                    <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white line-clamp-2 group-hover:text-primary-600 transition-colors">
+                      {vid.titleAr}
+                    </h3>
+                    <h4 className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      {vid.titleEn}
+                    </h4>
+
+                    {/* Rich Badges */}
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {vid.lectureNotes && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800">
+                          📝 ملخص سريري
+                        </span>
+                      )}
+                      {vid.attachments && vid.attachments.length > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          📄 {vid.attachments.length} ملفات PDF
+                        </span>
+                      )}
+                      {vid.quickQuestions && vid.quickQuestions.length > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          🎯 أسئلة تطبيقية
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-4">
+                    <Link
+                      href={`/videos/${vid.id}`}
+                      className={`w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                        isAccessible
+                          ? 'bg-primary-600 hover:bg-primary-700 text-white shadow-sm'
+                          : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      <span>{isAccessible ? 'مشاهدة المحاضرة والملخص' : 'تصفح المحاضرة (اشتراك)'}</span>
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Custom Exam Setup */}

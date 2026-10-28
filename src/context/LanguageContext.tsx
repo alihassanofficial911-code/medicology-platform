@@ -118,7 +118,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   // Load language preference
   useEffect(() => {
     try {
-      const stored = localStorage.getItem('med-lang') as Language | null;
+      let stored = localStorage.getItem('med-lang') as Language | null;
+      if (!stored && typeof document !== 'undefined') {
+        const match = document.cookie.match(/(?:^|;\s*)med-lang=([^;]+)/);
+        if (match && (match[1] === 'ar' || match[1] === 'en')) {
+          stored = match[1] as Language;
+        }
+      }
       if (stored === 'ar' || stored === 'en') {
         setLanguageState(stored);
         applyDocumentLanguage(stored);
@@ -134,12 +140,16 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     const root = document.documentElement;
     root.setAttribute('lang', lang);
     root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+    if (typeof document !== 'undefined') {
+      document.title = lang === 'en' ? 'Med Question Bank Egypt' : 'بنك أسئلة الطب | Med Question Bank Egypt';
+    }
   };
 
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     try {
       localStorage.setItem('med-lang', lang);
+      document.cookie = `med-lang=${lang}; path=/; max-age=31536000; SameSite=Lax`;
     } catch {}
     applyDocumentLanguage(lang);
   }, []);
@@ -149,6 +159,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       const next = prev === 'ar' ? 'en' : 'ar';
       try {
         localStorage.setItem('med-lang', next);
+        document.cookie = `med-lang=${next}; path=/; max-age=31536000; SameSite=Lax`;
       } catch {}
       applyDocumentLanguage(next);
       return next;

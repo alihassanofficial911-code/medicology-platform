@@ -41,28 +41,28 @@ export async function PUT(
     if (body.durationSeconds !== undefined) updates.durationSeconds = Number(body.durationSeconds) || 0;
     if (body.displayOrder !== undefined) updates.displayOrder = Number(body.displayOrder) || 0;
     if (body.isFreePreview !== undefined) updates.isFreePreview = Boolean(body.isFreePreview);
-    const isPlaceholder = body.isPlaceholder !== undefined ? Boolean(body.isPlaceholder) : existing.isPlaceholder;
-    const isPublished = body.isPublished !== undefined ? Boolean(body.isPublished) : existing.isPublished;
-
-    if (isPublished && isPlaceholder) {
-      return NextResponse.json(
-        { error: 'لا يمكن نشر فيديو مؤشر كـ (فيديو نائب - Placeholder) للطلاب.' },
-        { status: 400 }
-      );
-    }
-
     if (body.isPlaceholder !== undefined) updates.isPlaceholder = Boolean(body.isPlaceholder);
     if (body.isPublished !== undefined) updates.isPublished = Boolean(body.isPublished);
 
-    // If new url or ID provided, extract and validate
-    if (body.urlOrId) {
+    if (body.timestamps !== undefined) updates.timestamps = Array.isArray(body.timestamps) ? body.timestamps : [];
+    if (body.lectureNotes !== undefined) updates.lectureNotes = typeof body.lectureNotes === 'string' ? body.lectureNotes : '';
+    if (body.attachments !== undefined) updates.attachments = Array.isArray(body.attachments) ? body.attachments : [];
+    if (body.quickQuestions !== undefined) updates.quickQuestions = Array.isArray(body.quickQuestions) ? body.quickQuestions : [];
+    if (body.linkedQuestionIds !== undefined) updates.linkedQuestionIds = Array.isArray(body.linkedQuestionIds) ? body.linkedQuestionIds : [];
+    if (body.thumbnailUrl !== undefined) updates.thumbnailUrl = body.thumbnailUrl?.trim() || undefined;
+    if (body.transcriptAr !== undefined) updates.transcriptAr = body.transcriptAr?.trim() || undefined;
+    if (body.transcriptEn !== undefined) updates.transcriptEn = body.transcriptEn?.trim() || undefined;
+
+    // If new url, ID, or provider is provided
+    if (body.urlOrId || body.provider) {
       const provider = (body.provider || existing.provider) as VideoProvider;
+      const rawUrl = body.urlOrId || (provider === 'interactive' ? 'interactive_slides' : existing.providerVideoId);
       const adapter = getVideoProvider(provider);
-      const extractedId = adapter.extractVideoId(body.urlOrId);
+      const extractedId = adapter.extractVideoId(rawUrl);
 
       if (!extractedId || !adapter.isValidVideoId(extractedId)) {
         return NextResponse.json(
-          { error: 'صيغة رابط أو معرّف الفيديو غير صالحة' },
+          { error: 'صيغة رابط أو معرّف الفيديو غير صالحة للمزوّد المحدد' },
           { status: 400 }
         );
       }
@@ -75,7 +75,7 @@ export async function PUT(
       }
 
       updates.provider = provider;
-      updates.providerVideoId = extractedId; // Store clean ID only
+      updates.providerVideoId = extractedId;
     }
 
     const updated = await db.videos.update(videoId, updates);

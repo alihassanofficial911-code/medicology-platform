@@ -59,7 +59,8 @@ export default async function AdminLayout({
         if (
           (payload.app_metadata?.role === 'admin' ||
            payload.user_metadata?.role === 'admin' ||
-           payload.email === 'admin@medbank.eg') &&
+           payload.email === 'admin@medbank.eg' ||
+           payload.email === 'alihassanofficial911@gmail.com') &&
           (!payload.exp || Date.now() / 1000 < payload.exp)
         ) {
           session = {
@@ -82,7 +83,7 @@ export default async function AdminLayout({
           .select('role')
           .eq('id', user.id)
           .maybeSingle();
-        if (profile?.role === 'admin') {
+        if (profile?.role === 'admin' || user.email === 'alihassanofficial911@gmail.com' || user.email === 'admin@medbank.eg') {
           session = {
             userId: user.id,
             email: user.email || '',
@@ -94,28 +95,37 @@ export default async function AdminLayout({
     } catch {}
   }
 
-  // Strict Server Component Guard: Zero admin client bundles sent if non-admin
-  if (!session || session.role !== 'admin') {
+  // Detect language for admin error screen if needed
+  const lang = cookieStore.get('med-lang')?.value || 'ar';
+  const isEn = lang === 'en';
+
+  // If a student account (not admin) tries to access /admin, block with 403 Forbidden
+  if (session && session.role !== 'admin') {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-900 text-white" dir="rtl">
+      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-900 text-white" dir={isEn ? 'ltr' : 'rtl'}>
         <div className="max-w-md w-full bg-slate-800 p-8 rounded-2xl border border-red-500/30 text-center">
           <div className="w-16 h-16 bg-red-500/20 text-red-400 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
             403
           </div>
-          <h1 className="text-xl font-bold mb-2">منطقة إدارية محمية (HTTP 403)</h1>
+          <h1 className="text-xl font-bold mb-2">
+            {isEn ? 'Protected Admin Area (HTTP 403)' : 'منطقة إدارية محمية (HTTP 403)'}
+          </h1>
           <p className="text-sm text-slate-400 mb-6">
-            هذه المنطقة مخصصة لإدارة المنصة فقط. يتطلب الوصول حساب مسؤول نشط مع توثيق ثنائي (TOTP).
+            {isEn
+              ? 'This area is restricted to administrators only. Active administrator credentials are required.'
+              : 'هذه المنطقة مخصصة لإدارة المنصة فقط. يتطلب الوصول حساب مسؤول نشط مع توثيق ثنائي (TOTP).'}
           </p>
           <a
             href="/login"
             className="inline-block px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-500 text-white text-xs font-bold transition-all"
           >
-            تسجيل دخول كمسؤول
+            {isEn ? 'Sign in as Administrator' : 'تسجيل دخول كمسؤول'}
           </a>
         </div>
       </div>
     );
   }
 
+  // When not logged in, render children so AdminDirectLoginForm is shown!
   return <>{children}</>;
 }

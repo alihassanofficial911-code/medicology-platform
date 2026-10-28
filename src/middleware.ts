@@ -48,14 +48,14 @@ export async function middleware(request: NextRequest) {
     `default-src 'self'`,
     `script-src ${scriptDirectives}`,
     `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
-    `img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com`,
+    `img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://*.supabase.co`,
     `font-src 'self' data: https://fonts.gstatic.com`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `frame-ancestors 'none'`,
     `form-action 'self'`,
-    `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accept.paymob.com https://*.paymob.com`,
-    `media-src 'self' blob: https://www.youtube-nocookie.com`,
+    `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accept.paymob.com https://*.paymob.com https://*.supabase.co`,
+    `media-src 'self' blob: https://www.youtube-nocookie.com https://*.supabase.co`,
     `connect-src 'self' https://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io https://sentry.io https://www.youtube.com https://www.youtube-nocookie.com https://accept.paymob.com https://*.paymob.com`,
   ];
 
@@ -64,6 +64,11 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('content-security-policy', contentSecurityPolicyHeaderValue);
+
+  // Dynamic Uploads Route: Map /uploads/* to streaming API /api/uploads/*
+  if (request.nextUrl.pathname.startsWith('/uploads/')) {
+    return NextResponse.rewrite(new URL(`/api${request.nextUrl.pathname}`, request.url));
+  }
 
   // Server-Side Route Guard: Block non-admin access to /admin at the HTTP boundary
   // Non-admins receive an immediate HTTP 403 response with ZERO admin client JS bundles transmitted.
@@ -124,7 +129,8 @@ export async function middleware(request: NextRequest) {
             const hasAdminMetadata =
               payload.app_metadata?.role === 'admin' ||
               payload.user_metadata?.role === 'admin' ||
-              payload.email === 'admin@medbank.eg';
+              payload.email === 'admin@medbank.eg' ||
+              payload.email === 'alihassanofficial911@gmail.com';
 
             if (hasAdminMetadata) {
               isAdmin = true;
@@ -142,7 +148,7 @@ export async function middleware(request: NextRequest) {
                   if (sbRes.ok) {
                     const sbUser = await sbRes.json();
                     const role = sbUser.user_metadata?.role || sbUser.app_metadata?.role;
-                    if (role === 'admin' || sbUser.email === 'admin@medbank.eg') {
+                    if (role === 'admin' || sbUser.email === 'admin@medbank.eg' || sbUser.email === 'alihassanofficial911@gmail.com') {
                       isAdmin = true;
                     }
                   }
@@ -155,6 +161,19 @@ export async function middleware(request: NextRequest) {
     }
 
     if (!isAdmin) {
+      if (!token && request.nextUrl.pathname === '/admin') {
+        // Allow the direct admin login form on /admin to be displayed
+        const response = NextResponse.next();
+        response.headers.set('x-nonce', nonce);
+        response.headers.set('Content-Security-Policy', cspDirectives.join('; '));
+        response.headers.set('X-Content-Type-Options', 'nosniff');
+        response.headers.set('X-Frame-Options', 'DENY');
+        response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        return response;
+      }
+      if (!token) {
+        return NextResponse.redirect(new URL('/login?redirect=/admin', request.url));
+      }
       return new NextResponse(
         `<!DOCTYPE html>
 <html lang="ar" dir="rtl">

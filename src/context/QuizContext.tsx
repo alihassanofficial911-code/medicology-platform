@@ -25,6 +25,8 @@ interface QuizContextType {
     correctAnswer: number;
     explanation?: string;
     reference?: string;
+    mnemonic?: string;
+    source?: string;
     isCorrect?: boolean;
   }) => void;
   answerQuestion: (questionIndex: number, answerIndex: number) => void;
@@ -71,6 +73,8 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
     correctAnswer: number;
     explanation?: string;
     reference?: string;
+    mnemonic?: string;
+    source?: string;
     isCorrect?: boolean;
   }) => {
     setQuizQuestions((prev) => {
@@ -81,6 +85,8 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
           correctAnswer: answerData.correctAnswer,
           explanation: answerData.explanation ?? copy[questionIndex].explanation,
           reference: answerData.reference ?? copy[questionIndex].reference,
+          mnemonic: answerData.mnemonic ?? copy[questionIndex].mnemonic,
+          source: answerData.source ?? copy[questionIndex].source,
         };
       }
       return copy;
