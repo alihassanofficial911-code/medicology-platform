@@ -1,7 +1,8 @@
 // Med Question Bank - Progressive Web App Service Worker
-const CACHE_NAME = 'med-qbank-v1';
+const CACHE_NAME = 'med-qbank-v5-clean';
+
+// Only cache essential static assets (NO HTML pages!)
 const STATIC_ASSETS = [
-  '/',
   '/manifest.json',
   '/icons/icon-192.svg',
   '/icons/icon-512.svg',
@@ -26,44 +27,59 @@ self.addEventListener('activate', (event) => {
           }
         })
       );
-    })
+    }).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests
   if (event.request.method !== 'GET') return;
 
-  // Don't cache admin or api routes
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) {
+
+  // 1. Bypass API, admin, and authentication requests completely
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/admin') ||
+    url.pathname.startsWith('/auth')
+  ) {
     return;
   }
 
+  // 2. CRITICAL: HTML Navigation / Document requests MUST ALWAYS be Network-Only
+  // Never serve stale HTML from cache, ensuring user always gets fresh production pages!
+  const isNavigation =
+    event.request.mode === 'navigate' ||
+    event.request.destination === 'document' ||
+    event.request.headers.get('accept')?.includes('text/html');
+
+  if (isNavigation) {
+    event.respondWith(
+      fetch(event.request).catch(() => {
+        return new Response(
+          '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"/><title>أنت غير متصل بالإنترنت</title></head><body style="font-family:sans-serif;text-align:center;padding:50px;"><h2>أنت غير متصل بالإنترنت</h2><p>يرجى التحقق من اتصالك بالإنترنت وإعادة المحاولة.</p><button onclick="location.reload()" style="padding:10px 20px;font-size:16px;background:#0d9488;color:#fff;border:none;border-radius:8px;cursor:pointer;">إعادة المحاولة</button></body></html>',
+          {
+            headers: { 'Content-Type': 'text/html; charset=utf-8' },
+          }
+        );
+      })
+    );
+    return;
+  }
+
+  // 3. Static assets only (icons, manifest) - Network-first with cache fallback
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      // Return cached response if found, else fetch from network and cache
-      return (
-        cached ||
-        fetch(event.request)
-          .then((response) => {
-            if (!response || response.status !== 200 || response.type !== 'basic') {
-              return response;
-            }
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseClone);
-            });
-            return response;
-          })
-          .catch(() => {
-            // Fallback if offline
-            if (event.request.headers.get('accept')?.includes('text/html')) {
-              return caches.match('/');
-            }
-          })
-      );
+      const fetchPromise = fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(() => cached);
+
+      return cached || fetchPromise;
     })
   );
 });

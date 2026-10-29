@@ -90,9 +90,23 @@ export default function RootLayout({
                     document.documentElement.setAttribute('dir', 'ltr');
                     document.title = 'Med Question Bank Egypt';
                   }
-                  if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+                  // Purge old cache storage from browser immediately
+                  if ('caches' in window) {
+                    caches.keys().then(function(names) {
+                      names.forEach(function(n) {
+                        if (!n.includes('v5')) {
+                          caches.delete(n);
+                        }
+                      });
+                    }).catch(function() {});
+                  }
+                  if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
                     window.addEventListener('load', function() {
-                      navigator.serviceWorker.register('/sw.js');
+                      navigator.serviceWorker.register('/sw.js').then(function(reg) {
+                        if (reg) {
+                          reg.update();
+                        }
+                      }).catch(function() {});
                     });
                   }
                 } catch (e) {}
