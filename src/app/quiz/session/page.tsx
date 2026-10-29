@@ -667,7 +667,7 @@ export default function QuizSessionPage() {
 
       {/* Question Area */}
       <div className="max-w-3xl mx-auto px-4 py-6">
-        <div className="card p-6 mb-4 question-enter">
+        <div key={currentQuestion.id} className="card p-6 mb-4 animate-question-switch">
           {/* Badges */}
           <div className="flex flex-wrap gap-2 mb-4 items-center">
             {currentQuestion.reviewStatus === 'approved' ? (
@@ -777,7 +777,8 @@ export default function QuizSessionPage() {
                   }}
                   className={cn(
                     getOptionClass(idx),
-                    'relative overflow-hidden flex items-center justify-between gap-3 cursor-pointer select-none transition-all',
+                    'relative overflow-hidden flex items-center justify-between gap-3 cursor-pointer select-none transition-all duration-200',
+                    draftAnswer === idx && !isRevealed && 'scale-[1.01] shadow-md',
                     isEliminated && 'opacity-50 grayscale bg-slate-100/60 dark:bg-slate-800/40 border-dashed'
                   )}
                 >
@@ -1006,7 +1007,7 @@ export default function QuizSessionPage() {
 
         {/* Structured Explanation (4 Visual Sections: Clinical Reasoning, Educational Objective, Mnemonic, Reference) */}
         {(showPracticeResult || showExplanation) && (
-          <div className={`card p-5 mb-4 animate-fade-in-up border-2 ${
+          <div className={`card p-5 mb-4 animate-slide-down border-2 ${
             isCorrect
               ? 'border-green-500/80 bg-green-50/15 dark:bg-green-950/10'
               : 'border-amber-500/80 bg-amber-50/15 dark:bg-amber-950/10'

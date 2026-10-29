@@ -88,11 +88,11 @@ export default function Navbar() {
   return (
     <>
       <nav
-        className={`sticky top-0 z-50 transition-all duration-300 ${
+        className={`sticky top-0 z-50 transition-all duration-500 ${
           scrolled
-            ? 'bg-white/95 dark:bg-slate-900/95 shadow-sm backdrop-blur-md'
-            : 'bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm'
-        } border-b border-slate-200/70 dark:border-slate-800/80`}
+            ? 'bg-white/90 dark:bg-slate-900/90 shadow-sm shadow-slate-200/50 dark:shadow-slate-950/50 backdrop-blur-xl'
+            : 'bg-white/70 dark:bg-slate-900/70 backdrop-blur-sm'
+        } border-b border-slate-200/60 dark:border-slate-800/60`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
@@ -123,10 +123,10 @@ export default function Navbar() {
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    className={`relative flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
                       active
-                        ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-semibold'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-semibold nav-link-active'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     <Icon className={`w-4 h-4 ${active ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`} />

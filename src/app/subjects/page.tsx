@@ -121,8 +121,8 @@ function SubjectsContent() {
             return (
               <div
                 key={subject.id}
-                className="card-hover p-0 overflow-hidden animate-fade-in-up"
-                style={{ animationDelay: `${idx * 0.05}s` }}
+                className="card-hover p-0 overflow-hidden animate-stagger"
+                style={{ animationDelay: `${idx * 60}ms` }}
               >
                 <div className={`h-2 ${subject.color}`} />
                 <div className="p-6">

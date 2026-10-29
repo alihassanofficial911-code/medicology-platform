@@ -39,6 +39,11 @@ const config: Config = {
         'fade-in': 'fadeIn 0.3s ease-in-out',
         'slide-up': 'slideUp 0.3s ease-out',
         'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        'page-enter': 'pageEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both',
+        'question-switch': 'questionSwitch 220ms cubic-bezier(0.16, 1, 0.3, 1) both',
+        'slide-down': 'slideDown 300ms ease-out both',
+        'stagger': 'fadeInStagger 400ms ease-out both',
+        'pulse-subtle': 'pulseSubtle 200ms ease-in-out',
       },
       keyframes: {
         fadeIn: {
@@ -48,6 +53,27 @@ const config: Config = {
         slideUp: {
           '0%': { opacity: '0', transform: 'translateY(10px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        pageEnter: {
+          '0%': { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        questionSwitch: {
+          '0%': { opacity: '0', transform: 'translateX(12px)' },
+          '100%': { opacity: '1', transform: 'translateX(0)' },
+        },
+        slideDown: {
+          '0%': { opacity: '0', transform: 'translateY(-8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        fadeInStagger: {
+          '0%': { opacity: '0', transform: 'translateY(12px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        pulseSubtle: {
+          '0%': { transform: 'scale(1)' },
+          '50%': { transform: 'scale(1.04)' },
+          '100%': { transform: 'scale(1)' },
         },
       },
     },

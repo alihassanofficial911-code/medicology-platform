@@ -190,6 +190,168 @@ body {
   }
 }
 
+/* ============================================== */
+/* Professional Animations (GPU-accelerated only) */
+/* ============================================== */
+
+/* Page enter transition */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Question switch (quiz session) */
+@keyframes questionSwitch {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Slide down reveal (explanations, tips) */
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Staggered card reveal */
+@keyframes fadeInStagger {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Subtle pulse (selection feedback) */
+@keyframes pulseSubtle {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Route progress bar */
+@keyframes progressGrow {
+  0% {
+    width: 0%;
+  }
+  50% {
+    width: 70%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes progressFade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Utility classes */
+.animate-page-enter {
+  animation: pageEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-question-switch {
+  animation: questionSwitch 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slide-down {
+  animation: slideDown 300ms ease-out both;
+}
+
+.animate-stagger {
+  opacity: 0;
+  animation: fadeInStagger 400ms ease-out both;
+}
+
+.animate-pulse-subtle {
+  animation: pulseSubtle 200ms ease-in-out;
+}
+
+.animate-progress-bar {
+  animation: progressGrow 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-progress-fade {
+  animation: progressFade 300ms ease-out 200ms both;
+}
+
+/* Smooth peer percentage bars in quiz */
+.peer-bar-fill {
+  transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Nav active link underline */
+.nav-link-active::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60%;
+  height: 2px;
+  background: #0d9488;
+  border-radius: 1px;
+  animation: fadeInStagger 200ms ease-out both;
+}
+
+/* ============================================== */
+/* Accessibility: Reduce motion for those who     */
+/* prefer it                                      */
+/* ============================================== */
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter,
+  .animate-question-switch,
+  .animate-slide-down,
+  .animate-stagger,
+  .animate-pulse-subtle,
+  .animate-fade-in-up,
+  .question-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .peer-bar-fill {
+    transition: none !important;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 /* Print styles */
 @media print {
   .no-print {

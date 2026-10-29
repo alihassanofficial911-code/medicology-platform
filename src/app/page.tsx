@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -28,6 +28,44 @@ export default function HomePage() {
   const { language, t } = useLanguage();
   const { subjects: contextSubjects } = useContent();
   const [selectedYear, setSelectedYear] = useState<number>(1);
+
+  // ── CountUp hook for animated stats ──
+  const useCountUp = (target: number, duration = 900) => {
+    const [count, setCount] = useState(0);
+    const ref = useRef<HTMLDivElement>(null);
+    const hasAnimated = useRef(false);
+
+    useEffect(() => {
+      const el = ref.current;
+      if (!el) return;
+
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting && !hasAnimated.current) {
+            hasAnimated.current = true;
+            const start = performance.now();
+            const step = (now: number) => {
+              const progress = Math.min((now - start) / duration, 1);
+              // ease-out cubic
+              const eased = 1 - Math.pow(1 - progress, 3);
+              setCount(Math.round(eased * target));
+              if (progress < 1) requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+          }
+        },
+        { threshold: 0.3 }
+      );
+      observer.observe(el);
+      return () => observer.disconnect();
+    }, [target, duration]);
+
+    return { count, ref };
+  };
+
+  const stat1 = useCountUp(4800, 1000);
+  const stat2 = useCountUp(16, 800);
+  const stat3 = useCountUp(94, 900);
 
   const subjectsList = contextSubjects && contextSubjects.length > 0 ? contextSubjects : defaultSubjects;
   const currentYearSubjects = subjectsList.filter((s) => s.yearLevel === selectedYear);
@@ -81,22 +119,22 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* Horizontal Stats Bar (AMBOSS Style) */}
+          {/* Horizontal Stats Bar (AMBOSS Style) — Animated CountUp */}
           <div className="max-w-2xl mx-auto mt-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-4 sm:p-5 grid grid-cols-3 divide-x divide-x-reverse divide-slate-200 dark:divide-slate-800">
-            <div className="text-center px-2">
-              <div className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400 tracking-tight">+4,800</div>
+            <div className="text-center px-2" ref={stat1.ref}>
+              <div className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400 tracking-tight">+{stat1.count.toLocaleString()}</div>
               <div className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-0.5">
                 {language === 'ar' ? 'حالة وسؤال إكلينيكي' : 'Clinical Questions'}
               </div>
             </div>
-            <div className="text-center px-2">
-              <div className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400 tracking-tight">16</div>
+            <div className="text-center px-2" ref={stat2.ref}>
+              <div className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400 tracking-tight">{stat2.count}</div>
               <div className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-0.5">
                 {language === 'ar' ? 'مادة طبية شاملة' : 'Medical Subjects'}
               </div>
             </div>
-            <div className="text-center px-2">
-              <div className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400 tracking-tight">94</div>
+            <div className="text-center px-2" ref={stat3.ref}>
+              <div className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400 tracking-tight">{stat3.count}</div>
               <div className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-0.5">
                 {language === 'ar' ? 'فصلاً وباباً دراسياً' : 'Curriculum Chapters'}
               </div>
@@ -146,17 +184,19 @@ export default function HomePage() {
 
         {/* Selected Year Course Cards (2 to 4 cards, comfortable layout) */}
         <div
+          key={selectedYear}
           className={`grid gap-5 ${
             currentYearSubjects.length <= 2
               ? 'grid-cols-1 sm:grid-cols-2 max-w-3xl mx-auto'
               : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
           }`}
         >
-          {currentYearSubjects.map((subject) => (
+          {currentYearSubjects.map((subject, idx) => (
             <Link
               key={subject.id}
               href={`/subjects/${subject.id}`}
-              className="card p-5 flex flex-col justify-between hover:border-teal-500/60 hover:shadow-md transition-all group"
+              className="card p-5 flex flex-col justify-between hover:border-teal-500/60 hover:shadow-lg hover:shadow-teal-500/5 hover:-translate-y-1.5 transition-all duration-300 group animate-stagger"
+              style={{ animationDelay: `${idx * 60}ms` }}
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
@@ -261,7 +301,7 @@ export default function HomePage() {
             ].map((f, idx) => {
               const Icon = f.icon;
               return (
-                <div key={idx} className="card p-6 border border-slate-200/80 dark:border-slate-800">
+                <div key={idx} className="card p-6 border border-slate-200/80 dark:border-slate-800 hover:shadow-lg hover:shadow-slate-200/30 dark:hover:shadow-slate-950/30 hover:-translate-y-1 transition-all duration-300 animate-stagger" style={{ animationDelay: `${idx * 80}ms` }}>
                   <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${f.iconBg}`}>
                     <Icon className="w-6 h-6" />
                   </div>

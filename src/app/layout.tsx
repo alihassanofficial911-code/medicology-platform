@@ -10,6 +10,7 @@ import { QuizProvider } from '@/context/QuizContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+import RouteProgressBar from '@/components/layout/RouteProgressBar';
 
 const cairo = Cairo({
   subsets: ['arabic', 'latin'],
@@ -125,6 +126,7 @@ export default function RootLayout({
                 <ContentProvider>
                   <QuizProvider>
                     <div className="flex flex-col min-h-screen">
+                      <RouteProgressBar />
                       <Navbar />
                       <main className="flex-1">{children}</main>
                       <Footer />
