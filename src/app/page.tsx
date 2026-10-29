@@ -22,6 +22,8 @@ import { useContent } from '@/context/ContentContext';
 import TestimonialsSection from '@/components/home/TestimonialsSection';
 import AcademicTrustSection from '@/components/home/AcademicTrustSection';
 
+export const dynamic = 'force-dynamic';
+
 export default function HomePage() {
   const { language, t } = useLanguage();
   const { subjects: contextSubjects } = useContent();
