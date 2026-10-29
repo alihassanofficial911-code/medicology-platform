@@ -321,8 +321,14 @@ export default function QuizSessionPage() {
     }
   };
 
-  const handleConfirmAnswer = async () => {
-    if (draftAnswer === null || isPacing || isCheckingExplanation || isRevealed) return;
+  const handleConfirmAnswer = async (overrideAnswer?: number | React.MouseEvent | unknown) => {
+    const targetAnswer = typeof overrideAnswer === 'number' ? overrideAnswer : draftAnswer;
+    if (targetAnswer === null || isPacing || isCheckingExplanation || isRevealed) return;
+
+    if (draftAnswer !== targetAnswer) {
+      setDraftAnswer(targetAnswer);
+    }
+
     setIsPacing(true);
     setTimeout(() => setIsPacing(false), 400);
 
@@ -337,7 +343,7 @@ export default function QuizSessionPage() {
         },
         body: JSON.stringify({
           questionId: currentQuestion.id,
-          selectedAnswer: draftAnswer,
+          selectedAnswer: targetAnswer,
           mode: session.mode,
         }),
       });
@@ -351,16 +357,16 @@ export default function QuizSessionPage() {
           source: data.source,
           isCorrect: Boolean(data.isCorrect),
         });
-        answerQuestion(currentQuestionIndex, draftAnswer);
+        answerQuestion(currentQuestionIndex, targetAnswer);
         setShowExplanation(true);
         recordQuestionAttempt(currentQuestion.id, session.subjectId, Boolean(data.isCorrect));
       } else {
-        answerQuestion(currentQuestionIndex, draftAnswer);
+        answerQuestion(currentQuestionIndex, targetAnswer);
         setShowExplanation(true);
       }
     } catch (err) {
       console.error('Failed to submit answer:', err);
-      answerQuestion(currentQuestionIndex, draftAnswer);
+      answerQuestion(currentQuestionIndex, targetAnswer);
       setShowExplanation(true);
     } finally {
       setIsCheckingExplanation(false);
@@ -759,9 +765,19 @@ export default function QuizSessionPage() {
                   role="button"
                   tabIndex={0}
                   onClick={() => {
-                    if (!isRevealed) {
+                    if (isRevealed || isCheckingExplanation) return;
+                    if (draftAnswer === idx) {
+                      // Clicked again on already selected option -> confirm immediately!
+                      handleConfirmAnswer(idx);
+                    } else {
+                      // First click on unselected option -> set draft
                       handleSelectDraftOption(idx);
                     }
+                  }}
+                  onDoubleClick={() => {
+                    if (isRevealed || isCheckingExplanation) return;
+                    // Double click -> confirm immediately!
+                    handleConfirmAnswer(idx);
                   }}
                   onContextMenu={(e) => {
                     e.preventDefault();
@@ -770,8 +786,12 @@ export default function QuizSessionPage() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      if (!isRevealed) {
-                        handleSelectDraftOption(idx);
+                      if (!isRevealed && !isCheckingExplanation) {
+                        if (draftAnswer === idx) {
+                          handleConfirmAnswer(idx);
+                        } else {
+                          handleSelectDraftOption(idx);
+                        }
                       }
                     }
                   }}
@@ -917,7 +937,7 @@ export default function QuizSessionPage() {
                 ) : (
                   <button
                     type="button"
-                    onClick={handleConfirmAnswer}
+                    onClick={() => handleConfirmAnswer()}
                     disabled={isCheckingExplanation}
                     className="flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/25 active:scale-[0.98] transition-all"
                   >
@@ -961,8 +981,8 @@ export default function QuizSessionPage() {
 
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
               {language === 'ar'
-                ? '🖱️ اضغط كليك يمين على أي خيار أو زر [شطب] لاستبعاده'
-                : '🖱️ Right-click any option or click [Strike] to eliminate'}
+                ? '🖱️ اضغط مرتين (Double-Click) على الخيار لتأكيده فوراً | كليك يمين أو [شطب] لاستبعاده'
+                : '🖱️ Double-click an option to confirm immediately | Right-click or [Cross-out] to eliminate'}
             </span>
           </div>
         </div>
