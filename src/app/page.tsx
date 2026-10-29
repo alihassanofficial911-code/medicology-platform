@@ -11,10 +11,14 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  XCircle,
+  RotateCcw,
+  Strikethrough,
   GraduationCap,
   Stethoscope,
   Target,
   Award,
+  Lightbulb,
 } from 'lucide-react';
 import { subjects as defaultSubjects, years } from '@/lib/sample-data';
 import { useLanguage } from '@/context/LanguageContext';
@@ -66,6 +70,66 @@ export default function HomePage() {
   const stat1 = useCountUp(4800, 1000);
   const stat2 = useCountUp(16, 800);
   const stat3 = useCountUp(94, 900);
+
+  // ── Daily Question Interactive State ──
+  const [dailyDraft, setDailyDraft] = useState<number | null>(null);
+  const [dailyRevealed, setDailyRevealed] = useState(false);
+  const [dailyStrikes, setDailyStrikes] = useState<Record<number, boolean>>({});
+
+  const dailyQuestion = {
+    titleAr: 'حالة إكلينيكية حادة في الطوارئ (Emergency Cardiology Case)',
+    titleEn: 'Acute Emergency Cardiology Clinical Vignette',
+    vignetteAr:
+      'رجل يبلغ من العمر 54 عاماً، مدخن ومصاب بارتفاع ضغط الدم، يحضر إلى قسم الطوارئ بألم صدري حاد ضاغط خلف عظم القص يمتد إلى الذراع اليسرى والفك مستمر منذ 90 دقيقة مصحوباً بتعرق غزير وغثيان. العلامات الحيوية: الضغط 145/90، النبض 98، الأكسجين 97%. أظهر تخطيط القلب (ECG) ارتفاعاً في قطعة ST بمقدار 3 مم في الاتجاهات V1-V4 مع انقلاب في الموجة T. ما هو الإجراء التشخيصي والعلاجي الأولي الأكثر حسماً في تخفيض معدل الوفيات لدى هذا المريض؟',
+    vignetteEn:
+      'A 54-year-old male with a history of hypertension and smoking presents to the emergency department with severe, crushing substernal chest pain radiating to his left arm and jaw for the past 90 minutes, accompanied by diaphoresis and nausea. Vital signs: BP 145/90 mm Hg, HR 98 bpm, SaO2 97%. ECG reveals 3-mm ST-segment elevation in leads V1-V4 with reciprocal T-wave inversions. What is the most definitive immediate intervention proven to reduce mortality in this patient?',
+    optionsAr: [
+      'إجراء قسطرة قلبية أولية وتوسيع فوري للشريان التاجي (Primary PCI خلال 90 دقيقة)',
+      'إعطاء حقنة مضاد تخثر (Low Molecular Weight Heparin) ومراقبة المريض في الجناح',
+      'إجراء تصوير مقطعي للشرايين الرئوية (CT Pulmonary Angiogram) لاستبعاد الانصمام الرئوي',
+      'إعطاء مسكنات أفيونية ومراقبة تخطيط القلب لمدة 24 ساعة في العناية المتوسطة',
+    ],
+    optionsEn: [
+      'Primary Percutaneous Coronary Intervention (PCI within 90 minutes door-to-balloon)',
+      'Administer therapeutic Low Molecular Weight Heparin and admit to telemetry ward',
+      'Perform CT Pulmonary Angiography to rule out acute pulmonary embolism',
+      'Administer intravenous opioid analgesia and observe serial ECGs for 24 hours',
+    ],
+    correctIndex: 0,
+    peerPercentages: [84, 8, 5, 3],
+    objectiveAr:
+      'في حالات احتشاء عضلة القلب المترافق مع ارتفاع قطعة ST (Anterior STEMI)، إعادة التروية العاجلة بواسطة Primary PCI خلال 90 دقيقة (Door-to-Balloon) هي المعيار الذهبي لإنقاذ عضلة القلب وتخفيض الوفيات بشكل حاسم.',
+    objectiveEn:
+      'In acute ST-elevation myocardial infarction (STEMI), emergent reperfusion via Primary PCI within 90 minutes of medical contact is the gold standard that significantly reduces mortality.',
+    mnemonic:
+      'MONA meets PCI: Morphine, Oxygen, Nitroglycerin, Aspirin -> Urgent Door-to-Balloon PCI (< 90 min).',
+  };
+
+  const handleDailyOptionClick = (idx: number) => {
+    if (dailyRevealed) return;
+    if (dailyDraft === idx) {
+      setDailyRevealed(true);
+    } else {
+      setDailyDraft(idx);
+    }
+  };
+
+  const handleDailyOptionDoubleClick = (idx: number) => {
+    if (dailyRevealed) return;
+    setDailyDraft(idx);
+    setDailyRevealed(true);
+  };
+
+  const handleDailyStrike = (idx: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setDailyStrikes((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
+  const handleDailyReset = () => {
+    setDailyDraft(null);
+    setDailyRevealed(false);
+    setDailyStrikes({});
+  };
 
   const subjectsList = contextSubjects && contextSubjects.length > 0 ? contextSubjects : defaultSubjects;
   const currentYearSubjects = subjectsList.filter((s) => s.yearLevel === selectedYear);
@@ -140,6 +204,211 @@ export default function HomePage() {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* ======================================================== */}
+      {/* 1.5 Interactive Question of the Day (Live Demonstration) */}
+      {/* ======================================================== */}
+      <section className="max-w-4xl mx-auto px-4 -mt-6 sm:-mt-8 mb-12 relative z-20">
+        <div className="card p-6 sm:p-8 border-2 border-teal-500/50 bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-teal-500/5">
+          {/* Header Badge */}
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-base shadow-sm">
+                🩺
+              </span>
+              <div>
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-600 dark:text-teal-400 block">
+                  {language === 'ar' ? 'جرّب بنفسك الآن (Live Preview)' : 'Interactive Live Preview'}
+                </span>
+                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                  {language === 'ar' ? 'سؤال اليوم الإكلينيكي (Question of the Day)' : 'Clinical Question of the Day'}
+                </h3>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                {language === 'ar' ? 'USMLE & EMLE Case' : 'USMLE & EMLE Case'}
+              </span>
+              {dailyRevealed && (
+                <button
+                  onClick={handleDailyReset}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  title={language === 'ar' ? 'إعادة تجربة السؤال' : 'Try Again'}
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Vignette Text */}
+          <p className="text-sm sm:text-base text-slate-800 dark:text-slate-200 leading-relaxed font-semibold mb-6 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
+            {language === 'ar' ? dailyQuestion.vignetteAr : dailyQuestion.vignetteEn}
+          </p>
+
+          {/* Options */}
+          <div className="space-y-3 mb-6">
+            {(language === 'ar' ? dailyQuestion.optionsAr : dailyQuestion.optionsEn).map((opt, idx) => {
+              const letter = language === 'ar' ? ['أ', 'ب', 'ج', 'د'][idx] : ['A', 'B', 'C', 'D'][idx];
+              const isSelected = dailyDraft === idx;
+              const isCorrect = idx === dailyQuestion.correctIndex;
+              const isStruck = Boolean(dailyStrikes[idx]);
+              const peerPct = dailyQuestion.peerPercentages[idx];
+
+              let borderClass = 'border-slate-200 dark:border-slate-700 hover:border-teal-500/60';
+              let bgClass = 'bg-white dark:bg-slate-800/80';
+              if (dailyRevealed) {
+                if (isCorrect) {
+                  borderClass = 'border-green-500 bg-green-50/20 dark:bg-green-950/20 ring-2 ring-green-500/30';
+                } else if (isSelected) {
+                  borderClass = 'border-red-500 bg-red-50/20 dark:bg-red-950/20 ring-2 ring-red-500/30';
+                } else {
+                  borderClass = 'border-slate-200 dark:border-slate-700 opacity-60';
+                }
+              } else if (isSelected) {
+                borderClass = 'border-teal-600 bg-teal-50/30 dark:bg-teal-950/30 ring-2 ring-teal-500/30';
+              }
+
+              return (
+                <div
+                  key={idx}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleDailyOptionClick(idx)}
+                  onDoubleClick={() => handleDailyOptionDoubleClick(idx)}
+                  className={`relative overflow-hidden p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 ${borderClass} ${bgClass} ${
+                    isStruck ? 'opacity-40 line-through' : ''
+                  }`}
+                >
+                  {/* Peer Percentage Fill in Background when revealed */}
+                  {dailyRevealed && (
+                    <div
+                      className={`absolute inset-y-0 ${
+                        language === 'ar' ? 'right-0' : 'left-0'
+                      } pointer-events-none transition-all duration-700 ${
+                        isCorrect
+                          ? 'bg-green-500/15 dark:bg-green-500/20'
+                          : 'bg-slate-300/20 dark:bg-slate-700/30'
+                      }`}
+                      style={{ width: `${peerPct}%` }}
+                    />
+                  )}
+
+                  <div className="flex items-center gap-3 min-w-0 flex-1 z-10">
+                    <span
+                      className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${
+                        dailyRevealed
+                          ? isCorrect
+                            ? 'bg-green-500 text-white'
+                            : isSelected
+                              ? 'bg-red-500 text-white'
+                              : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                          : isSelected
+                            ? 'bg-teal-600 text-white shadow-sm'
+                            : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {letter}
+                    </span>
+                    <span className="text-xs sm:text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-200">
+                      {opt}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-shrink-0 z-10">
+                    {dailyRevealed && (
+                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                        {peerPct}%
+                      </span>
+                    )}
+                    {!dailyRevealed && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleDailyStrike(idx, e)}
+                        title={language === 'ar' ? 'شطب الخيار' : 'Strike option'}
+                        className="p-1 text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded transition-colors"
+                      >
+                        <Strikethrough className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Action Row / Explanation */}
+          {!dailyRevealed ? (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  if (dailyDraft !== null) setDailyRevealed(true);
+                }}
+                disabled={dailyDraft === null}
+                className={`w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all shadow-sm ${
+                  dailyDraft !== null
+                    ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-teal-600/20 active:scale-95'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                }`}
+              >
+                {language === 'ar' ? '✅ تأكيد الإجابة وعرض الشرح' : '✅ Submit & Reveal Explanation'}
+              </button>
+
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {language === 'ar'
+                  ? '💡 انقر مرتين (Double-Click) على الخيار لتأكيده فوراً'
+                  : '💡 Double-click any option to submit immediately'}
+              </span>
+            </div>
+          ) : (
+            <div className="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800 animate-slide-down">
+              {/* Educational Objective Box */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-amber-500/10 dark:from-emerald-950/40 dark:via-teal-950/30 dark:to-amber-950/20 border-2 border-emerald-500 dark:border-emerald-600">
+                <div className="flex items-center gap-2 mb-1.5">
+                  <span className="text-lg">🎯</span>
+                  <h4 className="font-extrabold text-xs sm:text-sm text-emerald-900 dark:text-emerald-300">
+                    {language === 'ar'
+                      ? 'الخلاصة الامتحانية (Educational Objective / Bottom Line)'
+                      : 'Educational Objective (Bottom Line):'}
+                  </h4>
+                </div>
+                <p className="text-xs sm:text-sm font-semibold leading-relaxed text-emerald-950 dark:text-emerald-100">
+                  {language === 'ar' ? dailyQuestion.objectiveAr : dailyQuestion.objectiveEn}
+                </p>
+              </div>
+
+              {/* Mnemonic Callout */}
+              <div className="p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Brain className="w-4 h-4 text-purple-600" />
+                  <span className="text-xs font-bold text-purple-900 dark:text-purple-200">
+                    {language === 'ar' ? 'وسيلة التذكر (High-Yield Mnemonic):' : 'High-Yield Mnemonic:'}
+                  </span>
+                </div>
+                <span className="font-mono text-xs font-bold bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-purple-200 text-purple-900 dark:text-purple-300">
+                  {dailyQuestion.mnemonic}
+                </span>
+              </div>
+
+              {/* Call to Action: Explore Full Question Bank */}
+              <div className="text-center pt-2">
+                <Link
+                  href="/subjects"
+                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-teal-600 dark:text-teal-400 hover:underline"
+                >
+                  <span>
+                    {language === 'ar'
+                      ? '🚀 تدرّب الآن على أكثر من +4,800 حالة وسؤال سريري في بنك الأسئلة ←'
+                      : '🚀 Practice 4,800+ Clinical Cases in the Full Question Bank →'}
+                  </span>
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

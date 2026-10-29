@@ -25,6 +25,16 @@ function QuizSetupForm() {
   const paramCount = searchParams.get('count') ? parseInt(searchParams.get('count')!) : 10;
   const paramTime = searchParams.get('time') ? parseInt(searchParams.get('time')!) : 20;
 
+  // Friend Challenge parameters
+  const paramChallenge = searchParams.get('challenge') || '';
+  const paramChallengerScore = searchParams.get('challengerScore') || searchParams.get('score') || '';
+  const paramChallengeTitle = searchParams.get('title') || '';
+  const challengeQuestionIds = useMemo(
+    () => paramChallenge.split(',').map((s) => s.trim()).filter(Boolean),
+    [paramChallenge]
+  );
+  const [isStartingChallenge, setIsStartingChallenge] = useState(false);
+
   const [selectedSubject, setSelectedSubject] = useState(paramSubject);
   const [selectedChapters, setSelectedChapters] = useState<string[]>(
     paramChapter ? [paramChapter] : paramChapters ? paramChapters.split(',') : []
@@ -122,6 +132,52 @@ function QuizSetupForm() {
     }
   };
 
+  const handleStartChallenge = async () => {
+    if (!challengeQuestionIds.length) return;
+    setIsStartingChallenge(true);
+    try {
+      let challengeQuestions: any[] = [];
+      try {
+        const res = await fetch(`/api/quiz/questions?ids=${encodeURIComponent(paramChallenge)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.questions) && data.questions.length > 0) {
+            challengeQuestions = data.questions;
+          }
+        }
+      } catch {}
+
+      if (challengeQuestions.length === 0) {
+        const { getQuestionById } = await import('@/lib/sample-data');
+        challengeQuestions = challengeQuestionIds
+          .map((id) => getQuestionById(id))
+          .filter(Boolean) as any[];
+      }
+
+      if (challengeQuestions.length > 0) {
+        const subId = challengeQuestions[0].subjectId || paramSubject || 'cardiology';
+        const sub = getSubjectById(subId);
+        const started = startQuiz(
+          {
+            mode: 'practice',
+            subjectId: subId,
+            subjectNameAr: sub?.nameAr || paramChallengeTitle || (language === 'ar' ? 'تحدي الأصدقاء' : 'Friend Challenge'),
+            questionCount: challengeQuestions.length,
+          },
+          challengeQuestions
+        );
+        if (started) {
+          router.push('/quiz/session');
+          return;
+        }
+      }
+    } catch (e) {
+      console.error('Failed to start challenge:', e);
+    } finally {
+      setIsStartingChallenge(false);
+    }
+  };
+
   // Sync state reactively when search params change (e.g. navigation from subject page)
   useEffect(() => {
     if (paramSubject) {
@@ -155,6 +211,60 @@ function QuizSetupForm() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
+      {/* Friend Challenge Card */}
+      {challengeQuestionIds.length > 0 && (
+        <div className="card p-6 mb-8 border-2 border-amber-500 bg-gradient-to-br from-amber-500/10 via-purple-500/10 to-teal-500/10 dark:from-amber-950/40 dark:via-purple-950/30 dark:to-teal-950/30 shadow-xl rounded-2xl animate-fade-in-up">
+          <div className="flex items-start gap-4 mb-4">
+            <span className="text-4xl animate-bounce">🔥</span>
+            <div className="flex-1">
+              <span className="inline-block px-3 py-1 rounded-full text-xs font-black bg-amber-500 text-white shadow-sm mb-2">
+                {language === 'ar' ? '⚔️ تحدي الأصدقاء الحصري' : '⚔️ Friend Challenge'}
+              </span>
+              <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white leading-tight">
+                {language === 'ar'
+                  ? `صديقك يتحداك في هذا الاختبار وحقق نسبة ${paramChallengerScore || '80'}%! هل يمكنك التفوق عليه؟`
+                  : `Your friend scored ${paramChallengerScore || '80'}% on this exact quiz and challenges you to beat them!`}
+              </h2>
+              <p className="text-xs md:text-sm text-slate-600 dark:text-slate-300 mt-1.5 font-medium">
+                {language === 'ar'
+                  ? `ستخوض الاختبار بنفس الأسئلة (${challengeQuestionIds.length} سؤال إكلينيكي) في ${paramChallengeTitle || 'المادة'}. أثبت جدارتك وحقق سكور أعلى!`
+                  : `You will face the exact same ${challengeQuestionIds.length} clinical questions. Test your knowledge and aim for 100%!`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={handleStartChallenge}
+              disabled={isStartingChallenge}
+              className="w-full sm:w-auto flex-1 btn-primary py-3.5 px-6 font-black text-base shadow-lg shadow-teal-600/30 flex items-center justify-center gap-2 active:scale-95 transition-all"
+            >
+              {isStartingChallenge ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>{language === 'ar' ? 'جارٍ تحضير أسئلة التحدي...' : 'Preparing challenge...'}</span>
+                </>
+              ) : (
+                <>
+                  <span>⚡</span>
+                  <span>{language === 'ar' ? 'ابدأ التحدي الآن وتفوق عليه!' : 'Accept Challenge & Start Now!'}</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                router.replace('/quiz');
+              }}
+              className="w-full sm:w-auto px-4 py-3 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            >
+              {language === 'ar' ? 'تخطي والبدء باختبار مخصص' : 'Skip & customize quiz'}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold mb-2">{t('quiz.setup.title', '📝 إعداد الاختبار')}</h1>
         <p className="text-slate-500 dark:text-slate-400">{t('quiz.setup.subtitle', 'خصّص اختبارك حسب ما تحتاج')}</p>

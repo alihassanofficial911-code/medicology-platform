@@ -20,6 +20,7 @@ import {
   Settings,
   Video as VideoIcon,
   Stethoscope,
+  Brain,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
@@ -40,6 +41,7 @@ export default function Navbar() {
     ? [
         { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
         { label: language === 'ar' ? 'المواد الدراسية' : 'Subjects', href: '/subjects', icon: BookOpen },
+        { label: language === 'ar' ? 'البطاقات الذكية' : 'Flashcards', href: '/flashcards', icon: Brain },
         { label: language === 'ar' ? 'الشروحات والملفات' : 'Lectures & Files', href: '/videos', icon: VideoIcon },
         { label: language === 'ar' ? 'الاشتراكات' : 'Pricing', href: '/pricing', icon: CreditCard },
         { label: language === 'ar' ? 'الإحصائيات' : 'Analytics', href: '/stats', icon: BarChart3 },
@@ -48,6 +50,7 @@ export default function Navbar() {
     : [
         { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
         { label: language === 'ar' ? 'المواد الدراسية' : 'Subjects', href: '/subjects', icon: BookOpen },
+        { label: language === 'ar' ? 'البطاقات الذكية' : 'Flashcards', href: '/flashcards', icon: Brain },
         { label: language === 'ar' ? 'الشروحات والملفات' : 'Lectures & Files', href: '/videos', icon: VideoIcon },
         { label: language === 'ar' ? 'الاشتراكات' : 'Pricing', href: '/pricing', icon: CreditCard },
       ];

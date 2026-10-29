@@ -291,11 +291,14 @@ export default function StatsPage() {
           </div>
 
           {/* Quick Links */}
-          <div className="flex gap-3 mt-6">
-            <Link href="/mistakes" className="btn-ghost flex-1 text-center text-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6">
+            <Link href="/flashcards" className="btn-ghost text-center text-xs sm:text-sm font-bold bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+              🃏 {language === 'ar' ? 'البطاقات الذكية 3D' : '3D Flashcards'}
+            </Link>
+            <Link href="/mistakes" className="btn-ghost text-center text-xs sm:text-sm">
               ❌ {language === 'ar' ? `سجل الأخطاء (${mistakes.length})` : `Mistakes Log (${mistakes.length})`}
             </Link>
-            <Link href="/favorites" className="btn-ghost flex-1 text-center text-sm">
+            <Link href="/favorites" className="btn-ghost text-center text-xs sm:text-sm">
               ⭐ {language === 'ar' ? `المفضلة (${favorites.length})` : `Favorites (${favorites.length})`}
             </Link>
           </div>

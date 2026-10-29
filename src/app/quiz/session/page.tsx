@@ -72,6 +72,69 @@ function getPeerPercentages(questionId: string, correctIndex: number, optionsCou
 // AMBOSS-style Key Clues Highlighter regex for vitals, labs, numbers, and acute medical keywords
 const CLINICAL_CLUES_REGEX = /(\b\d{2,3}\/\d{2,3}\s*mm\s*Hg\b|\b\d{2,3}\s*(?:bpm|beats\/min)\b|\b\d{1,2}\s*(?:breaths\/min|\/min)\b|\b\d{2}(?:\.\d)?\s*°[CF]\b|\b\d{1,2}-(?:year|month|week|day)-old\b|\b\d+(?:,\d+)?(?:\.\d+)?\s*(?:mg\/dL|mEq\/L|mOsm\/kg|g\/dL|mcg\/dL|U\/L|ng\/mL|pg\/mL|\/mm3|%)\b|\b\d+\s*pack-year\b|\b(?:sudden onset|severe crushing|radiating to (?:the )?(?:left arm|jaw|back)|loss of consciousness|unresponsive|hypotension|tachycardia|tachypnea|febrile|fever|murmur|rebound tenderness|guarding|rigidity|ST-segment elevation|nuchal rigidity|papilledema|Babinski|jaundice|cyanosis|hematuria|hemoptysis|stridor|wheezing|crackles|ascites|edema)\b)/gi;
 
+function renderVignetteWithHighlights(
+  text: string,
+  userPhrases: string[],
+  isAttendingTip: boolean,
+  onRemoveHighlight: (phrase: string) => void,
+  language: string
+) {
+  if (!text) return '';
+  const validUserPhrases = (userPhrases || []).filter((p) => p && p.trim().length > 0);
+  if (validUserPhrases.length === 0 && !isAttendingTip) {
+    return text;
+  }
+
+  const escapeRegex = (s: string) => s.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const sortedUserPhrases = [...validUserPhrases].sort((a, b) => b.length - a.length);
+
+  const patterns: string[] = [];
+  if (sortedUserPhrases.length > 0) {
+    patterns.push(`(${sortedUserPhrases.map(escapeRegex).join('|')})`);
+  }
+  if (isAttendingTip) {
+    patterns.push(`(${CLINICAL_CLUES_REGEX.source})`);
+  }
+
+  if (patterns.length === 0) return text;
+
+  const combinedRegex = new RegExp(patterns.join('|'), 'gi');
+  const parts = text.split(combinedRegex).filter((p) => p !== undefined && p !== '');
+
+  return parts.map((part, idx) => {
+    const isUserHl = sortedUserPhrases.some((u) => u.toLowerCase() === part.toLowerCase());
+    if (isUserHl) {
+      return (
+        <mark
+          key={`user-hl-${idx}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemoveHighlight(part);
+          }}
+          className="bg-yellow-300 dark:bg-yellow-500/50 text-slate-950 dark:text-yellow-100 px-1 py-0.5 rounded cursor-pointer hover:line-through transition-all inline-block font-semibold shadow-xs mx-0.5 border-b border-yellow-400"
+          title={language === 'ar' ? 'انقر لإلغاء التظليل' : 'Click to un-highlight'}
+        >
+          {part}
+        </mark>
+      );
+    }
+
+    if (isAttendingTip && CLINICAL_CLUES_REGEX.test(part)) {
+      CLINICAL_CLUES_REGEX.lastIndex = 0;
+      return (
+        <mark
+          key={`clue-${idx}`}
+          className="bg-amber-300/40 dark:bg-amber-400/25 text-amber-950 dark:text-amber-100 px-1 py-0.5 rounded border-b-2 border-amber-500 font-semibold mx-0.5 inline-block"
+        >
+          {part}
+        </mark>
+      );
+    }
+
+    return part;
+  });
+}
+
 function renderHighlightedText(text: string, isActive: boolean) {
   if (!isActive || !text) return text;
   const parts = text.split(CLINICAL_CLUES_REGEX);
@@ -113,6 +176,8 @@ export default function QuizSessionPage() {
 
   const [showConfirmFinish, setShowConfirmFinish] = useState(false);
   const [showExplanation, setShowExplanation] = useState(false);
+  const [isHighlighterActive, setIsHighlighterActive] = useState(false);
+  const [userHighlights, setUserHighlights] = useState<Record<string, string[]>>({});
   const [isCheckingExplanation, setIsCheckingExplanation] = useState(false);
   const [draftAnswer, setDraftAnswer] = useState<number | null>(null);
   const [showNavigator, setShowNavigator] = useState(false);
@@ -245,6 +310,46 @@ export default function QuizSessionPage() {
     if (!currentQuestion) return false;
     return savedFlashcardIds.includes(currentQuestion.id);
   }, [savedFlashcardIds, currentQuestion?.id]);
+
+  // USMLE Prometric Text Highlighter Handlers
+  const handleVignetteMouseUp = () => {
+    if (typeof window === 'undefined') return;
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed) return;
+    const selectedStr = selection.toString().trim();
+    if (!selectedStr || selectedStr.length < 2 || !currentQuestion?.id) return;
+
+    setUserHighlights((prev) => {
+      const currentList = prev[currentQuestion.id] || [];
+      if (currentList.some((p) => p.toLowerCase() === selectedStr.toLowerCase())) {
+        return prev;
+      }
+      return {
+        ...prev,
+        [currentQuestion.id]: [...currentList, selectedStr],
+      };
+    });
+
+    selection.removeAllRanges();
+  };
+
+  const handleRemoveHighlight = (phrase: string) => {
+    if (!currentQuestion?.id) return;
+    setUserHighlights((prev) => ({
+      ...prev,
+      [currentQuestion.id]: (prev[currentQuestion.id] || []).filter(
+        (p) => p.toLowerCase() !== phrase.toLowerCase()
+      ),
+    }));
+  };
+
+  const handleClearHighlights = () => {
+    if (!currentQuestion?.id) return;
+    setUserHighlights((prev) => ({
+      ...prev,
+      [currentQuestion.id]: [],
+    }));
+  };
 
   const handleSaveFlashcard = () => {
     if (!currentQuestion || isFlashcardSaved) return;
@@ -600,6 +705,36 @@ export default function QuizSessionPage() {
               )}
             </div>
             <div className="flex items-center gap-2">
+              {/* USMLE Prometric Interactive Highlighter Tool */}
+              <button
+                type="button"
+                onClick={() => setIsHighlighterActive((prev) => !prev)}
+                className={cn(
+                  'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border shadow-xs',
+                  isHighlighterActive
+                    ? 'bg-yellow-200 dark:bg-yellow-900/70 text-yellow-950 dark:text-yellow-100 border-yellow-400 dark:border-yellow-600 ring-2 ring-yellow-400/50'
+                    : 'bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-200 hover:bg-yellow-100 border-yellow-200 dark:border-yellow-800'
+                )}
+                title={language === 'ar' ? 'أداة تظليل النص بالماوس (USMLE Prometric Highlighter)' : 'Highlighter Tool (USMLE Prometric)'}
+              >
+                <span className="text-sm">🖍️</span>
+                <span className="hidden sm:inline">
+                  {language === 'ar' ? 'قلم التظليل' : 'Highlighter'}
+                </span>
+              </button>
+
+              {/* Clear Highlights button if any exists for this question */}
+              {(userHighlights[currentQuestion?.id]?.length || 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearHighlights}
+                  className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 border border-slate-200 dark:border-slate-700 transition-colors"
+                  title={language === 'ar' ? 'مسح تظليلات هذا السؤال' : 'Clear highlights'}
+                >
+                  <span>🧹 {language === 'ar' ? 'مسح' : 'Clear'}</span>
+                </button>
+              )}
+
               {/* AMBOSS Attending Tip & Key Clues Button */}
               <button
                 type="button"
@@ -703,14 +838,25 @@ export default function QuizSessionPage() {
             )}
           </div>
 
-          {/* Question Text with Auto LTR / RTL and Key Clues Highlighter (AMBOSS mode) */}
+          {/* Question Text with Auto LTR / RTL and USMLE Prometric Interactive Highlighter */}
           <h2
             dir={isEnglishQuestion ? 'ltr' : 'rtl'}
-            className={`text-lg md:text-xl font-bold leading-relaxed mb-6 ${
+            onMouseUp={handleVignetteMouseUp}
+            className={`text-lg md:text-xl font-bold leading-relaxed mb-6 select-text ${
               isEnglishQuestion ? 'text-left font-sans' : 'text-right'
+            } ${
+              isHighlighterActive
+                ? 'cursor-text selection:bg-yellow-300 selection:text-slate-950'
+                : ''
             }`}
           >
-            {renderHighlightedText(currentQuestion.text, showAttendingTip)}
+            {renderVignetteWithHighlights(
+              currentQuestion.text,
+              userHighlights[currentQuestion?.id] || [],
+              showAttendingTip,
+              handleRemoveHighlight,
+              language
+            )}
           </h2>
 
           {/* AMBOSS Attending Tip Box */}

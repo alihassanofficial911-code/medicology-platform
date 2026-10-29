@@ -42,6 +42,25 @@ export default function ResultsPage() {
   const [filter, setFilter] = useState<'all' | 'correct' | 'wrong' | 'unanswered' | 'flagged'>('all');
   const [expandedQuestion, setExpandedQuestion] = useState<number | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [copiedChallenge, setCopiedChallenge] = useState(false);
+
+  const handleChallengeFriend = () => {
+    if (!results || !results.questionResults.length || !session) return;
+    const qIds = results.questionResults.map((qr) => qr.questionId).join(',');
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://med-question-bank.vercel.app';
+    const challengeUrl = `${origin}/quiz?challenge=${encodeURIComponent(qIds)}&challengerScore=${results.score}&subject=${encodeURIComponent(session.subjectId || '')}&title=${encodeURIComponent(subjectDisplayName)}`;
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(challengeUrl).then(() => {
+        setCopiedChallenge(true);
+        setTimeout(() => setCopiedChallenge(false), 3500);
+      }).catch(() => {
+        prompt(language === 'ar' ? 'انسخ رابط التحدي التالي وأرسله لصديقك:' : 'Copy this challenge link:', challengeUrl);
+      });
+    } else {
+      prompt(language === 'ar' ? 'انسخ رابط التحدي التالي وأرسله لصديقك:' : 'Copy this challenge link:', challengeUrl);
+    }
+  };
 
   const results = useMemo(() => getResults(), [getResults]);
   const questions = useMemo(() => getQuestions(), [getQuestions]);
@@ -253,6 +272,40 @@ export default function ResultsPage() {
           </button>
         </div>
       )}
+
+      {/* Challenge a Friend Banner / Button */}
+      <div className="card p-5 mb-6 border-2 border-indigo-500/40 bg-gradient-to-r from-indigo-50/70 via-purple-50/50 to-teal-50/50 dark:from-indigo-950/40 dark:via-purple-950/30 dark:to-teal-950/30 shadow-md">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3 text-center sm:text-start">
+            <span className="text-3xl">⚔️</span>
+            <div>
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                {language === 'ar' ? 'تحدَّ صديقك في نفس هذا الاختبار!' : 'Challenge a Friend with This Exact Quiz!'}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                {language === 'ar'
+                  ? `أرسل له رابط التحدي بنفس الأسئلة (${results.totalQuestions} سؤال) لترى إن كان يستطيع تجاوز سكورك (${results.score}%)!`
+                  : `Send them a challenge link with these exact ${results.totalQuestions} questions to see if they can beat your ${results.score}% score!`}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleChallengeFriend}
+            className={`w-full sm:w-auto px-5 py-3 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all shadow-md active:scale-95 flex items-center justify-center gap-2 ${
+              copiedChallenge
+                ? 'bg-emerald-600 text-white'
+                : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/25'
+            }`}
+          >
+            <span>
+              {copiedChallenge
+                ? (language === 'ar' ? '✅ تم نسخ الرابط! أرسله لصديقك 🚀' : '✅ Challenge Link Copied! 🚀')
+                : (language === 'ar' ? '⚔️ تحدَّ صديقك في نفس هذه الأسئلة (نسخ رابط التحدي)' : '⚔️ Challenge a Friend (Copy Link)')}
+            </span>
+          </button>
+        </div>
+      </div>
 
       {/* Action Buttons */}
       <div className="grid grid-cols-2 gap-3 mb-8">
