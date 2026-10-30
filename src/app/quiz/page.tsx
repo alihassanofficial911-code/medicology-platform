@@ -178,6 +178,74 @@ function QuizSetupForm() {
       setIsStartingChallenge(false);
     }
   };
+  const [loadingMock, setLoadingMock] = useState<'clinical' | 'basic' | null>(null);
+
+  const handleStartMockBlock = async (type: 'clinical' | 'basic') => {
+    setLoadingMock(type);
+    try {
+      const mockSubjectId = type === 'clinical' ? 'emle-clinical-mock' : 'usmle-step1-mock';
+      const mockTitleAr =
+        type === 'clinical'
+          ? '🇪🇬 امتحان مزاولة المهنة المصري (EMLE) - البلوك الإكلينيكي الشامل'
+          : '🧬 محاكي العلوم الطبية الأساسية (USMLE Step 1 Comprehensive Block)';
+
+      const clinicalSubjectsList = ['internal-medicine', 'general-surgery', 'pediatrics', 'obgyn', 'ophthalmology', 'ent'];
+      const basicSubjectsList = ['anatomy', 'physiology', 'pathology', 'pharmacology', 'microbiology', 'biochemistry'];
+      const targetList = type === 'clinical' ? clinicalSubjectsList : basicSubjectsList;
+
+      let fetchedQuestions: any[] = [];
+      try {
+        const res = await fetch(`/api/quiz/questions?subjectId=${type === 'clinical' ? 'all-clinical' : 'all-basic'}&count=40&mode=exam`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.questions) && data.questions.length > 0) {
+            fetchedQuestions = data.questions;
+          }
+        }
+      } catch (e) {
+        console.warn('API mock questions fetch fallback:', e);
+      }
+
+      // Robust fallback to client-side questions pool
+      if (!fetchedQuestions || fetchedQuestions.length < 20) {
+        const perSubject = Math.ceil(40 / targetList.length);
+        const pool: any[] = [];
+        for (const subId of targetList) {
+          const subQs = getQuestionsBySubject(subId);
+          if (subQs && subQs.length > 0) {
+            const shuffled = [...subQs].sort(() => Math.random() - 0.5);
+            pool.push(...shuffled.slice(0, perSubject));
+          }
+        }
+        fetchedQuestions = pool.sort(() => Math.random() - 0.5).slice(0, 40);
+      }
+
+      if (fetchedQuestions.length > 0) {
+        const started = startQuiz(
+          {
+            mode: 'exam',
+            subjectId: mockSubjectId,
+            subjectNameAr: mockTitleAr,
+            questionCount: fetchedQuestions.length,
+            timeLimit: 60, // 60 minutes
+          },
+          fetchedQuestions
+        );
+
+        if (started) {
+          router.push('/quiz/session');
+          return;
+        }
+      } else {
+        setError(language === 'ar' ? 'تعذر تحميل أسئلة المحاكي، يرجى المحاولة مرة أخرى' : 'Failed to load mock exam questions');
+      }
+    } catch (err) {
+      console.error('Error starting mock block:', err);
+      setError(language === 'ar' ? 'حدث خطأ أثناء بدء الامتحان المحاكي' : 'Error starting mock block');
+    } finally {
+      setLoadingMock(null);
+    }
+  };
 
   // Sync state reactively when search params change (e.g. navigation from subject page)
   useEffect(() => {
@@ -268,6 +336,122 @@ function QuizSetupForm() {
           </div>
         </div>
       )}
+
+      {/* 🇪🇬 محاكي امتحان مزاولة المهنة المصري الشامل (EMLE & USMLE Comprehensive Mock Exam) */}
+      <div className="mb-8 rounded-3xl p-6 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xl border border-indigo-500/30 relative overflow-hidden">
+        <div className="absolute -top-16 -right-16 w-48 h-48 bg-teal-500/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-16 -left-16 w-48 h-48 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm">
+              <span>🇪🇬</span>
+              <span>{language === 'ar' ? 'محاكي الامتحان القومي الموحد' : 'National Licensing Exam'}</span>
+            </span>
+            <div className="flex items-center gap-2 text-[11px] text-indigo-200/90 font-medium">
+              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>{language === 'ar' ? 'معايير EMLE & USMLE المعتمدة' : 'Standard Board Timing & Format'}</span>
+            </div>
+          </div>
+
+          <h2 className="text-xl sm:text-2xl font-black text-white mb-2 flex items-center gap-2">
+            <span>🩺</span>
+            <span>{language === 'ar' ? 'محاكي امتحان مزاولة المهنة المصري الشامل (EMLE Mock Exam)' : 'EMLE & USMLE Comprehensive Mock Exams'}</span>
+          </h2>
+
+          <p className="text-xs sm:text-sm text-indigo-100/80 mb-5 leading-relaxed font-medium">
+            {language === 'ar'
+              ? 'بلوكات تدريبية كاملة بنظام الامتحان الموحد ومواصفات البورد؛ تجمع حالات إكلينيكية متوازنة لقياس جاهزيتك للامتحان القومي تحت ضغط الوقت الفعلي مع تصحيح وشرح تفصيلي فوري.'
+              : 'Full timed blocks simulating the Egyptian Medical Licensing Examination & USMLE Step 1 with balanced vignettes, countdown timer, and comprehensive rationale upon completion.'}
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Clinical Block */}
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-teal-400/50 hover:bg-white/10 transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-teal-300 flex items-center gap-1">
+                    <span>⚡</span>
+                    <span>{language === 'ar' ? 'المرحلة الإكلينيكية' : 'Clinical Phase'}</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-teal-500/20 text-teal-200 border border-teal-500/30">
+                    {language === 'ar' ? '40 سؤالاً • 60 دقيقة' : '40 Qs • 60 min'}
+                  </span>
+                </div>
+                <h3 className="font-black text-base text-white mb-1">
+                  {language === 'ar' ? 'البلوك الإكلينيكي الشامل (EMLE)' : 'Clinical Comprehensive Block'}
+                </h3>
+                <p className="text-[11px] text-slate-300 mb-4 line-clamp-2">
+                  {language === 'ar'
+                    ? 'باطنة عامة • جراحة عامة • أطفال • نساء وتوليد • رمد • أنف وأذن وحنجرة'
+                    : 'Internal Med • Surgery • Pediatrics • OB/GYN • Ophthalmology • ENT'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleStartMockBlock('clinical')}
+                disabled={Boolean(loadingMock)}
+                className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white shadow-md shadow-teal-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {loadingMock === 'clinical' ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>{language === 'ar' ? 'جارٍ تجهيز البلوك...' : 'Preparing block...'}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>⚡</span>
+                    <span>{language === 'ar' ? 'بدء البلوك الإكلينيكي (40 سؤالاً)' : 'Start Clinical Block (40 Qs)'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Basic Science Block */}
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-indigo-400/50 hover:bg-white/10 transition-all flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-indigo-300 flex items-center gap-1">
+                    <span>🧬</span>
+                    <span>{language === 'ar' ? 'العلوم الطبية الأساسية' : 'Basic Sciences'}</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-indigo-500/20 text-indigo-200 border border-indigo-500/30">
+                    {language === 'ar' ? '40 سؤالاً • 60 دقيقة' : '40 Qs • 60 min'}
+                  </span>
+                </div>
+                <h3 className="font-black text-base text-white mb-1">
+                  {language === 'ar' ? 'بلوك العلوم الأساسية (USMLE Step 1)' : 'USMLE Step 1 Basic Sciences'}
+                </h3>
+                <p className="text-[11px] text-slate-300 mb-4 line-clamp-2">
+                  {language === 'ar'
+                    ? 'تشريح • وظائف أعضاء • علم الأمراض • علم الأدوية • ميكروبيولوجي • كيمياء حيوية'
+                    : 'Anatomy • Physiology • Pathology • Pharmacology • Microbiology • Biochem'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleStartMockBlock('basic')}
+                disabled={Boolean(loadingMock)}
+                className="w-full py-2.5 px-4 rounded-xl font-bold text-xs bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white shadow-md shadow-indigo-500/25 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {loadingMock === 'basic' ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>{language === 'ar' ? 'جارٍ تجهيز البلوك...' : 'Preparing block...'}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>🧬</span>
+                    <span>{language === 'ar' ? 'بدء بلوك الأساسيات (40 سؤالاً)' : 'Start Basic Block (40 Qs)'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold mb-2">{t('quiz.setup.title', '📝 إعداد الاختبار')}</h1>

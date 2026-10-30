@@ -930,6 +930,7 @@ export const db = {
   questions: {
     async findMany(filters: {
       subjectId?: string;
+      subjectIds?: string[];
       chapterId?: string;
       difficulty?: Difficulty;
       search?: string;
@@ -950,8 +951,14 @@ export const db = {
             .from('questions')
             .select(columns, { count: 'exact' });
 
-          if (filters.subjectId && filters.subjectId !== 'all') {
-            query = query.eq('subject_id', filters.subjectId);
+          if (filters.subjectIds && filters.subjectIds.length > 0) {
+            query = query.in('subject_id', filters.subjectIds);
+          } else if (filters.subjectId && filters.subjectId !== 'all') {
+            if (filters.subjectId.includes(',')) {
+              query = query.in('subject_id', filters.subjectId.split(',').map((s) => s.trim()));
+            } else {
+              query = query.eq('subject_id', filters.subjectId);
+            }
           }
           if (filters.chapterId && filters.chapterId !== 'all') {
             query = query.eq('chapter_id', filters.chapterId);
@@ -1036,8 +1043,15 @@ export const db = {
         list = list.filter((q) => q.reviewStatus === 'approved');
       }
 
-      if (filters.subjectId && filters.subjectId !== 'all') {
-        list = list.filter((q) => q.subjectId === filters.subjectId);
+      if (filters.subjectIds && filters.subjectIds.length > 0) {
+        list = list.filter((q) => filters.subjectIds!.includes(q.subjectId));
+      } else if (filters.subjectId && filters.subjectId !== 'all') {
+        if (filters.subjectId.includes(',')) {
+          const ids = filters.subjectId.split(',').map((s) => s.trim());
+          list = list.filter((q) => ids.includes(q.subjectId));
+        } else {
+          list = list.filter((q) => q.subjectId === filters.subjectId);
+        }
       }
       if (filters.chapterId && filters.chapterId !== 'all') {
         list = list.filter((q) => q.chapterId === filters.chapterId);

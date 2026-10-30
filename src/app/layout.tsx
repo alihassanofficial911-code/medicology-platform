@@ -12,6 +12,7 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import RouteProgressBar from '@/components/layout/RouteProgressBar';
 import MobileBottomNav from '@/components/layout/MobileBottomNav';
+import FloatingSupportButton from '@/components/layout/FloatingSupportButton';
 
 const cairo = Cairo({
   subsets: ['arabic', 'latin'],
@@ -139,6 +140,7 @@ export default function RootLayout({
                       <main className="flex-1 pb-20 md:pb-0">{children}</main>
                       <Footer />
                       <MobileBottomNav />
+                      <FloatingSupportButton />
                     </div>
                   </QuizProvider>
                 </ContentProvider>
