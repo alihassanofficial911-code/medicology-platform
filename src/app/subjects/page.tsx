@@ -131,14 +131,13 @@ function SubjectsContent() {
                 className="rounded-2xl h-full"
               >
                 <div
-                  className="card-hover card-interactive group p-0 overflow-hidden animate-wave-in h-full flex flex-col justify-between"
-                  style={{ animationDelay: `${idx * 60}ms` }}
+                  className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs hover:border-teal-600/40 transition-colors h-full flex flex-col justify-between group"
                 >
                   <div>
-                    <div className={`h-2 ${subject.color}`} />
+                    <div className={`h-1.5 ${subject.color}`} />
                     <div className="p-6">
                       <div className="flex items-start gap-3 mb-4">
-                        <span className="text-4xl transform group-hover:scale-125 group-hover:-rotate-6 transition-transform duration-300 inline-block">
+                        <span className="text-4xl inline-block">
                           {subject.icon}
                         </span>
                         <div className="flex-1">

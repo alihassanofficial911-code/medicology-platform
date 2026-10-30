@@ -23,7 +23,6 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { getQuestionById } from '@/lib/sample-data';
 import { subjects } from '@/lib/data/subjects';
-import ConfettiCelebration from '@/components/ui/ConfettiCelebration';
 import {
   formatTime,
   getScoreColor,
@@ -42,7 +41,6 @@ export default function ResultsPage() {
   const [showQuestions, setShowQuestions] = useState(true);
   const [filter, setFilter] = useState<'all' | 'correct' | 'wrong' | 'unanswered' | 'flagged'>('all');
   const [expandedQuestion, setExpandedQuestion] = useState<number | null>(null);
-  const [showCelebration, setShowCelebration] = useState(false);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [animatedScore, setAnimatedScore] = useState(0);
 
@@ -71,10 +69,6 @@ export default function ResultsPage() {
     if (!results || !session) {
       router.push('/quiz');
       return;
-    }
-
-    if (results.score >= 60) {
-      setShowCelebration(true);
     }
 
     // Smooth count-up physics animation from 0% to results.score% over 1200ms
@@ -178,11 +172,6 @@ export default function ResultsPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
-      {/* Celebration Canvas Confetti */}
-      {showCelebration && results.score >= 60 && (
-        <ConfettiCelebration durationMs={3500} particleCount={85} />
-      )}
-
       {/* Score Header */}
       <div className="card p-8 text-center mb-6">
         <div className="relative w-32 h-32 mx-auto mb-4">

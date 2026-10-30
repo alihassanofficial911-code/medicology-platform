@@ -32,7 +32,6 @@ import ReportQuestionModal from '@/components/quiz/ReportQuestionModal';
 import QuestionNoteWidget from '@/components/quiz/QuestionNoteWidget';
 import LabValuesModal from '@/components/quiz/LabValuesModal';
 import { recordQuestionAttempt } from '@/lib/spaced-repetition';
-import { OptionSparkleBurst } from '@/components/ui/ConfettiCelebration';
 
 // Deterministic UWorld-style realistic peer choice percentages (65%-86% for correct answer, total exactly 100%)
 function getPeerPercentages(questionId: string, correctIndex: number, optionsCount: number): number[] {
@@ -235,7 +234,6 @@ export default function QuizSessionPage() {
   const [showAttendingTip, setShowAttendingTip] = useState(false);
   const [savedFlashcardIds, setSavedFlashcardIds] = useState<string[]>([]);
   const [showFlashcardToast, setShowFlashcardToast] = useState(false);
-  const [comboStreak, setComboStreak] = useState<number>(0);
 
   useEffect(() => {
     try {
@@ -503,11 +501,6 @@ export default function QuizSessionPage() {
       const data = await res.json();
       if (data.allowed && typeof data.correctAnswer === 'number') {
         const isAnswerCorrect = Boolean(data.isCorrect);
-        if (isAnswerCorrect) {
-          setComboStreak((prev) => prev + 1);
-        } else {
-          setComboStreak(0);
-        }
 
         updateQuestionAnswer(currentQuestionIndex, {
           correctAnswer: data.correctAnswer,
@@ -521,12 +514,6 @@ export default function QuizSessionPage() {
         setShowExplanation(true);
         recordQuestionAttempt(currentQuestion.id, session.subjectId, isAnswerCorrect);
       } else {
-        const isLocallyCorrect = targetAnswer === actualCorrectIndex;
-        if (isLocallyCorrect) {
-          setComboStreak((prev) => prev + 1);
-        } else {
-          setComboStreak(0);
-        }
         answerQuestion(currentQuestionIndex, targetAnswer);
         setShowExplanation(true);
       }
@@ -869,26 +856,7 @@ export default function QuizSessionPage() {
 
       {/* Question Area */}
       <div className="max-w-3xl mx-auto px-4 py-6">
-        {/* 🔥 Combo Streak Floating Banner */}
-        {comboStreak >= 2 && (
-          <div className="mb-4 flex items-center justify-center animate-combo-bounce">
-            <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500 via-rose-500 to-amber-500 text-white font-black text-xs sm:text-sm shadow-xl shadow-amber-500/30 border border-amber-300">
-              <span className="text-base sm:text-lg animate-pulse">🔥</span>
-              <span>
-                {comboStreak === 2
-                  ? (language === 'ar' ? '🔥 إجابتان متتاليتان! (Double Strike)' : '🔥 2x Strike! Keep going!')
-                  : comboStreak === 3
-                    ? (language === 'ar' ? '⚡ 3 إجابات متتالية! شعلة إكلينيكية (On Fire!)' : '⚡ 3x Combo! Clinical Fire!')
-                    : comboStreak === 4
-                      ? (language === 'ar' ? '💥 4 إجابات متتالية! تشخيص مثالي (Mega Streak!)' : '💥 4x Mega Streak! Precision diagnostics!')
-                      : (language === 'ar' ? `👑 ${comboStreak} إجابات متتالية! أسطورة إكلينيكية لا تُقهر (Unstoppable!)` : `👑 ${comboStreak}x Unstoppable Clinical Streak!`)}
-              </span>
-              <span className="text-base sm:text-lg animate-pulse">✨</span>
-            </div>
-          </div>
-        )}
-
-        <div key={currentQuestion.id} className="card p-6 mb-4 question-3d-enter">
+        <div key={currentQuestion.id} className="card p-6 mb-4 question-enter-fade">
           {/* Badges */}
           <div className="flex flex-wrap gap-2 mb-4 items-center">
             {currentQuestion.reviewStatus === 'approved' ? (
@@ -1023,26 +991,22 @@ export default function QuizSessionPage() {
                   }}
                   className={cn(
                     getOptionClass(idx),
-                    'relative overflow-hidden flex items-center justify-between gap-3 cursor-pointer select-none transition-all duration-200',
-                    draftAnswer === idx && !isRevealed && 'scale-[1.01] shadow-md',
+                    'relative overflow-hidden flex items-center justify-between gap-3 cursor-pointer select-none transition-all duration-150',
+                    draftAnswer === idx && !isRevealed && 'shadow-sm',
                     isEliminated && 'opacity-50 grayscale bg-slate-100/60 dark:bg-slate-800/40 border-dashed',
-                    isRevealed && idx === actualCorrectIndex && 'animate-success-pop ring-4 ring-emerald-500/30',
-                    isRevealed && currentAnswer === idx && currentAnswer !== actualCorrectIndex && 'animate-error-shake ring-4 ring-red-500/30'
+                    isRevealed && idx === actualCorrectIndex && 'ring-2 ring-emerald-500/60',
+                    isRevealed && currentAnswer === idx && currentAnswer !== actualCorrectIndex && 'ring-2 ring-red-500/60'
                   )}
                 >
-                  {/* Confetti sparkle badge on student's correct answer */}
-                  {isRevealed && idx === actualCorrectIndex && currentAnswer === idx && (
-                    <OptionSparkleBurst />
-                  )}
                   {/* UWorld Peer Choice Progress Fill in Background */}
                   {isRevealed && peerPcts.length > idx && (
                     <div
                       className={cn(
-                        'absolute inset-y-0 rounded-xl pointer-events-none transition-all duration-700 peer-bar-fill',
+                        'absolute inset-y-0 rounded-xl pointer-events-none transition-all duration-500 peer-bar-fill',
                         isEnglishQuestion || language !== 'ar' ? 'left-0' : 'right-0',
                         idx === actualCorrectIndex
-                          ? 'bg-gradient-to-r from-emerald-500/25 via-teal-400/30 to-emerald-400/20 liquid-shimmer shadow-[0_0_15px_rgba(16,185,129,0.25)]'
-                          : 'bg-gradient-to-r from-slate-300/25 to-slate-400/20 dark:from-slate-700/35 dark:to-slate-800/25'
+                          ? 'bg-emerald-500/15 dark:bg-emerald-500/20'
+                          : 'bg-slate-200/60 dark:bg-slate-700/30'
                       )}
                       style={{ width: `${peerPcts[idx] || 0}%` }}
                     />

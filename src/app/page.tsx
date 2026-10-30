@@ -28,7 +28,6 @@ import AcademicTrustSection from '@/components/home/AcademicTrustSection';
 import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 import ScrollReveal from '@/components/ui/ScrollReveal';
 import TiltCard from '@/components/ui/TiltCard';
-import { OptionSparkleBurst } from '@/components/ui/ConfettiCelebration';
 import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
 
 export const dynamic = 'force-dynamic';
@@ -148,14 +147,10 @@ export default function HomePage() {
       {/* ======================================================== */}
       {/* 1. Calm, Modern Hero Section (AMBOSS & Linear Inspired)   */}
       {/* ======================================================== */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-teal-50/60 via-white to-slate-50/50 dark:from-slate-900 dark:via-slate-950 dark:to-slate-900 text-slate-900 dark:text-white border-b border-slate-200/70 dark:border-slate-800">
-        {/* Floating Ambient Orbs */}
-        <div className="w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-teal-400/20 blur-3xl absolute -top-12 -right-12 pointer-events-none animate-float-slow" />
-        <div className="w-64 h-64 sm:w-80 sm:h-80 rounded-full bg-emerald-400/15 blur-3xl absolute -bottom-16 -left-16 pointer-events-none animate-float-slow-reverse" />
-
+      <section className="relative overflow-hidden bg-slate-50/50 dark:bg-slate-900/40 text-slate-900 dark:text-white border-b border-slate-200/80 dark:border-slate-800">
         <div className="relative max-w-5xl mx-auto px-4 pt-6 pb-8 md:py-16 text-center">
           {/* Subtle Top Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/70 text-teal-800 dark:text-teal-300 text-xs font-bold mb-4 sm:mb-6 shadow-sm animate-shimmer-sweep">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/70 text-teal-800 dark:text-teal-300 text-xs font-bold mb-4 sm:mb-6 shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
             <span>
               {language === 'ar'
@@ -182,7 +177,7 @@ export default function HomePage() {
           <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
             <Link
               href="/subjects"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm sm:text-base px-7 py-3 sm:py-3.5 rounded-xl shadow-sm shadow-teal-600/20 transition-all active:scale-95 animate-shimmer-sweep"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm sm:text-base px-7 py-3 sm:py-3.5 rounded-xl shadow-xs transition-colors"
             >
               <span>{language === 'ar' ? 'ابدأ التدريب الآن' : 'Start Practicing Now'}</span>
               {language === 'ar' ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
@@ -300,7 +295,6 @@ export default function HomePage() {
                       isStruck ? 'opacity-40 line-through' : ''
                     }`}
                   >
-                    {dailyRevealed && isCorrect && <OptionSparkleBurst />}
                     {/* Peer Percentage Fill in Background when revealed */}
                   {dailyRevealed && (
                     <div
@@ -489,12 +483,11 @@ export default function HomePage() {
               >
                 <Link
                   href={`/subjects/${subject.id}`}
-                  className="card card-interactive p-5 flex flex-col justify-between h-full hover:border-teal-500/60 hover:shadow-xl hover:shadow-teal-500/10 transition-all duration-300 group animate-wave-in"
-                  style={{ animationDelay: `${idx * 70}ms` }}
+                  className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between h-full hover:border-teal-600/50 shadow-xs transition-colors group"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <span className="text-2xl p-2 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:scale-125 group-hover:-rotate-6 transition-transform duration-300 inline-block">
+                      <span className="text-2xl p-2 rounded-xl bg-slate-100 dark:bg-slate-800 inline-block">
                         {subject.icon || '🩺'}
                       </span>
                       <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/50 dark:border-teal-800/50">
@@ -673,7 +666,7 @@ export default function HomePage() {
             </div>
 
             {/* Plan 2: All-Access Monthly (Featured) */}
-            <div className="card card-interactive p-6 border-2 border-teal-600 rounded-2xl bg-teal-50/20 dark:bg-teal-950/20 relative shadow-md flex flex-col justify-between hover:shadow-2xl hover:shadow-teal-500/20 hover:-translate-y-2.5 transition-all duration-300">
+            <div className="bg-white dark:bg-slate-900 border-2 border-teal-600 rounded-xl p-6 relative shadow-xs flex flex-col justify-between hover:border-teal-500 transition-colors">
               <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-teal-600 text-white text-[11px] font-bold px-3 py-0.5 rounded-full whitespace-nowrap shadow-sm">
                 {language === 'ar' ? 'الأكثر طلباً' : 'Most Popular'}
               </span>
