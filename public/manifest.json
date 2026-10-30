@@ -1,7 +1,7 @@
 {
-  "name": "بنك أسئلة الطب",
-  "short_name": "أسئلة الطب",
-  "description": "المنصة الأولى لطلاب كليات الطب في مصر للتدريب على أسئلة MCQ والمعادلات بنظام الكليات المصرية USMLE & EMLE",
+  "name": "Medicology",
+  "short_name": "Medicology",
+  "description": "منصة Medicology الطبية الذكية لطلاب كليات الطب في مصر - بنك الأسئلة الإكلينيكية والتدريب لامتحانات USMLE & EMLE",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",

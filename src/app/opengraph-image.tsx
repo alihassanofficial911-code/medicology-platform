@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 
 export const runtime = 'edge';
 
-export const alt = 'بنك أسئلة الطب | Med Question Bank Egypt';
+export const alt = 'Medicology — المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي';
 export const size = {
   width: 1200,
   height: 630,
@@ -75,7 +75,7 @@ export default async function OpenGraphImage() {
         {/* Main Title */}
         <div
           style={{
-            fontSize: '66px',
+            fontSize: '76px',
             fontWeight: 900,
             textAlign: 'center',
             lineHeight: 1.15,
@@ -85,7 +85,7 @@ export default async function OpenGraphImage() {
             textShadow: '0 4px 16px rgba(0, 0, 0, 0.4)',
           }}
         >
-          بنك أسئلة الطب | Med Question Bank
+          Medicology
         </div>
 
         {/* Subtitle */}

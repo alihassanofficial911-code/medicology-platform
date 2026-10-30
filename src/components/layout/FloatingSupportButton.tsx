@@ -74,8 +74,8 @@ export default function FloatingSupportButton() {
   const cleanPhone = rawWhatsApp.replace(/\D/g, '').replace(/^0/, '');
   const whatsAppUrl = `https://wa.me/20${cleanPhone}?text=${encodeURIComponent(
     language === 'ar'
-      ? 'السلام عليكم، أحتاج مساعدة أو استفسار بخصوص منصة بنك أسئلة الطب'
-      : 'Hello, I have an inquiry or need assistance regarding Med Question Bank'
+      ? 'السلام عليكم، أحتاج مساعدة أو استفسار بخصوص منصة Medicology'
+      : 'Hello, I have an inquiry or need assistance regarding Medicology'
   )}`;
 
   const handleSubmitFeedback = async (e: React.FormEvent) => {
@@ -96,8 +96,8 @@ export default function FloatingSupportButton() {
             ? 'استفسار تفعيل أو اشتراك'
             : 'ملاحظة عامة',
         details: feedbackText,
-        userName: feedbackName.trim() || user?.name || 'طالب منصة بنك أسئلة الطب',
-        userEmail: feedbackEmail.trim() || user?.email || 'student@medbank.eg',
+        userName: feedbackName.trim() || user?.name || 'طالب منصة Medicology',
+        userEmail: feedbackEmail.trim() || user?.email || 'student@medicology.eg',
       };
 
       // 1. Send to reports endpoint

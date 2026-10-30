@@ -254,7 +254,7 @@ export default function InstallAppPrompt({
                   {isIOS ? 'iPhone & iPad (iOS Safari)' : isAndroid ? 'Android (Chrome & Edge)' : 'Web App'}
                 </span>
                 <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                  {isAr ? 'تثبيت تطبيق بنك أسئلة الطب' : 'Install Med Question Bank App'}
+                  {isAr ? 'تثبيت تطبيق Medicology' : 'Install Medicology App'}
                 </h3>
               </div>
             </div>

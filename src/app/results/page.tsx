@@ -166,8 +166,8 @@ export default function ResultsPage() {
   const handleShare = () => {
     const text =
       language === 'ar'
-        ? `📊 نتيجتي في بنك أسئلة الطب\n${subjectDisplayName}\nالنتيجة: ${results.score}% (${results.correctAnswers}/${results.totalQuestions})\n${getScoreLabel(results.score, 'ar')}`
-        : `📊 My Result on Med Question Bank\n${subjectDisplayName}\nScore: ${results.score}% (${results.correctAnswers}/${results.totalQuestions})\n${getScoreLabel(results.score, 'en')}`;
+        ? `📊 نتيجتي على منصة Medicology\n${subjectDisplayName}\nالنتيجة: ${results.score}% (${results.correctAnswers}/${results.totalQuestions})\n${getScoreLabel(results.score, 'ar')}`
+        : `📊 My Result on Medicology\n${subjectDisplayName}\nScore: ${results.score}% (${results.correctAnswers}/${results.totalQuestions})\n${getScoreLabel(results.score, 'en')}`;
 
     navigator.clipboard?.writeText(text).then(() => {
       alert(language === 'ar' ? 'تم نسخ النتيجة! يمكنك لصقها ومشاركتها' : 'Score copied to clipboard! You can paste and share it.');

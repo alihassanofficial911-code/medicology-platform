@@ -20,15 +20,20 @@ export default function Footer() {
           {/* Branding */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <span className="text-2xl">🏥</span>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                {t('app.name', 'بنك أسئلة الطب')}
-              </h3>
+              <span className="text-2xl">🩺</span>
+              <div>
+                <h3 className="text-xl font-black bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent">
+                  Medicology
+                </h3>
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block -mt-1">
+                  {language === 'ar' ? 'المنصة الطبية الذكية' : 'Smart Medical Platform'}
+                </span>
+              </div>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
               {language === 'ar'
-                ? 'بنك أسئلة تدريبية لمساعدة طلاب الطب في مصر على المذاكرة والاستعداد للامتحانات عبر أسئلة تفاعلية وتتبع مستمر للأداء.'
-                : 'Interactive practice question bank for Egyptian medical students to prepare for exams with performance tracking.'}
+                ? 'Medicology: المنصة الطبية الذكية لطلاب كليات الطب في مصر للتدريب على الحالات الإكلينيكية وأسئلة الامتحانات وفقاً لمعايير USMLE & EMLE.'
+                : 'Medicology: Smart medical learning platform and high-yield clinical case vignette bank for Egyptian medical students.'}
             </p>
             <div className="flex items-center gap-4 text-slate-500 dark:text-slate-400">
               <BookOpen className="w-5 h-5" />
@@ -101,7 +106,7 @@ export default function Footer() {
         {/* Bottom bar */}
         <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            © {new Date().getFullYear()} {t('app.name', 'بنك أسئلة الطب')}. {language === 'ar' ? 'جميع الحقوق محفوظة.' : 'All rights reserved.'}
+            © {new Date().getFullYear()} Medicology. {language === 'ar' ? 'جميع الحقوق محفوظة.' : 'All rights reserved.'}
           </p>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {language === 'ar' ? (

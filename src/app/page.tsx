@@ -158,8 +158,8 @@ export default function HomePage() {
             <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
             <span>
               {language === 'ar'
-                ? 'المنصة الطبية الأولى لطلاب الطب البشري في مصر'
-                : 'The #1 Practice Platform for Egyptian Medical Students'}
+                ? 'Medicology — المنصة الطبية الذكية الأولى لطلاب الطب البشري في مصر'
+                : 'Medicology — The #1 Smart Medical Platform for Egyptian Medical Students'}
             </span>
           </div>
 

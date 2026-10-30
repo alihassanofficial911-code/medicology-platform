@@ -18,8 +18,8 @@ export interface CapacitorConfig {
 }
 
 const config: CapacitorConfig = {
-  appId: 'eg.medbank.app',
-  appName: 'بنك أسئلة الطب',
+  appId: 'eg.medicology.app',
+  appName: 'Medicology',
   webDir: 'public',
   server: {
     url: 'https://med-question-bank.vercel.app',

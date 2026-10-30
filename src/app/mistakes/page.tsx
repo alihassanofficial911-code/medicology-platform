@@ -231,8 +231,8 @@ export default function MistakesPage() {
               </h1>
               <p className="text-xs text-slate-600 mt-1 font-medium">
                 {language === 'ar'
-                  ? 'منصة بنك أسئلة الطب البشري (Med Question Bank Egypt) — معايير EMLE & USMLE'
-                  : 'Med Question Bank Egypt — Comprehensive EMLE & USMLE High-Yield Review'}
+                  ? 'منصة Medicology الطبية الذكية — معايير EMLE & USMLE'
+                  : 'Medicology — Comprehensive EMLE & USMLE High-Yield Clinical Review'}
               </p>
             </div>
             <div className="text-left text-xs text-slate-500 font-mono">
@@ -347,8 +347,8 @@ export default function MistakesPage() {
         {/* Print Footer */}
         <div className="border-t border-slate-300 pt-3 mt-8 text-center text-[10px] text-slate-500">
           {language === 'ar'
-            ? 'تم إنشاء هذا المستند تلقائياً من منصة بنك أسئلة الطب — https://med-question-bank.vercel.app'
-            : 'Generated automatically from Med Question Bank — https://med-question-bank.vercel.app'}
+            ? 'تم إنشاء هذا المستند تلقائياً من منصة Medicology — https://med-question-bank.vercel.app'
+            : 'Generated automatically from Medicology — https://med-question-bank.vercel.app'}
         </div>
       </div>
 

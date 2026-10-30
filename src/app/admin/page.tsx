@@ -176,12 +176,12 @@ export default function AdminPage() {
     titleEn: 'Certificate of Clinical Excellence',
     issuerName: 'د. علي حسن',
     issuerTitle: 'المدير العام ورئيس المجلس الأكاديمي',
-    platformName: 'بنك أسئلة الطب المصري - Med Question Bank Egypt',
+    platformName: 'منصة Medicology الطبية الذكية — Medicology Egypt',
     completionThreshold: 80,
     templateUrl: '',
     logoUrl: '',
-    customText: 'يشهد بنك أسئلة الطب والشروحات السريرية بأن الطالب قد أتم بنجاح كافة المتطلبات التدريبية والاختبارات التقييمية المقررة بكفاءة واقتدار سريري متميز.',
-    customTextEn: 'Med Question Bank Egypt hereby certifies that the student has successfully fulfilled all clinical requirements and evaluation standards with high distinction.',
+    customText: 'تشهد منصة Medicology الطبية الذكية بأن الطالب قد أتم بنجاح كافة المتطلبات التدريبية والاختبارات التقييمية المقررة بكفاءة واقتدار سريري متميز.',
+    customTextEn: 'Medicology hereby certifies that the student has successfully fulfilled all clinical requirements and evaluation standards with high distinction.',
   });
   const [isCertSaving, setIsCertSaving] = useState(false);
   const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
@@ -1935,7 +1935,7 @@ export default function AdminPage() {
             <span className="text-3xl">🛠️</span>
             <div>
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                {isAr ? 'لوحة تحكم إدارة بنك أسئلة الطب' : 'Med Question Bank Admin Dashboard'}
+                {isAr ? 'لوحة تحكم إدارة منصة Medicology' : 'Medicology Admin Dashboard'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500">
                 {isAr
@@ -7117,7 +7117,7 @@ export default function AdminPage() {
                 {/* Header */}
                 <div className="space-y-0.5 mb-4">
                   <div className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
-                    {isAr ? 'جمهورية مصر العربية • بنك أسئلة الطب والشروحات السريرية' : 'Arab Republic of Egypt • Clinical Medical Education'}
+                    {isAr ? 'جمهورية مصر العربية • منصة Medicology الطبية الذكية' : 'Arab Republic of Egypt • Medicology Clinical Medical Education'}
                   </div>
                   <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight font-serif">
                     {certConfig.title || (isAr ? 'شهادة إتمام وتفوق سريري معتمدة' : 'Certificate of Clinical Excellence')}

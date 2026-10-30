@@ -124,11 +124,11 @@ export default function Navbar() {
                 <Stethoscope className="w-5 h-5" />
               </div>
               <div className="flex flex-col">
-                <span className="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white leading-none">
-                  {language === 'ar' ? 'بنك أسئلة الطب' : 'Med Question Bank'}
+                <span className="font-black text-lg sm:text-xl tracking-tight bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent leading-none">
+                  Medicology
                 </span>
-                <span className="text-[10px] font-semibold text-teal-600 dark:text-teal-400 tracking-wider">
-                  {language === 'ar' ? 'المنصة الطبية الذكية' : 'Smart Medical Learning'}
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tracking-wider mt-0.5">
+                  {language === 'ar' ? 'المنصة الطبية الذكية' : 'Smart Medical Platform'}
                 </span>
               </div>
             </Link>
@@ -321,12 +321,19 @@ export default function Navbar() {
         <div className="flex flex-col h-full">
           {/* Drawer Header */}
           <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800">
-            <span className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
+            <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-lg bg-teal-600 text-white flex items-center justify-center shadow-sm">
                 <Stethoscope className="w-4 h-4" />
               </div>
-              {language === 'ar' ? 'بنك أسئلة الطب' : 'Med Question Bank'}
-            </span>
+              <div className="flex flex-col">
+                <span className="font-black text-base text-slate-900 dark:text-white leading-none">
+                  Medicology
+                </span>
+                <span className="text-[9px] font-semibold text-teal-600 dark:text-teal-400">
+                  {language === 'ar' ? 'المنصة الطبية الذكية' : 'Smart Medical Platform'}
+                </span>
+              </div>
+            </div>
             <button
               onClick={() => setMobileMenuOpen(false)}
               className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"

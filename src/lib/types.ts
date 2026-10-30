@@ -1,5 +1,5 @@
 // ============================================
-// بنك أسئلة الطب - Type Definitions
+// Medicology — Type Definitions
 // ============================================
 
 export type QuestionType = 'mcq' | 'true-false' | 'image-based' | 'clinical';

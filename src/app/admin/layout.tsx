@@ -4,7 +4,7 @@ import { verifyToken } from '@/lib/server/auth';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
-  title: 'لوحة الإدارة | بنك أسئلة الطب',
+  title: 'لوحة الإدارة | Medicology',
   robots: {
     index: false,
     follow: false,

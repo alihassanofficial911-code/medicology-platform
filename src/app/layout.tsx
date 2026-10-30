@@ -13,6 +13,7 @@ import Footer from '@/components/layout/Footer';
 import RouteProgressBar from '@/components/layout/RouteProgressBar';
 import MobileBottomNav from '@/components/layout/MobileBottomNav';
 import FloatingSupportButton from '@/components/layout/FloatingSupportButton';
+import MedicalIntroSplash from '@/components/layout/MedicalIntroSplash';
 
 const cairo = Cairo({
   subsets: ['arabic', 'latin'],
@@ -30,32 +31,32 @@ const tajawal = Tajawal({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://med-question-bank.vercel.app'),
-  title: 'بنك أسئلة الطب | Med Question Bank Egypt',
+  title: 'Medicology — المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي',
   description:
-    'المنصة الطبية الذكية لطلاب كليات الطب البشري في مصر. 16 مادة شاملة وأكثر من 4,800 حالة إكلينيكية مع شرح تفصيلي وتتبع مستمر للأداء.',
+    'Medicology المنصة الطبية الذكية لطلاب كليات الطب البشري في مصر. 16 مادة شاملة وأكثر من 4,800 حالة إكلينيكية مع شرح تفصيلي وتتبع مستمر للأداء.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'بنك أسئلة الطب',
+    title: 'Medicology',
   },
   icons: {
     icon: '/icons/icon-192.svg',
     apple: '/icons/icon-192.svg',
   },
-  keywords: ['طب', 'أسئلة طبية', 'بنك أسئلة الطب', 'امتحانات طب مصر', 'MCQ', 'USMLE', 'EMLE', 'أسئلة تدريبية طبية'],
-  authors: [{ name: 'بنك أسئلة الطب' }],
+  keywords: ['Medicology', 'ميديكولوجي', 'طب', 'أسئلة طبية', 'بنك أسئلة الطب', 'امتحانات طب مصر', 'MCQ', 'USMLE', 'EMLE', 'أسئلة تدريبية طبية'],
+  authors: [{ name: 'Medicology' }],
   openGraph: {
-    title: 'بنك أسئلة الطب | المنصة الطبية الذكية',
+    title: 'Medicology | المنصة الطبية الذكية',
     description: '+4,800 حالة إكلينيكية • 16 مادة طبية • شروحات تفاعلية وتدريب لامتحانات USMLE & EMLE في مصر.',
     url: 'https://med-question-bank.vercel.app',
     type: 'website',
     locale: 'ar_EG',
-    siteName: 'بنك أسئلة الطب',
+    siteName: 'Medicology',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'بنك أسئلة الطب | المنصة الطبية الذكية',
+    title: 'Medicology | المنصة الطبية الذكية',
     description: '+4,800 حالة إكلينيكية • 16 مادة طبية • شروحات تفاعلية وتدريب لامتحانات USMLE & EMLE في مصر.',
   },
 };
@@ -70,10 +71,10 @@ export default function RootLayout({
   const schemaJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
-    name: 'بنك أسئلة الطب - Med Question Bank',
-    description: 'بنك أسئلة تدريبية لطلاب كليات الطب في مصر.',
-    url: 'https://med-qbank.eg',
-    logo: 'https://med-qbank.eg/icons/icon-512.svg',
+    name: 'Medicology - المنصة الطبية الذكية',
+    description: 'Medicology: بنك أسئلة وحالات إكلينيكية تدريبية لطلاب كليات الطب في مصر.',
+    url: 'https://med-question-bank.vercel.app',
+    logo: 'https://med-question-bank.vercel.app/icons/icon-512.svg',
     address: {
       '@type': 'PostalAddress',
       addressCountry: 'EG',
@@ -87,7 +88,7 @@ export default function RootLayout({
         <meta name="theme-color" content="#0d9488" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="بنك أسئلة الطب" />
+        <meta name="apple-mobile-web-app-title" content="Medicology" />
         <meta name="mobile-web-app-capable" content="yes" />
         <link rel="apple-touch-icon" href="/icons/icon-192.svg" />
         {/* Schema.org Structured Data */}
@@ -113,7 +114,7 @@ export default function RootLayout({
                   if (storedLang === 'en') {
                     document.documentElement.setAttribute('lang', 'en');
                     document.documentElement.setAttribute('dir', 'ltr');
-                    document.title = 'Med Question Bank Egypt';
+                    document.title = 'Medicology — Smart Medical Platform & Clinical QBank';
                   }
                   // Purge old cache storage from browser immediately
                   if ('caches' in window) {
@@ -149,6 +150,7 @@ export default function RootLayout({
               <SubscriptionProvider>
                 <ContentProvider>
                   <QuizProvider>
+                    <MedicalIntroSplash />
                     <div className="flex flex-col min-h-screen">
                       <RouteProgressBar />
                       <Navbar />

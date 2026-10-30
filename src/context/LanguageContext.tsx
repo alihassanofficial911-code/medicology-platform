@@ -14,8 +14,8 @@ interface LanguageContextType {
 
 const translations: Record<string, { ar: string; en: string }> = {
   // Navigation
-  'app.name': { ar: 'بنك أسئلة الطب', en: 'Med Question Bank' },
-  'app.slogan': { ar: 'بنك أسئلة تدريبية لطلاب كليات الطب في مصر', en: 'Practice question bank for Egyptian medical students' },
+  'app.name': { ar: 'Medicology', en: 'Medicology' },
+  'app.slogan': { ar: 'المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي', en: 'Smart Medical Platform & Clinical Vignettes Bank' },
   'nav.home': { ar: 'الرئيسية', en: 'Home' },
   'nav.subjects': { ar: 'المواد', en: 'Subjects' },
   'nav.stats': { ar: 'الإحصائيات', en: 'Statistics' },
@@ -27,8 +27,8 @@ const translations: Record<string, { ar: string; en: string }> = {
   'nav.guest': { ar: 'زائر', en: 'Guest' },
 
   // Home Page
-  'home.hero.title': { ar: '🏥 بنك أسئلة الطب', en: '🏥 Med Question Bank' },
-  'home.hero.subtitle': { ar: 'بنك أسئلة تدريبية لطلاب كليات الطب في مصر مع شروحات مفصلة', en: 'Practice questions for medical students in Egypt with rationales' },
+  'home.hero.title': { ar: '🏥 Medicology', en: '🏥 Medicology' },
+  'home.hero.subtitle': { ar: 'المنصة الطبية الذكية وبنك الحالات الإكلينيكية لطلاب كليات الطب في مصر مع شروحات مفصلة', en: 'Smart clinical case vignettes and question bank for medical students in Egypt' },
   'home.hero.desc': { ar: 'تدرّب على أسئلة MCQ بنفس نظام الامتحانات، تابع مستواك، وحسّن أداءك مادة بمادة', en: 'Practice MCQs, track your strengths and weaknesses, and master every medical subject.' },
   'home.hero.start': { ar: 'ابدأ التدريب الآن 🚀', en: 'Start Practicing Now 🚀' },
   'home.hero.login': { ar: 'سجّل حسابك', en: 'Sign In / Register' },
@@ -141,7 +141,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     root.setAttribute('lang', lang);
     root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
     if (typeof document !== 'undefined') {
-      document.title = lang === 'en' ? 'Med Question Bank Egypt' : 'بنك أسئلة الطب | Med Question Bank Egypt';
+      document.title = lang === 'en'
+        ? 'Medicology — Smart Medical Platform & Clinical QBank'
+        : 'Medicology — المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي';
     }
   };
 

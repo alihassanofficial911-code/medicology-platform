@@ -161,8 +161,8 @@ function LoginForm() {
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               {language === 'ar'
-                ? 'سجّل دخولك للوصول إلى بنك الأسئلة والاشتراكات'
-                : 'Sign in to access your questions and active passes'}
+                ? 'سجّل دخولك للوصول إلى منصة Medicology وحسابك الدراسي'
+                : 'Sign in to access your Medicology dashboard and active passes'}
             </p>
           </div>
 

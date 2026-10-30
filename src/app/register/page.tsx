@@ -75,8 +75,8 @@ function RegisterForm() {
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {language === 'ar'
-                ? 'انضم إلى بنك أسئلة كليات الطب في مصر وابدأ التدريب الأكاديمي'
-                : 'Join the Egyptian medical question bank and start practicing'}
+                ? 'انضم إلى منصة Medicology الطبية الذكية وابدأ التدريب الإكلينيكي فوراً'
+                : 'Join Medicology and start practicing high-yield clinical vignettes'}
             </p>
           </div>
 
