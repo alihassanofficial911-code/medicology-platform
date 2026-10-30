@@ -23,6 +23,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
 import { placeholderVideos } from '@/lib/video/sample-videos';
+import TiltCard from '@/components/ui/TiltCard';
 
 interface SubjectMeta {
   id: string;
@@ -384,13 +385,18 @@ export default function VideosHubPage() {
                 const isAccessible = vid.isFreePreview || isSubscribedToSub;
 
                 return (
-                  <div
+                  <TiltCard
                     key={vid.id}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-primary-400 dark:hover:border-primary-600 hover:-translate-y-1.5 transition-all flex flex-col justify-between overflow-hidden group animate-wave-in card-interactive"
-                    style={{ animationDelay: `${idx * 60}ms` }}
+                    maxTilt={7}
+                    scale={1.02}
+                    className="rounded-2xl h-full"
                   >
-                    <div>
-                      {/* Top Thumbnail Header */}
+                    <div
+                      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between overflow-hidden group animate-wave-in card-interactive h-full"
+                      style={{ animationDelay: `${idx * 60}ms` }}
+                    >
+                      <div>
+                        {/* Top Thumbnail Header */}
                       <div className="relative aspect-video w-full bg-gradient-to-tr from-slate-900 via-primary-950 to-slate-800 flex items-center justify-center overflow-hidden p-4">
                         <div className="absolute inset-0 bg-cover bg-center opacity-15" />
                         <div className="relative z-10 flex flex-col items-center text-center gap-2">
@@ -490,6 +496,7 @@ export default function VideosHubPage() {
                       </Link>
                     </div>
                   </div>
+                  </TiltCard>
                 );
               })}
             </div>

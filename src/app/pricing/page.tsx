@@ -27,6 +27,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { subjects, years } from '@/lib/sample-data';
 import { SubscriptionPlanType, YearLevel } from '@/lib/types';
 import ScrollReveal from '@/components/ui/ScrollReveal';
+import TiltCard from '@/components/ui/TiltCard';
 
 function QueryParamsSync({
   onSelectYear,
@@ -378,9 +379,10 @@ export default function PricingPage() {
           {/* ======================================================= */}
           {/* Plan 1: Single Subject (اشتراك مادة واحدة) */}
           {/* ======================================================= */}
-          <div className="card card-interactive p-6 sm:p-8 flex flex-col justify-between border-2 border-slate-200 dark:border-slate-800 hover:border-primary-400 dark:hover:border-primary-600 hover:shadow-xl hover:-translate-y-2 transition-all rounded-3xl relative">
-          <div>
-            <div className="flex items-center justify-between mb-4">
+          <TiltCard maxTilt={7} scale={1.02} className="rounded-3xl h-full">
+            <div className="card card-interactive p-6 sm:p-8 flex flex-col justify-between border-2 border-slate-200 dark:border-slate-800 hover:border-primary-400 dark:hover:border-primary-600 hover:shadow-xl transition-all rounded-3xl relative h-full">
+            <div>
+              <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                 {language === 'ar' ? 'مرن ومخصص 🎯' : 'Flexible & Modular 🎯'}
               </span>
@@ -478,23 +480,25 @@ export default function PricingPage() {
             </ul>
           </div>
 
-          <button
-            onClick={() => openCheckout('single_subject', selectedSubjectId)}
-            className="w-full py-3.5 px-4 rounded-xl font-bold text-sm bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white transition-all shadow-md flex items-center justify-center gap-2"
-          >
-            <span>
-              {language === 'ar' ? `اشترك في ${selectedSubject.nameAr} فقط` : `Unlock ${selectedSubject.nameEn} Pass`}
-            </span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
+            <button
+              onClick={() => openCheckout('single_subject', selectedSubjectId)}
+              className="w-full py-3.5 px-4 rounded-xl font-bold text-sm bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white transition-all shadow-md flex items-center justify-center gap-2"
+            >
+              <span>
+                {language === 'ar' ? `اشترك في ${selectedSubject.nameAr} فقط` : `Unlock ${selectedSubject.nameEn} Pass`}
+              </span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            </div>
+          </TiltCard>
 
         {/* ======================================================= */}
         {/* Plan 2: All-Access Monthly (الباقة الشهرية الشاملة - الأكثر طلباً) */}
         {/* ======================================================= */}
-        <div className="card card-interactive p-6 sm:p-8 flex flex-col justify-between border-2 border-primary-500 shadow-xl relative rounded-3xl bg-gradient-to-b from-primary-50/40 via-white to-white dark:from-primary-950/30 dark:via-slate-900 dark:to-slate-900 transform hover:shadow-2xl hover:shadow-primary-500/20 hover:-translate-y-3 transition-all duration-300">
+        <TiltCard maxTilt={8} scale={1.03} className="rounded-3xl h-full">
+          <div className="card card-interactive p-6 sm:p-8 flex flex-col justify-between border-2 border-primary-500 shadow-xl relative rounded-3xl bg-gradient-to-b from-primary-50/40 via-white to-white dark:from-primary-950/30 dark:via-slate-900 dark:to-slate-900 transform hover:shadow-2xl hover:shadow-primary-500/20 transition-all duration-300 h-full">
           {/* Top Badge */}
-          <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-primary-600 to-teal-500 text-white font-black text-xs px-4 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 whitespace-nowrap">
+          <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-primary-600 to-teal-500 text-white font-black text-xs px-4 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 whitespace-nowrap z-20">
             <Sparkles className="w-3.5 h-3.5" />
             <span>{language === 'ar' ? 'الأكثر طلباً بين الطلاب ⭐' : 'Most Popular Choice ⭐'}</span>
           </div>
@@ -560,12 +564,14 @@ export default function PricingPage() {
             <span>{language === 'ar' ? 'اشترك الآن في الباقة الشاملة 🚀' : 'Get All-Access Pass Now 🚀'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
-        </div>
+          </div>
+        </TiltCard>
 
         {/* ======================================================= */}
         {/* Plan 3: Full Academic Year (اشتراك العام الدراسي كامل) */}
         {/* ======================================================= */}
-        <div className="card card-interactive p-6 sm:p-8 flex flex-col justify-between border-2 border-slate-200 dark:border-slate-800 hover:border-teal-400 dark:hover:border-teal-600 hover:shadow-xl hover:-translate-y-2 transition-all rounded-3xl relative">
+        <TiltCard maxTilt={7} scale={1.02} className="rounded-3xl h-full">
+          <div className="card card-interactive p-6 sm:p-8 flex flex-col justify-between border-2 border-slate-200 dark:border-slate-800 hover:border-teal-400 dark:hover:border-teal-600 hover:shadow-xl transition-all rounded-3xl relative h-full">
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300">
@@ -655,7 +661,8 @@ export default function PricingPage() {
             </span>
             <ArrowRight className="w-4 h-4" />
           </button>
-        </div>
+          </div>
+        </TiltCard>
       </div>
       </ScrollReveal>
 

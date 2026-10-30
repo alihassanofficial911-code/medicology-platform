@@ -8,6 +8,7 @@ import { years } from '@/lib/sample-data';
 import { getFromStorage } from '@/lib/utils';
 import ProgressBar from '@/components/ui/ProgressBar';
 import ScrollReveal from '@/components/ui/ScrollReveal';
+import TiltCard from '@/components/ui/TiltCard';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -123,74 +124,84 @@ function SubjectsContent() {
             const isSubscribed = hasAccessToSubject(subject.id);
             const progress = getSubjectProgress(subject.id);
             return (
-              <div
+              <TiltCard
                 key={subject.id}
-                className="card-hover card-interactive group p-0 overflow-hidden animate-wave-in"
-                style={{ animationDelay: `${idx * 60}ms` }}
+                maxTilt={8}
+                scale={1.02}
+                className="rounded-2xl h-full"
               >
-                <div className={`h-2 ${subject.color}`} />
-                <div className="p-6">
-                  <div className="flex items-start gap-3 mb-4">
-                    <span className="text-4xl transform group-hover:scale-125 group-hover:-rotate-6 transition-transform duration-300 inline-block">
-                      {subject.icon}
-                    </span>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-bold text-lg">
-                          {language === 'ar' ? subject.nameAr : subject.nameEn}
-                        </h3>
-                        {isSubscribed ? (
-                          <span className="text-[10px] bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300 px-2 py-0.5 rounded-full font-bold">
-                            {language === 'ar' ? 'مفعلة ✅' : 'Active ✅'}
-                          </span>
-                        ) : (
-                          <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold">
-                            {language === 'ar' ? 'تجربة مجانية ⭐' : 'Free Trial ⭐'}
-                          </span>
-                        )}
+                <div
+                  className="card-hover card-interactive group p-0 overflow-hidden animate-wave-in h-full flex flex-col justify-between"
+                  style={{ animationDelay: `${idx * 60}ms` }}
+                >
+                  <div>
+                    <div className={`h-2 ${subject.color}`} />
+                    <div className="p-6">
+                      <div className="flex items-start gap-3 mb-4">
+                        <span className="text-4xl transform group-hover:scale-125 group-hover:-rotate-6 transition-transform duration-300 inline-block">
+                          {subject.icon}
+                        </span>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-bold text-lg">
+                              {language === 'ar' ? subject.nameAr : subject.nameEn}
+                            </h3>
+                            {isSubscribed ? (
+                              <span className="text-[10px] bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300 px-2 py-0.5 rounded-full font-bold">
+                                {language === 'ar' ? 'مفعلة ✅' : 'Active ✅'}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold">
+                                {language === 'ar' ? 'تجربة مجانية ⭐' : 'Free Trial ⭐'}
+                              </span>
+                            )}
+                          </div>
+                          {language === 'ar' ? (
+                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                              {subject.nameEn}
+                            </p>
+                          ) : (
+                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                              Medical Course · Year {subject.yearLevel}
+                            </p>
+                          )}
+                        </div>
+                        <span className="text-xs bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-full whitespace-nowrap">
+                          {language === 'ar' ? `الفرقة ${subject.yearLevel}` : `Year ${subject.yearLevel}`}
+                        </span>
                       </div>
-                      {language === 'ar' ? (
-                        <p className="text-sm text-slate-500 dark:text-slate-400">
-                          {subject.nameEn}
-                        </p>
-                      ) : (
-                        <p className="text-sm text-slate-500 dark:text-slate-400">
-                          Medical Course · Year {subject.yearLevel}
-                        </p>
-                      )}
+
+                      <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 line-clamp-3">
+                        {language === 'ar' ? subject.description : (subject.descriptionEn || subject.description)}
+                      </p>
+
+                      <div className="flex justify-between items-center text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-3">
+                        <span>
+                          {language === 'ar'
+                            ? `${subject.chapters.length} أبواب`
+                            : `${subject.chapters.length} Chapters`}
+                        </span>
+                        <span className="font-bold text-primary-600 dark:text-primary-400">
+                          {language === 'ar'
+                            ? '+300 سؤال وحالة إكلينيكية'
+                            : '300+ Clinical Vignettes'}
+                        </span>
+                      </div>
+
+                      <ProgressBar value={progress} showPercentage size="sm" />
                     </div>
-                    <span className="text-xs bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-full whitespace-nowrap">
-                      {language === 'ar' ? `الفرقة ${subject.yearLevel}` : `Year ${subject.yearLevel}`}
-                    </span>
                   </div>
 
-                  <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 line-clamp-3">
-                    {language === 'ar' ? subject.description : (subject.descriptionEn || subject.description)}
-                  </p>
-
-                  <div className="flex justify-between items-center text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-3">
-                    <span>
-                      {language === 'ar'
-                        ? `${subject.chapters.length} أبواب`
-                        : `${subject.chapters.length} Chapters`}
-                    </span>
-                    <span className="font-bold text-primary-600 dark:text-primary-400">
-                      {language === 'ar'
-                        ? '+300 سؤال وحالة إكلينيكية'
-                        : '300+ Clinical Vignettes'}
-                    </span>
+                  <div className="px-6 pb-6 pt-0">
+                    <Link
+                      href={`/subjects/${subject.id}`}
+                      className="btn-primary w-full text-center block text-sm py-2.5"
+                    >
+                      {language === 'ar' ? 'ابدأ المذاكرة' : 'Start Course'}
+                    </Link>
                   </div>
-
-                  <ProgressBar value={progress} showPercentage size="sm" />
-
-                  <Link
-                    href={`/subjects/${subject.id}`}
-                    className="btn-primary w-full mt-4 text-center block text-sm py-2.5"
-                  >
-                    {language === 'ar' ? 'ابدأ المذاكرة' : 'Start Course'}
-                  </Link>
                 </div>
-              </div>
+              </TiltCard>
             );
           })}
         </div>

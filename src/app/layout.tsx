@@ -151,7 +151,7 @@ export default function RootLayout({
                 <ContentProvider>
                   <QuizProvider>
                     <MedicalIntroSplash />
-                    <div className="flex flex-col min-h-screen">
+                    <div className="flex flex-col min-h-screen bg-medical-matrix">
                       <RouteProgressBar />
                       <Navbar />
                       <main className="flex-1 pb-24 md:pb-0">{children}</main>

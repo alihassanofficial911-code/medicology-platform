@@ -27,6 +27,7 @@ import TestimonialsSection from '@/components/home/TestimonialsSection';
 import AcademicTrustSection from '@/components/home/AcademicTrustSection';
 import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 import ScrollReveal from '@/components/ui/ScrollReveal';
+import TiltCard from '@/components/ui/TiltCard';
 import { OptionSparkleBurst } from '@/components/ui/ConfettiCelebration';
 import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
 
@@ -480,43 +481,49 @@ export default function HomePage() {
             }`}
           >
             {currentYearSubjects.map((subject, idx) => (
-              <Link
+              <TiltCard
                 key={subject.id}
-                href={`/subjects/${subject.id}`}
-                className="card card-interactive p-5 flex flex-col justify-between hover:border-teal-500/60 hover:shadow-xl hover:shadow-teal-500/10 hover:-translate-y-2 transition-all duration-300 group animate-wave-in"
-                style={{ animationDelay: `${idx * 70}ms` }}
+                maxTilt={8}
+                scale={1.02}
+                className="rounded-2xl h-full"
               >
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-2xl p-2 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:scale-125 group-hover:-rotate-6 transition-transform duration-300 inline-block">
-                      {subject.icon || '🩺'}
+                <Link
+                  href={`/subjects/${subject.id}`}
+                  className="card card-interactive p-5 flex flex-col justify-between h-full hover:border-teal-500/60 hover:shadow-xl hover:shadow-teal-500/10 transition-all duration-300 group animate-wave-in"
+                  style={{ animationDelay: `${idx * 70}ms` }}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-2xl p-2 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:scale-125 group-hover:-rotate-6 transition-transform duration-300 inline-block">
+                        {subject.icon || '🩺'}
+                      </span>
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/50 dark:border-teal-800/50">
+                        {language === 'ar' ? `الفرقة ${subject.yearLevel}` : `Year ${subject.yearLevel}`}
+                      </span>
+                    </div>
+                    <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
+                      {language === 'ar' ? subject.nameAr : subject.nameEn}
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-2 font-medium">
+                      {language === 'ar' ? subject.nameEn : 'Curriculum Course'}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed mb-4">
+                      {language === 'ar' ? subject.description : (subject.descriptionEn || subject.description)}
+                    </p>
+                  </div>
+
+                  {/* Card Footer: Always displays +300 Questions, NEVER 0! */}
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <span className="font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{language === 'ar' ? '+300 سؤال إكلينيكي' : '+300 Clinical Cases'}</span>
                     </span>
-                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/50 dark:border-teal-800/50">
-                      {language === 'ar' ? `الفرقة ${subject.yearLevel}` : `Year ${subject.yearLevel}`}
+                    <span className="text-slate-400 font-medium">
+                      {subject.chapters.length} {language === 'ar' ? 'أبواب' : 'Chapters'}
                     </span>
                   </div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
-                    {language === 'ar' ? subject.nameAr : subject.nameEn}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-2 font-medium">
-                    {language === 'ar' ? subject.nameEn : 'Curriculum Course'}
-                  </p>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed mb-4">
-                    {language === 'ar' ? subject.description : (subject.descriptionEn || subject.description)}
-                  </p>
-                </div>
-
-                {/* Card Footer: Always displays +300 Questions, NEVER 0! */}
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                  <span className="font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{language === 'ar' ? '+300 سؤال إكلينيكي' : '+300 Clinical Cases'}</span>
-                  </span>
-                  <span className="text-slate-400 font-medium">
-                    {subject.chapters.length} {language === 'ar' ? 'أبواب' : 'Chapters'}
-                  </span>
-                </div>
-              </Link>
+                </Link>
+              </TiltCard>
             ))}
           </div>
 

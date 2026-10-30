@@ -70,6 +70,52 @@ function getPeerPercentages(questionId: string, correctIndex: number, optionsCou
   return result;
 }
 
+// Animated Peer Percentage Component
+function AnimatedPeerPercentage({
+  value,
+  isCorrect,
+  isArabic,
+}: {
+  value: number;
+  isCorrect: boolean;
+  isArabic: boolean;
+}) {
+  const [displayValue, setDisplayValue] = useState(0);
+
+  useEffect(() => {
+    let startTime: number;
+    const duration = 650;
+    let animId: number;
+
+    const step = (timestamp: number) => {
+      if (!startTime) startTime = timestamp;
+      const progress = Math.min(1, (timestamp - startTime) / duration);
+      const current = Math.round(progress === 1 ? value : value * (1 - Math.pow(2, -10 * progress)));
+      setDisplayValue(current);
+      if (progress < 1) {
+        animId = requestAnimationFrame(step);
+      }
+    };
+    animId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(animId);
+  }, [value]);
+
+  return (
+    <span
+      className={cn(
+        'text-xs font-mono font-bold px-2 py-1 rounded-md border flex items-center gap-1 flex-shrink-0 transition-transform duration-300',
+        isCorrect
+          ? 'bg-green-100 dark:bg-green-950/80 text-green-800 dark:text-green-300 border-green-300 dark:border-green-800 shadow-xs scale-105'
+          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
+      )}
+      title={isArabic ? `نسبة اختيار الطلاب: ${value}%` : `Peer selection: ${value}%`}
+    >
+      <BarChart3 className="w-3 h-3 opacity-70" />
+      <span>{displayValue}%</span>
+    </span>
+  );
+}
+
 // AMBOSS-style Key Clues Highlighter regex for vitals, labs, numbers, and acute medical keywords
 const CLINICAL_CLUES_REGEX = /(\b\d{2,3}\/\d{2,3}\s*mm\s*Hg\b|\b\d{2,3}\s*(?:bpm|beats\/min)\b|\b\d{1,2}\s*(?:breaths\/min|\/min)\b|\b\d{2}(?:\.\d)?\s*°[CF]\b|\b\d{1,2}-(?:year|month|week|day)-old\b|\b\d+(?:,\d+)?(?:\.\d+)?\s*(?:mg\/dL|mEq\/L|mOsm\/kg|g\/dL|mcg\/dL|U\/L|ng\/mL|pg\/mL|\/mm3|%)\b|\b\d+\s*pack-year\b|\b(?:sudden onset|severe crushing|radiating to (?:the )?(?:left arm|jaw|back)|loss of consciousness|unresponsive|hypotension|tachycardia|tachypnea|febrile|fever|murmur|rebound tenderness|guarding|rigidity|ST-segment elevation|nuchal rigidity|papilledema|Babinski|jaundice|cyanosis|hematuria|hemoptysis|stridor|wheezing|crackles|ascites|edema)\b)/gi;
 
@@ -189,6 +235,7 @@ export default function QuizSessionPage() {
   const [showAttendingTip, setShowAttendingTip] = useState(false);
   const [savedFlashcardIds, setSavedFlashcardIds] = useState<string[]>([]);
   const [showFlashcardToast, setShowFlashcardToast] = useState(false);
+  const [comboStreak, setComboStreak] = useState<number>(0);
 
   useEffect(() => {
     try {
@@ -455,18 +502,31 @@ export default function QuizSessionPage() {
       });
       const data = await res.json();
       if (data.allowed && typeof data.correctAnswer === 'number') {
+        const isAnswerCorrect = Boolean(data.isCorrect);
+        if (isAnswerCorrect) {
+          setComboStreak((prev) => prev + 1);
+        } else {
+          setComboStreak(0);
+        }
+
         updateQuestionAnswer(currentQuestionIndex, {
           correctAnswer: data.correctAnswer,
           explanation: data.explanation,
           reference: data.reference,
           mnemonic: data.mnemonic,
           source: data.source,
-          isCorrect: Boolean(data.isCorrect),
+          isCorrect: isAnswerCorrect,
         });
         answerQuestion(currentQuestionIndex, targetAnswer);
         setShowExplanation(true);
-        recordQuestionAttempt(currentQuestion.id, session.subjectId, Boolean(data.isCorrect));
+        recordQuestionAttempt(currentQuestion.id, session.subjectId, isAnswerCorrect);
       } else {
+        const isLocallyCorrect = targetAnswer === actualCorrectIndex;
+        if (isLocallyCorrect) {
+          setComboStreak((prev) => prev + 1);
+        } else {
+          setComboStreak(0);
+        }
         answerQuestion(currentQuestionIndex, targetAnswer);
         setShowExplanation(true);
       }
@@ -809,7 +869,26 @@ export default function QuizSessionPage() {
 
       {/* Question Area */}
       <div className="max-w-3xl mx-auto px-4 py-6">
-        <div key={currentQuestion.id} className="card p-6 mb-4 animate-question-switch">
+        {/* 🔥 Combo Streak Floating Banner */}
+        {comboStreak >= 2 && (
+          <div className="mb-4 flex items-center justify-center animate-combo-bounce">
+            <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500 via-rose-500 to-amber-500 text-white font-black text-xs sm:text-sm shadow-xl shadow-amber-500/30 border border-amber-300">
+              <span className="text-base sm:text-lg animate-pulse">🔥</span>
+              <span>
+                {comboStreak === 2
+                  ? (language === 'ar' ? '🔥 إجابتان متتاليتان! (Double Strike)' : '🔥 2x Strike! Keep going!')
+                  : comboStreak === 3
+                    ? (language === 'ar' ? '⚡ 3 إجابات متتالية! شعلة إكلينيكية (On Fire!)' : '⚡ 3x Combo! Clinical Fire!')
+                    : comboStreak === 4
+                      ? (language === 'ar' ? '💥 4 إجابات متتالية! تشخيص مثالي (Mega Streak!)' : '💥 4x Mega Streak! Precision diagnostics!')
+                      : (language === 'ar' ? `👑 ${comboStreak} إجابات متتالية! أسطورة إكلينيكية لا تُقهر (Unstoppable!)` : `👑 ${comboStreak}x Unstoppable Clinical Streak!`)}
+              </span>
+              <span className="text-base sm:text-lg animate-pulse">✨</span>
+            </div>
+          </div>
+        )}
+
+        <div key={currentQuestion.id} className="card p-6 mb-4 question-3d-enter">
           {/* Badges */}
           <div className="flex flex-wrap gap-2 mb-4 items-center">
             {currentQuestion.reviewStatus === 'approved' ? (
@@ -959,11 +1038,11 @@ export default function QuizSessionPage() {
                   {isRevealed && peerPcts.length > idx && (
                     <div
                       className={cn(
-                        'absolute inset-y-0 rounded-xl pointer-events-none transition-all duration-700',
+                        'absolute inset-y-0 rounded-xl pointer-events-none transition-all duration-700 peer-bar-fill',
                         isEnglishQuestion || language !== 'ar' ? 'left-0' : 'right-0',
                         idx === actualCorrectIndex
-                          ? 'bg-green-500/15 dark:bg-green-500/20'
-                          : 'bg-slate-300/25 dark:bg-slate-700/35'
+                          ? 'bg-gradient-to-r from-emerald-500/25 via-teal-400/30 to-emerald-400/20 liquid-shimmer shadow-[0_0_15px_rgba(16,185,129,0.25)]'
+                          : 'bg-gradient-to-r from-slate-300/25 to-slate-400/20 dark:from-slate-700/35 dark:to-slate-800/25'
                       )}
                       style={{ width: `${peerPcts[idx] || 0}%` }}
                     />
@@ -1005,18 +1084,11 @@ export default function QuizSessionPage() {
                   <div className="flex items-center gap-2 flex-shrink-0 z-10" dir={isEnglishQuestion ? 'ltr' : 'rtl'}>
                     {/* Peer % Badge */}
                     {isRevealed && peerPcts.length > idx && (
-                      <span
-                        className={cn(
-                          'text-xs font-mono font-bold px-2 py-1 rounded-md border flex items-center gap-1 flex-shrink-0',
-                          idx === actualCorrectIndex
-                            ? 'bg-green-100 dark:bg-green-950/80 text-green-800 dark:text-green-300 border-green-300 dark:border-green-800 shadow-xs'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                        )}
-                        title={language === 'ar' ? `نسبة اختيار الطلاب: ${peerPcts[idx]}%` : `Peer selection: ${peerPcts[idx]}%`}
-                      >
-                        <BarChart3 className="w-3 h-3 opacity-70" />
-                        <span>{peerPcts[idx] || 0}%</span>
-                      </span>
+                      <AnimatedPeerPercentage
+                        value={peerPcts[idx] || 0}
+                        isCorrect={idx === actualCorrectIndex}
+                        isArabic={language === 'ar'}
+                      />
                     )}
 
                     {isRevealed && idx === actualCorrectIndex && (
@@ -1228,7 +1300,7 @@ export default function QuizSessionPage() {
             </div>
 
             {/* Section 1: Clinical Reasoning & Differential Diagnosis */}
-            <div className="mb-4">
+            <div className="mb-4 animate-slide-down" style={{ animationDelay: '80ms' }}>
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
                 <BookOpen className="w-4 h-4 text-primary-500" />
                 <span>{language === 'ar' ? '1. التفسير السريري والتشخيص التفريقي (Clinical Reasoning):' : '1. Clinical Reasoning & Differential Diagnosis:'}</span>
@@ -1240,7 +1312,7 @@ export default function QuizSessionPage() {
 
             {/* Section 2: Educational Objective (Bottom Line Callout Box) */}
             {parsedExplanation.educationalObjective && (
-              <div className="mb-4 p-4 rounded-xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-amber-500/10 dark:from-emerald-950/40 dark:via-teal-950/40 dark:to-amber-950/30 border-2 border-emerald-500 dark:border-emerald-600 shadow-xs">
+              <div className="mb-4 p-4 rounded-xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-amber-500/10 dark:from-emerald-950/40 dark:via-teal-950/40 dark:to-amber-950/30 border-2 border-emerald-500 dark:border-emerald-600 shadow-xs animate-slide-down" style={{ animationDelay: '160ms' }}>
                 <div className="flex items-center gap-2 mb-1.5">
                   <span className="text-lg">🎯</span>
                   <h4 className="font-extrabold text-sm text-emerald-900 dark:text-emerald-300">
@@ -1255,7 +1327,7 @@ export default function QuizSessionPage() {
 
             {/* Section 3: High-Yield Mnemonic */}
             {currentQuestion.mnemonic && (
-              <div className="mb-4 p-3.5 rounded-xl bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200 shadow-xs">
+              <div className="mb-4 p-3.5 rounded-xl bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-purple-900 dark:text-purple-200 shadow-xs animate-slide-down" style={{ animationDelay: '240ms' }}>
                 <div className="flex items-center gap-2 mb-1">
                   <Brain className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                   <h5 className="font-bold text-xs uppercase tracking-wider text-purple-800 dark:text-purple-300">
@@ -1269,7 +1341,7 @@ export default function QuizSessionPage() {
             )}
 
             {/* Section 4: Academic Reference */}
-            <div className="pt-3 border-t border-slate-200/60 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <div className="pt-3 border-t border-slate-200/60 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 animate-slide-down" style={{ animationDelay: '320ms' }}>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <BookOpen className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
                 <span className="font-semibold">{language === 'ar' ? '📚 المرجع الأكاديمي المعتمد:' : '📚 Reference:'}</span>

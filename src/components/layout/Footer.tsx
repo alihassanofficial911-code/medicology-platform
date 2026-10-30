@@ -89,6 +89,19 @@ export default function Footer() {
                   {language === 'ar' ? 'ضمان الاسترجاع (14 يوماً)' : 'Refund Policy'}
                 </Link>
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      window.dispatchEvent(new CustomEvent('medicology:replay-intro'));
+                    }
+                  }}
+                  className="text-sm font-semibold text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 transition-colors flex items-center gap-1.5"
+                >
+                  <span>🎬 {language === 'ar' ? 'إعادة عرض الإنترو الطبي' : 'Replay 3D Medical Intro'}</span>
+                </button>
+              </li>
             </ul>
           </div>
 
