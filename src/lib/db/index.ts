@@ -1898,6 +1898,35 @@ export const db = {
     },
 
     async getAll(): Promise<UserSubscription[]> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: subs, error } = await supabaseAdmin
+            .from('subscriptions')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+          if (!error && subs && subs.length > 0) {
+            return subs.map((s: any) => ({
+              id: s.id,
+              userId: s.user_id,
+              userName: s.user_name || 'طالب',
+              userEmail: s.user_email || '',
+              planType: s.plan_type,
+              planTitleAr: s.plan_title_ar || (s.plan_type === 'monthly_all' ? 'الباقة الشهرية الشاملة' : s.plan_type === 'yearly_year' ? 'باقة الفرقة السنوية' : 'كورس منفرد'),
+              subjectId: s.subject_id || undefined,
+              yearLevel: s.year_level || undefined,
+              startDate: s.start_date || new Date().toISOString(),
+              endDate: s.end_date || new Date(Date.now() + 30 * 86400000).toISOString(),
+              status: s.status || 'active',
+              paymentMethod: s.payment_method || 'card',
+              transactionRef: s.transaction_ref || s.payment_ref || undefined,
+              pricePaid: Number(s.price_paid || 0),
+            }));
+          }
+        } catch (err) {
+          console.warn('Supabase subscriptions.getAll fallback:', err);
+        }
+      }
       const state = loadDatabase();
       return state.subscriptions;
     },
@@ -2191,6 +2220,32 @@ export const db = {
     },
 
     async getAll(): Promise<ActivationCode[]> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data: codes, error } = await supabaseAdmin
+            .from('promo_codes')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+          if (!error && codes && codes.length > 0) {
+            return codes.map((c: any) => ({
+              code: c.code,
+              planType: c.plan_type as SubscriptionPlanType,
+              subjectId: c.subject_id || undefined,
+              yearLevel: c.year_level || undefined,
+              discountPercent: c.discount_percent,
+              durationDays: c.duration_days,
+              maxUses: c.max_uses,
+              usedCount: c.times_used || 0,
+              expiresAt: c.expires_at || undefined,
+              isActive: c.is_active,
+              description: c.description || '',
+            }));
+          }
+        } catch (err) {
+          console.warn('Supabase promoCodes.getAll fallback:', err);
+        }
+      }
       const state = loadDatabase();
       return state.promoCodes;
     },

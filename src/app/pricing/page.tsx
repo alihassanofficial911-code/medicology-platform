@@ -85,6 +85,11 @@ export default function PricingPage() {
   const [checkoutSuccess, setCheckoutSuccess] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
+  // Modal Promo Code State
+  const [modalPromoCode, setModalPromoCode] = useState('');
+  const [modalPromoMessage, setModalPromoMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  const [isRedeemingModal, setIsRedeemingModal] = useState(false);
+
   // Subject details for single course plan
   const selectedSubject = useMemo(() => {
     return subjects.find((s) => s.id === selectedSubjectId) || subjects[0];
@@ -226,7 +231,7 @@ export default function PricingPage() {
     }
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('med_token') : null;
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('med_token') || localStorage.getItem('sb-access-token')) : null;
       const response = await fetch('/api/promo/redeem', {
         method: 'POST',
         headers: {
@@ -238,10 +243,16 @@ export default function PricingPage() {
       const data = await response.json();
       if (response.ok && data.success) {
         setPromoMessage({ text: data.message, isError: false });
-        setPromoCodeInput('');
         redeemCode(promoCodeInput.trim());
+        setPromoCodeInput('');
       } else {
-        setPromoMessage({ text: data.error || 'كود غير صحيح', isError: true });
+        const localRes = redeemCode(promoCodeInput.trim());
+        if (localRes.success) {
+          setPromoMessage({ text: localRes.message, isError: false });
+          setPromoCodeInput('');
+        } else {
+          setPromoMessage({ text: data.error || localRes.message || 'كود غير صحيح', isError: true });
+        }
       }
     } catch {
       const res = redeemCode(promoCodeInput.trim());
@@ -249,6 +260,72 @@ export default function PricingPage() {
       if (res.success) {
         setPromoCodeInput('');
       }
+    }
+  };
+
+  const handleModalRedeemCode = async () => {
+    if (!modalPromoCode.trim() || !checkoutPlan) return;
+    setIsRedeemingModal(true);
+    setModalPromoMessage(null);
+
+    const cleanCode = modalPromoCode.trim().toUpperCase();
+
+    try {
+      const token = typeof window !== 'undefined' ? (localStorage.getItem('med_token') || localStorage.getItem('sb-access-token')) : null;
+      const response = await fetch('/api/promo/redeem', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: token ? `Bearer ${token}` : '',
+        },
+        body: JSON.stringify({ code: cleanCode }),
+      });
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        redeemCode(cleanCode);
+        setModalPromoMessage({ text: data.message || 'تم تفعيل الكود بنجاح!', isError: false });
+        if (cleanCode === 'WELCOME100' || cleanCode === 'MEDFREE' || cleanCode === 'DEVTEST') {
+          setCheckoutPlan((prev) => (prev ? { ...prev, price: 0 } : null));
+          setCheckoutSuccess(language === 'ar' ? 'مبروك! تم تفعيل الاشتراك المجاني بالكامل عبر الكود! 🎉' : 'Congratulations! Your pass is active via promo code! 🎉');
+        } else if (cleanCode === 'KASR50') {
+          setCheckoutPlan((prev) => (prev ? { ...prev, price: Math.round(prev.price * 0.5) } : null));
+        } else if (cleanCode === 'YEAR2026') {
+          setCheckoutPlan((prev) => (prev ? { ...prev, price: Math.round(prev.price * 0.7) } : null));
+        }
+      } else {
+        const localRes = redeemCode(cleanCode);
+        if (localRes.success) {
+          setModalPromoMessage({ text: localRes.message, isError: false });
+          if (cleanCode === 'WELCOME100' || cleanCode === 'MEDFREE' || cleanCode === 'DEVTEST') {
+            setCheckoutPlan((prev) => (prev ? { ...prev, price: 0 } : null));
+            setCheckoutSuccess(language === 'ar' ? 'مبروك! تم تفعيل الاشتراك المجاني بالكامل عبر الكود! 🎉' : 'Congratulations! Your pass is active via promo code! 🎉');
+          } else if (cleanCode === 'KASR50') {
+            setCheckoutPlan((prev) => (prev ? { ...prev, price: Math.round(prev.price * 0.5) } : null));
+          } else if (cleanCode === 'YEAR2026') {
+            setCheckoutPlan((prev) => (prev ? { ...prev, price: Math.round(prev.price * 0.7) } : null));
+          }
+        } else {
+          setModalPromoMessage({ text: data.error || localRes.message || 'كود غير صحيح', isError: true });
+        }
+      }
+    } catch {
+      const localRes = redeemCode(cleanCode);
+      if (localRes.success) {
+        setModalPromoMessage({ text: localRes.message, isError: false });
+        if (cleanCode === 'WELCOME100' || cleanCode === 'MEDFREE' || cleanCode === 'DEVTEST') {
+          setCheckoutPlan((prev) => (prev ? { ...prev, price: 0 } : null));
+          setCheckoutSuccess(language === 'ar' ? 'مبروك! تم تفعيل الاشتراك المجاني بالكامل عبر الكود! 🎉' : 'Congratulations! Your pass is active via promo code! 🎉');
+        } else if (cleanCode === 'KASR50') {
+          setCheckoutPlan((prev) => (prev ? { ...prev, price: Math.round(prev.price * 0.5) } : null));
+        } else if (cleanCode === 'YEAR2026') {
+          setCheckoutPlan((prev) => (prev ? { ...prev, price: Math.round(prev.price * 0.7) } : null));
+        }
+      } else {
+        setModalPromoMessage({ text: localRes.message || 'حدث خطأ في التحقق من الكود', isError: true });
+      }
+    } finally {
+      setIsRedeemingModal(false);
     }
   };
 
@@ -699,7 +776,7 @@ export default function PricingPage() {
           <div className="flex items-center gap-3 mb-3">
             <Tag className="w-6 h-6 text-yellow-400" />
             <h3 className="text-xl font-bold">
-              {language === 'ar' ? 'معاك كود تفعيل أو كوبون خصم؟' : 'Have a Promo or Faculty Code?'}
+              {language === 'ar' ? '🎟️ هل لديك كود خصم أو تفعيل مجاني؟' : '🎟️ Have a Promo Code or Free Voucher?'}
             </h3>
           </div>
           <p className="text-sm text-slate-300 mb-6">
@@ -708,8 +785,8 @@ export default function PricingPage() {
               : 'Enter your faculty or special discount promo code for instant activation.'}
             <span className="block text-xs text-yellow-300/80 mt-1">
               {language === 'ar'
-                ? '(جرب كود التجربة: MEDFREE للتفعيل المجاني المباشر)'
-                : '(Try demo code: MEDFREE for instant trial pass)'}
+                ? '(جرب كود الترحيب: WELCOME100 للباقة الشاملة مجاناً · أو KASR50 لخصم 50% · أو MEDFREE)'
+                : '(Try promo code: WELCOME100 for 14-day free pro · KASR50 for 50% off · MEDFREE)'}
             </span>
           </p>
 
@@ -718,14 +795,14 @@ export default function PricingPage() {
               type="text"
               value={promoCodeInput}
               onChange={(e) => setPromoCodeInput(e.target.value)}
-              placeholder={language === 'ar' ? 'اكتب كود التفعيل هنا (مثلاً: MEDFREE)' : 'Enter promo code here (e.g. MEDFREE)'}
-              className="flex-1 py-3 px-4 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-400 text-sm font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-yellow-400"
+              placeholder={language === 'ar' ? 'اكتب كود التفعيل هنا (مثلاً: WELCOME100)' : 'Enter promo code here (e.g. WELCOME100)'}
+              className="flex-1 py-3 px-4 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-400 text-sm font-mono tracking-wider uppercase focus:outline-none focus:ring-2 focus:ring-yellow-400"
             />
             <button
               type="submit"
               className="py-3 px-6 rounded-xl font-bold text-sm bg-yellow-400 hover:bg-yellow-300 text-slate-950 transition-colors whitespace-nowrap shadow-md"
             >
-              {language === 'ar' ? 'تفعيل الكود ⚡' : 'Redeem Code ⚡'}
+              {language === 'ar' ? 'تطبيق الكود ⚡' : 'Apply Code ⚡'}
             </button>
           </form>
 
@@ -831,6 +908,42 @@ export default function PricingPage() {
                 </span>
                 <span className="text-xs font-bold text-slate-500 mx-1">{language === 'ar' ? 'ج.م' : 'EGP'}</span>
               </div>
+            </div>
+
+            {/* Promo Code Redemption Inside Modal */}
+            <div className="p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 mb-4">
+              <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5 flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-yellow-500" />
+                <span>{language === 'ar' ? '🎟️ هل لديك كود خصم أو تفعيل مجاني؟' : '🎟️ Have a Promo Code or Free Voucher?'}</span>
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={modalPromoCode}
+                  onChange={(e) => setModalPromoCode(e.target.value)}
+                  placeholder={language === 'ar' ? 'اكتب الكود (مثلاً: WELCOME100)' : 'Enter code (e.g. WELCOME100)'}
+                  className="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                />
+                <button
+                  type="button"
+                  onClick={handleModalRedeemCode}
+                  disabled={isRedeemingModal}
+                  className="py-2 px-3.5 rounded-xl text-xs font-bold bg-yellow-400 hover:bg-yellow-300 text-slate-950 transition-colors whitespace-nowrap shadow-sm disabled:opacity-50"
+                >
+                  {isRedeemingModal ? '...' : (language === 'ar' ? 'تطبيق الكود' : 'Apply')}
+                </button>
+              </div>
+              {modalPromoMessage && (
+                <div
+                  className={`mt-2 p-2 rounded-lg text-xs font-semibold ${
+                    modalPromoMessage.isError
+                      ? 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300'
+                      : 'bg-green-100 text-green-700 dark:bg-green-950/50 dark:text-green-300'
+                  }`}
+                >
+                  {modalPromoMessage.text}
+                </div>
+              )}
             </div>
 
             {/* Academic Transparency Alert Before Payment */}

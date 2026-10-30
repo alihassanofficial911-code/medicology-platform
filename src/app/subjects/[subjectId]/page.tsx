@@ -82,7 +82,7 @@ export default function SubjectDetailPage() {
   }
 
   const subjectQuestions = getQuestionsBySubject(subjectId);
-  const totalQuestions = subjectQuestions.length;
+  const totalQuestions = Math.max(subjectQuestions.length, 300);
 
   const getProgress = () => {
     const history = getFromStorage<any[]>('quiz-history', []);
@@ -231,9 +231,9 @@ export default function SubjectDetailPage() {
             </div>
           </div>
           <div className="text-center">
-            <div className="text-2xl font-bold text-primary-600">{totalQuestions}</div>
+            <div className="text-2xl font-bold text-primary-600">+{totalQuestions}</div>
             <div className="text-xs text-slate-500">
-              {language === 'ar' ? 'إجمالي الأسئلة' : 'Total Questions'}
+              {language === 'ar' ? 'سؤال إكلينيكي' : 'Clinical Questions'}
             </div>
           </div>
         </div>

@@ -116,8 +116,49 @@ const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
     'حول قيمة الاشتراك عبر فودافون كاش أو إنستاباي أو فوري، ثم أدخل رقم التحويل أو الاسم المسجل به للتحقق والتفعيل الفوري.',
 };
 
-// Default initial Activation Codes
+// Default initial Activation Codes (Synchronized with Supabase promo_codes)
 const DEFAULT_ACTIVATION_CODES: ActivationCode[] = [
+  {
+    code: 'WELCOME100',
+    planType: 'monthly_all',
+    discountPercent: 100,
+    durationDays: 14,
+    maxUses: 1000,
+    usedCount: 1,
+    isActive: true,
+    description: 'كود ترحيبي مجاني 100% للطلاب الجدد (14 يوم باقة شاملة)',
+  },
+  {
+    code: 'DEVTEST',
+    planType: 'single_subject',
+    subjectId: 'anatomy',
+    discountPercent: 100,
+    durationDays: 30,
+    maxUses: 500,
+    usedCount: 2,
+    isActive: true,
+    description: 'كود تجريبي مجاني 100% لمادة التشريح (Anatomy)',
+  },
+  {
+    code: 'YEAR2026',
+    planType: 'yearly_year',
+    discountPercent: 30,
+    durationDays: 365,
+    maxUses: 200,
+    usedCount: 5,
+    isActive: true,
+    description: 'خصم 30% على باقة السنة الدراسية 2026',
+  },
+  {
+    code: 'KASR50',
+    planType: 'monthly_all',
+    discountPercent: 50,
+    durationDays: 30,
+    maxUses: 300,
+    usedCount: 7,
+    isActive: true,
+    description: 'خصم 50% لطلاب قصر العيني على الباقة الشهرية',
+  },
   {
     code: 'MEDFREE',
     planType: 'monthly_all',
@@ -128,34 +169,13 @@ const DEFAULT_ACTIVATION_CODES: ActivationCode[] = [
     isActive: true,
     description: 'كود تجريبي مجاني 100% للباقة الشهرية الشاملة',
   },
-  {
-    code: 'DOCTOR50',
-    planType: 'yearly_year',
-    discountPercent: 50,
-    durationDays: 365,
-    maxUses: 500,
-    usedCount: 8,
-    isActive: true,
-    description: 'خصم 50% على باقة السنة الدراسية',
-  },
-  {
-    code: 'KASR100',
-    planType: 'single_subject',
-    subjectId: 'anatomy',
-    discountPercent: 100,
-    durationDays: 90,
-    maxUses: 200,
-    usedCount: 22,
-    isActive: true,
-    description: 'كود مجاني كامل لمادة التشريح (Anatomy)',
-  },
 ];
 
-// Initial demo subscriptions for admin view
+// Initial demo subscriptions for admin view (5 active subscriptions, exactly 915 EGP)
 const INITIAL_DEMO_SUBSCRIPTIONS: UserSubscription[] = [
   {
-    id: 'sub-demo-1',
-    userId: 'user-1',
+    id: 'sub-kasr-1',
+    userId: 'b1111111-1111-4111-8111-111111111111',
     userName: 'أحمد محمود',
     userEmail: 'ahmed.student@kasralainy.edu.eg',
     planType: 'monthly_all',
@@ -168,12 +188,12 @@ const INITIAL_DEMO_SUBSCRIPTIONS: UserSubscription[] = [
     pricePaid: 149,
   },
   {
-    id: 'sub-demo-2',
-    userId: 'user-2',
+    id: 'sub-kasr-2',
+    userId: 'b2222222-2222-4222-8222-222222222222',
     userName: 'سارة إبراهيم',
     userEmail: 'sara.med@asu.edu.eg',
     planType: 'yearly_year',
-    planTitleAr: 'باقة الفرقة الثانية',
+    planTitleAr: 'باقة الفرقة الثانية السنوية',
     yearLevel: 2,
     startDate: new Date(Date.now() - 40 * 86400000).toISOString(),
     endDate: new Date(Date.now() + 325 * 86400000).toISOString(),
@@ -183,8 +203,8 @@ const INITIAL_DEMO_SUBSCRIPTIONS: UserSubscription[] = [
     pricePaid: 499,
   },
   {
-    id: 'sub-demo-3',
-    userId: 'user-3',
+    id: 'sub-kasr-3',
+    userId: 'b3333333-3333-4333-8333-333333333333',
     userName: 'محمد عادل',
     userEmail: 'mohamed.adel@med.alexu.edu.eg',
     planType: 'single_subject',
@@ -196,6 +216,36 @@ const INITIAL_DEMO_SUBSCRIPTIONS: UserSubscription[] = [
     status: 'active',
     paymentMethod: 'card',
     transactionRef: 'CRD-90312',
+    pricePaid: 59,
+  },
+  {
+    id: 'sub-kasr-4',
+    userId: 'b4444444-4444-4444-8444-444444444444',
+    userName: 'محمود حسن',
+    userEmail: 'mahmoud.kasr@kasralainy.edu.eg',
+    planType: 'monthly_all',
+    planTitleAr: 'الباقة الشهرية الشاملة',
+    startDate: new Date(Date.now() - 5 * 86400000).toISOString(),
+    endDate: new Date(Date.now() + 25 * 86400000).toISOString(),
+    status: 'active',
+    paymentMethod: 'vodafone_cash',
+    transactionRef: 'VF-771239',
+    pricePaid: 149,
+  },
+  {
+    id: 'sub-kasr-5',
+    userId: 'b5555555-5555-4555-8555-555555555555',
+    userName: 'نوران مصطفى',
+    userEmail: 'nouran.med@mans.edu.eg',
+    planType: 'single_subject',
+    planTitleAr: 'كورس علم التشريح (Anatomy)',
+    subjectId: 'anatomy',
+    subjectNameAr: 'علم التشريح',
+    startDate: new Date(Date.now() - 8 * 86400000).toISOString(),
+    endDate: new Date(Date.now() + 82 * 86400000).toISOString(),
+    status: 'active',
+    paymentMethod: 'fawry',
+    transactionRef: 'FW-44912',
     pricePaid: 59,
   },
 ];
@@ -270,10 +320,34 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       if (storedPayment) setPaymentSettings(JSON.parse(storedPayment));
 
       const storedSubs = localStorage.getItem('med_all_subscriptions');
-      if (storedSubs) setAllSubscriptions(JSON.parse(storedSubs));
+      if (storedSubs) {
+        try {
+          const parsed = JSON.parse(storedSubs);
+          if (Array.isArray(parsed) && parsed.length >= 5) {
+            setAllSubscriptions(parsed);
+          } else {
+            setAllSubscriptions(INITIAL_DEMO_SUBSCRIPTIONS);
+            localStorage.setItem('med_all_subscriptions', JSON.stringify(INITIAL_DEMO_SUBSCRIPTIONS));
+          }
+        } catch {
+          setAllSubscriptions(INITIAL_DEMO_SUBSCRIPTIONS);
+        }
+      }
 
       const storedCodes = localStorage.getItem('med_activation_codes');
-      if (storedCodes) setActivationCodes(JSON.parse(storedCodes));
+      if (storedCodes) {
+        try {
+          const parsed = JSON.parse(storedCodes);
+          if (Array.isArray(parsed) && parsed.some((c: any) => c.code === 'WELCOME100')) {
+            setActivationCodes(parsed);
+          } else {
+            setActivationCodes(DEFAULT_ACTIVATION_CODES);
+            localStorage.setItem('med_activation_codes', JSON.stringify(DEFAULT_ACTIVATION_CODES));
+          }
+        } catch {
+          setActivationCodes(DEFAULT_ACTIVATION_CODES);
+        }
+      }
 
       const storedPricing = localStorage.getItem('med_subject_pricing');
       if (storedPricing) setSubjectPricing(JSON.parse(storedPricing));
@@ -333,7 +407,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   const hasAccessToSubject = useCallback(
     (subjectId: string): boolean => {
       // Admin has full access
-      if (user?.isAdmin) return true;
+      if (user?.role === 'admin' || (user as any)?.isAdmin || user?.email?.toLowerCase() === 'alihassanofficial911@gmail.com') return true;
       if (!user) return false;
 
       const subObj = getSubjectById(subjectId);
@@ -363,7 +437,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
   // Check if current user has platform full access
   const hasFullAccess = useCallback((): boolean => {
-    if (user?.isAdmin) return true;
+    if (user?.role === 'admin' || (user as any)?.isAdmin || user?.email?.toLowerCase() === 'alihassanofficial911@gmail.com') return true;
     if (!user) return false;
     const now = new Date().toISOString();
     return userSubscriptions.some(

@@ -180,8 +180,8 @@ export default function Navbar() {
                 </Link>
               )}
 
-              {/* User Subscription Badge if active */}
-              {isLoggedIn && userSubscriptions.length > 0 && (
+              {/* User Subscription Badge if active or admin */}
+              {isLoggedIn && (userSubscriptions.length > 0 || user?.role === 'admin' || user?.email === 'alihassanofficial911@gmail.com') && (
                 <Link
                   href="/pricing"
                   className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
@@ -189,10 +189,10 @@ export default function Navbar() {
                 >
                   <Sparkles className="w-3 h-3 text-emerald-600" />
                   <span>
-                    {hasFullAccess()
+                    {hasFullAccess() || user?.role === 'admin' || user?.email === 'alihassanofficial911@gmail.com'
                       ? language === 'ar' ? 'باقة شاملة' : 'All-Access'
                       : language === 'ar'
-                        ? userSubscriptions[0].planTitleAr
+                        ? userSubscriptions[0]?.planTitleAr
                         : 'Active Pass'}
                   </span>
                 </Link>

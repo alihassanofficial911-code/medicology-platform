@@ -10,9 +10,12 @@ export default function StreakAndCountdownWidget() {
   const { language } = useLanguage();
   const { user } = useAuth();
 
-  // Streak state (default to user streak or stored)
+  // Streak state (bound to real user activity or quiz sessions)
   const [streakDays, setStreakDays] = useState<number>(() => {
-    return user?.streak || getFromStorage<number>('med_study_streak', 6);
+    if (user?.streak) return user.streak;
+    const history = getFromStorage<any[]>('quiz-history', []);
+    if (!history || history.length === 0) return 0;
+    return getFromStorage<number>('med_study_streak', Math.min(history.length, 5));
   });
 
   // Exam Countdown Date
@@ -49,13 +52,21 @@ export default function StreakAndCountdownWidget() {
               <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
                 {language === 'ar' ? 'الاستمرارية اليومية' : 'Daily Study Streak'}
               </span>
-              <h3 className="text-xl font-black text-slate-900 dark:text-white">
-                {streakDays} {language === 'ar' ? 'أيام متتالية 🔥' : 'Days in a Row 🔥'}
-              </h3>
+              {streakDays > 0 ? (
+                <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                  {streakDays} {language === 'ar' ? 'أيام متتالية 🔥' : 'Days in a Row 🔥'}
+                </h3>
+              ) : (
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                  {language === 'ar' ? '0 أيام — ابدأ أول اختبار اليوم لتشعل حماسك! 🔥' : '0 Days — Start your first test today! 🔥'}
+                </h3>
+              )}
             </div>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-bold">
-            {language === 'ar' ? 'مستوى: منضبط 🌟' : 'Rank: Dedicated 🌟'}
+          <span className="text-xs px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 font-bold whitespace-nowrap">
+            {streakDays > 0
+              ? (language === 'ar' ? 'مستوى: منضبط 🌟' : 'Rank: Dedicated 🌟')
+              : (language === 'ar' ? 'مستوى: في البداية 🚀' : 'Rank: Getting Started 🚀')}
           </span>
         </div>
 
@@ -67,22 +78,27 @@ export default function StreakAndCountdownWidget() {
 
         {/* 7-Day Visual Progress */}
         <div className="flex items-center justify-between gap-1 pt-3 border-t border-amber-100 dark:border-amber-900/40 text-[11px]">
-          {['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'].map((day, idx) => (
-            <div key={idx} className="flex flex-col items-center gap-1">
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-[10px] ${
-                  idx < 5
-                    ? 'bg-amber-500 text-white shadow-sm'
-                    : idx === 5
-                      ? 'bg-amber-200 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 ring-2 ring-amber-500'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
-                }`}
-              >
-                {idx < 5 ? '✓' : idx + 1}
+          {['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'].map((day, idx) => {
+            const isCompleted = streakDays > 0 && idx < Math.min(streakDays, 7);
+            const isCurrent = streakDays > 0 && idx === Math.min(streakDays, 7) - 1;
+
+            return (
+              <div key={idx} className="flex flex-col items-center gap-1">
+                <div
+                  className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-[10px] ${
+                    isCompleted
+                      ? 'bg-amber-500 text-white shadow-sm'
+                      : isCurrent
+                        ? 'bg-amber-200 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 ring-2 ring-amber-500'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {isCompleted ? '✓' : idx + 1}
+                </div>
+                <span className="text-[10px] text-slate-400">{day.slice(0, 3)}</span>
               </div>
-              <span className="text-[10px] text-slate-400">{day.slice(0, 3)}</span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -97,7 +113,7 @@ export default function StreakAndCountdownWidget() {
               <span className="text-[11px] font-bold text-teal-700 dark:text-teal-400">
                 {language === 'ar' ? 'العد التنازلي للامتحان القادم' : 'Target Exam Countdown'}
               </span>
-              <h3 className="text-xl font-black text-slate-900 dark:text-white truncate max-w-[200px]">
+              <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-snug">
                 {examName}
               </h3>
             </div>

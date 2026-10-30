@@ -238,16 +238,12 @@ export default function FlashcardsPage() {
 
   const handleNext = () => {
     setIsFlipped(false);
-    setTimeout(() => {
-      setCurrentIndex((prev) => (prev + 1) % filteredCards.length);
-    }, 150);
+    setCurrentIndex((prev) => (prev + 1) % filteredCards.length);
   };
 
   const handlePrevious = () => {
     setIsFlipped(false);
-    setTimeout(() => {
-      setCurrentIndex((prev) => (prev - 1 + filteredCards.length) % filteredCards.length);
-    }, 150);
+    setCurrentIndex((prev) => (prev - 1 + filteredCards.length) % filteredCards.length);
   };
 
   const handleShuffle = () => {
@@ -342,7 +338,10 @@ export default function FlashcardsPage() {
         {/* Filter Pills */}
         <div className="flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto pb-2 mb-6">
           <button
-            onClick={() => setSelectedSubject('all')}
+            onClick={() => {
+              setIsFlipped(false);
+              setSelectedSubject('all');
+            }}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
               selectedSubject === 'all'
                 ? 'bg-purple-600 text-white shadow-sm'
@@ -356,7 +355,10 @@ export default function FlashcardsPage() {
             return (
               <button
                 key={subId}
-                onClick={() => setSelectedSubject(subId)}
+                onClick={() => {
+                  setIsFlipped(false);
+                  setSelectedSubject(subId);
+                }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   selectedSubject === subId
                     ? 'bg-purple-600 text-white shadow-sm'
@@ -444,8 +446,8 @@ export default function FlashcardsPage() {
             </div>
 
             {/* BACK FACE (Educational Objective + Mnemonic) */}
-            <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 rounded-3xl bg-gradient-to-br from-purple-50/90 via-white to-emerald-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/20 p-6 sm:p-8 flex flex-col justify-between border-2 border-purple-500/40">
-              <div className="overflow-y-auto pr-1">
+            <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 rounded-3xl bg-gradient-to-br from-purple-50/90 via-white to-emerald-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/20 p-6 sm:p-8 flex flex-col justify-start border-2 border-purple-500/40">
+              <div className="overflow-y-auto max-h-full py-2 pr-1 w-full flex-1">
                 <div className="flex items-center justify-between mb-4">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                     <CheckCircle2 className="w-3 h-3" />
@@ -491,7 +493,7 @@ export default function FlashcardsPage() {
                 )}
               </div>
 
-              <div className="pt-3 border-t border-purple-200/60 dark:border-slate-800 flex items-center justify-between text-xs text-slate-400">
+              <div className="mt-auto pt-3 border-t border-purple-200/60 dark:border-slate-800 flex items-center justify-between text-xs text-slate-400">
                 <span className="flex items-center gap-1 text-purple-600 dark:text-purple-400 font-bold">
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>{language === 'ar' ? 'انقر للعودة للسؤال' : 'Click to flip back'}</span>
