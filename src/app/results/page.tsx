@@ -23,6 +23,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { getQuestionById } from '@/lib/sample-data';
 import { subjects } from '@/lib/data/subjects';
+import ConfettiCelebration from '@/components/ui/ConfettiCelebration';
 import {
   formatTime,
   getScoreColor,
@@ -43,6 +44,7 @@ export default function ResultsPage() {
   const [expandedQuestion, setExpandedQuestion] = useState<number | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
+  const [animatedScore, setAnimatedScore] = useState(0);
 
   const handleChallengeFriend = () => {
     if (!results || !results.questionResults.length || !session) return;
@@ -68,10 +70,32 @@ export default function ResultsPage() {
   useEffect(() => {
     if (!results || !session) {
       router.push('/quiz');
-    } else if (results.score >= 80) {
-      setShowCelebration(true);
-      setTimeout(() => setShowCelebration(false), 3000);
+      return;
     }
+
+    if (results.score >= 60) {
+      setShowCelebration(true);
+    }
+
+    // Smooth count-up physics animation from 0% to results.score% over 1200ms
+    const target = results.score;
+    const duration = 1200;
+    const startTime = performance.now();
+
+    const updateScore = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      // easeOutCubic curve
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedScore(Math.round(eased * target));
+
+      if (progress < 1) {
+        requestAnimationFrame(updateScore);
+      }
+    };
+
+    const frameId = requestAnimationFrame(updateScore);
+    return () => cancelAnimationFrame(frameId);
   }, [results, session, router]);
 
   if (!results || !session) return null;
@@ -154,11 +178,9 @@ export default function ResultsPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
-      {/* Celebration */}
-      {showCelebration && (
-        <div className="fixed inset-0 pointer-events-none z-50 flex items-center justify-center">
-          <div className="text-8xl animate-bounce">🎉</div>
-        </div>
+      {/* Celebration Canvas Confetti */}
+      {showCelebration && results.score >= 60 && (
+        <ConfettiCelebration durationMs={3500} particleCount={85} />
       )}
 
       {/* Score Header */}
@@ -169,12 +191,12 @@ export default function ResultsPage() {
               className="text-slate-200 dark:text-slate-700" />
             <circle cx="60" cy="60" r="50" fill="none" strokeWidth="8" strokeLinecap="round"
               className={scoreColor.replace('text-', 'stroke-')}
-              strokeDasharray={`${results.score * 3.14} ${314 - results.score * 3.14}`}
-              style={{ transition: 'stroke-dasharray 1s ease-out' }}
+              strokeDasharray={`${animatedScore * 3.14} ${314 - animatedScore * 3.14}`}
+              style={{ transition: 'stroke-dasharray 0.05s linear' }}
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className={`text-3xl font-extrabold ${scoreColor}`}>{results.score}%</span>
+            <span className={`text-3xl font-extrabold ${scoreColor}`}>{animatedScore}%</span>
           </div>
         </div>
 

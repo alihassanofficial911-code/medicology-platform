@@ -32,6 +32,7 @@ import ReportQuestionModal from '@/components/quiz/ReportQuestionModal';
 import QuestionNoteWidget from '@/components/quiz/QuestionNoteWidget';
 import LabValuesModal from '@/components/quiz/LabValuesModal';
 import { recordQuestionAttempt } from '@/lib/spaced-repetition';
+import { OptionSparkleBurst } from '@/components/ui/ConfettiCelebration';
 
 // Deterministic UWorld-style realistic peer choice percentages (65%-86% for correct answer, total exactly 100%)
 function getPeerPercentages(questionId: string, correctIndex: number, optionsCount: number): number[] {
@@ -945,9 +946,15 @@ export default function QuizSessionPage() {
                     getOptionClass(idx),
                     'relative overflow-hidden flex items-center justify-between gap-3 cursor-pointer select-none transition-all duration-200',
                     draftAnswer === idx && !isRevealed && 'scale-[1.01] shadow-md',
-                    isEliminated && 'opacity-50 grayscale bg-slate-100/60 dark:bg-slate-800/40 border-dashed'
+                    isEliminated && 'opacity-50 grayscale bg-slate-100/60 dark:bg-slate-800/40 border-dashed',
+                    isRevealed && idx === actualCorrectIndex && 'animate-success-pop ring-4 ring-emerald-500/30',
+                    isRevealed && currentAnswer === idx && currentAnswer !== actualCorrectIndex && 'animate-error-shake ring-4 ring-red-500/30'
                   )}
                 >
+                  {/* Confetti sparkle badge on student's correct answer */}
+                  {isRevealed && idx === actualCorrectIndex && currentAnswer === idx && (
+                    <OptionSparkleBurst />
+                  )}
                   {/* UWorld Peer Choice Progress Fill in Background */}
                   {isRevealed && peerPcts.length > idx && (
                     <div

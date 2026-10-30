@@ -277,9 +277,171 @@ body {
   }
 }
 
+/* Floating ambient slow animation (8s cycle) */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(24px, -28px) scale(1.08);
+  }
+  66% {
+    transform: translate(-18px, 20px) scale(0.94);
+  }
+}
+
+@keyframes floatSlowReverse {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(-28px, 22px) scale(0.93);
+  }
+  66% {
+    transform: translate(20px, -24px) scale(1.07);
+  }
+}
+
+/* Shimmer Sweep Effect */
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  40%, 100% {
+    transform: translateX(250%) skewX(-20deg);
+  }
+}
+
+/* Success Pop (Quiz option confirmation) */
+@keyframes successPop {
+  0% {
+    transform: scale(0.96);
+  }
+  45% {
+    transform: scale(1.035);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Error Shake (Quiz wrong option) */
+@keyframes errorShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+/* Tab Switch Wave In */
+@keyframes waveIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Confetti particle fall */
+@keyframes confettiFall {
+  0% {
+    opacity: 1;
+    transform: translateY(-20px) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(160px) rotate(360deg) scale(0.6);
+  }
+}
+
+/* Reveal Spring for Scroll-Triggered sections */
+@keyframes springReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* Utility classes */
 .animate-page-enter {
   animation: pageEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-float-slow {
+  animation: floatSlow 8s ease-in-out infinite;
+}
+
+.animate-float-slow-reverse {
+  animation: floatSlowReverse 10s ease-in-out infinite;
+}
+
+.animate-shimmer-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-shimmer-sweep::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 100%
+  );
+  transform: translateX(-150%) skewX(-20deg);
+  animation: shimmerSweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.animate-success-pop {
+  animation: successPop 420ms cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+}
+
+.animate-error-shake {
+  animation: errorShake 400ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-wave-in {
+  animation: waveIn 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-spring-reveal {
+  animation: springReveal 550ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Rich Interactive Card Micro-interactions */
+.card-interactive {
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 300ms ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: 0 20px 30px -10px rgba(13, 148, 136, 0.18), 0 10px 15px -5px rgba(0, 0, 0, 0.06);
 }
 
 .animate-question-switch {
@@ -337,10 +499,21 @@ body {
   .animate-stagger,
   .animate-pulse-subtle,
   .animate-fade-in-up,
-  .question-enter {
+  .question-enter,
+  .animate-float-slow,
+  .animate-float-slow-reverse,
+  .animate-success-pop,
+  .animate-error-shake,
+  .animate-wave-in,
+  .animate-spring-reveal {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  .card-interactive {
+    transform: none !important;
+    transition: none !important;
   }
 
   .peer-bar-fill {

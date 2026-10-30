@@ -374,8 +374,11 @@ export default function VideosHubPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredVideos.map((vid) => {
+            <div
+              key={`${selectedYear}-${selectedSubject}`}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+            >
+              {filteredVideos.map((vid, idx) => {
                 const sub = subjectMap.get(vid.subjectId);
                 const isSubscribedToSub = hasFullAccess() || hasAccessToSubject(vid.subjectId);
                 const isAccessible = vid.isFreePreview || isSubscribedToSub;
@@ -383,7 +386,8 @@ export default function VideosHubPage() {
                 return (
                   <div
                     key={vid.id}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-primary-400 dark:hover:border-primary-600 transition-all flex flex-col justify-between overflow-hidden group"
+                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-primary-400 dark:hover:border-primary-600 hover:-translate-y-1.5 transition-all flex flex-col justify-between overflow-hidden group animate-wave-in card-interactive"
+                    style={{ animationDelay: `${idx * 60}ms` }}
                   >
                     <div>
                       {/* Top Thumbnail Header */}

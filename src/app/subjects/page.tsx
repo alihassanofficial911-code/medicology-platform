@@ -7,6 +7,7 @@ import { Search } from 'lucide-react';
 import { years } from '@/lib/sample-data';
 import { getFromStorage } from '@/lib/utils';
 import ProgressBar from '@/components/ui/ProgressBar';
+import ScrollReveal from '@/components/ui/ScrollReveal';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -113,7 +114,10 @@ function SubjectsContent() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div
+          key={selectedYear ?? 'all'}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+        >
           {filteredSubjects.map((subject, idx) => {
             const qCount = questions.filter((q) => q.subjectId === subject.id).length || 300;
             const isSubscribed = hasAccessToSubject(subject.id);
@@ -121,13 +125,15 @@ function SubjectsContent() {
             return (
               <div
                 key={subject.id}
-                className="card-hover p-0 overflow-hidden animate-stagger"
+                className="card-hover card-interactive group p-0 overflow-hidden animate-wave-in"
                 style={{ animationDelay: `${idx * 60}ms` }}
               >
                 <div className={`h-2 ${subject.color}`} />
                 <div className="p-6">
                   <div className="flex items-start gap-3 mb-4">
-                    <span className="text-4xl">{subject.icon}</span>
+                    <span className="text-4xl transform group-hover:scale-125 group-hover:-rotate-6 transition-transform duration-300 inline-block">
+                      {subject.icon}
+                    </span>
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <h3 className="font-bold text-lg">

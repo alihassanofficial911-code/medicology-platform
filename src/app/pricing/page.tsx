@@ -26,6 +26,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { subjects, years } from '@/lib/sample-data';
 import { SubscriptionPlanType, YearLevel } from '@/lib/types';
+import ScrollReveal from '@/components/ui/ScrollReveal';
 
 function QueryParamsSync({
   onSelectYear,
@@ -372,11 +373,12 @@ export default function PricingPage() {
       </div>
 
       {/* Main 3 Pricing Cards */}
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch mb-16">
-        {/* ======================================================= */}
-        {/* Plan 1: Single Subject (اشتراك مادة واحدة) */}
-        {/* ======================================================= */}
-        <div className="card p-6 sm:p-8 flex flex-col justify-between border-2 border-slate-200 dark:border-slate-800 hover:border-primary-400 dark:hover:border-primary-600 transition-all rounded-3xl relative">
+      <ScrollReveal>
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch mb-16">
+          {/* ======================================================= */}
+          {/* Plan 1: Single Subject (اشتراك مادة واحدة) */}
+          {/* ======================================================= */}
+          <div className="card card-interactive p-6 sm:p-8 flex flex-col justify-between border-2 border-slate-200 dark:border-slate-800 hover:border-primary-400 dark:hover:border-primary-600 hover:shadow-xl hover:-translate-y-2 transition-all rounded-3xl relative">
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
@@ -490,7 +492,7 @@ export default function PricingPage() {
         {/* ======================================================= */}
         {/* Plan 2: All-Access Monthly (الباقة الشهرية الشاملة - الأكثر طلباً) */}
         {/* ======================================================= */}
-        <div className="card p-6 sm:p-8 flex flex-col justify-between border-2 border-primary-500 shadow-xl relative rounded-3xl bg-gradient-to-b from-primary-50/40 via-white to-white dark:from-primary-950/30 dark:via-slate-900 dark:to-slate-900 transform lg:-translate-y-2">
+        <div className="card card-interactive p-6 sm:p-8 flex flex-col justify-between border-2 border-primary-500 shadow-xl relative rounded-3xl bg-gradient-to-b from-primary-50/40 via-white to-white dark:from-primary-950/30 dark:via-slate-900 dark:to-slate-900 transform hover:shadow-2xl hover:shadow-primary-500/20 hover:-translate-y-3 transition-all duration-300">
           {/* Top Badge */}
           <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-primary-600 to-teal-500 text-white font-black text-xs px-4 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 whitespace-nowrap">
             <Sparkles className="w-3.5 h-3.5" />
@@ -563,7 +565,7 @@ export default function PricingPage() {
         {/* ======================================================= */}
         {/* Plan 3: Full Academic Year (اشتراك العام الدراسي كامل) */}
         {/* ======================================================= */}
-        <div className="card p-6 sm:p-8 flex flex-col justify-between border-2 border-slate-200 dark:border-slate-800 hover:border-teal-400 dark:hover:border-teal-600 transition-all rounded-3xl relative">
+        <div className="card card-interactive p-6 sm:p-8 flex flex-col justify-between border-2 border-slate-200 dark:border-slate-800 hover:border-teal-400 dark:hover:border-teal-600 hover:shadow-xl hover:-translate-y-2 transition-all rounded-3xl relative">
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300">
@@ -655,6 +657,7 @@ export default function PricingPage() {
           </button>
         </div>
       </div>
+      </ScrollReveal>
 
       {/* ======================================================= */}
       {/* Side-by-Side Plan Comparison Table */}
