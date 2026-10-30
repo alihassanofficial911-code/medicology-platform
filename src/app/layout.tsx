@@ -33,6 +33,16 @@ export const metadata: Metadata = {
   title: 'بنك أسئلة الطب | Med Question Bank Egypt',
   description:
     'المنصة الطبية الذكية لطلاب كليات الطب البشري في مصر. 16 مادة شاملة وأكثر من 4,800 حالة إكلينيكية مع شرح تفصيلي وتتبع مستمر للأداء.',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'بنك أسئلة الطب',
+  },
+  icons: {
+    icon: '/icons/icon-192.svg',
+    apple: '/icons/icon-192.svg',
+  },
   keywords: ['طب', 'أسئلة طبية', 'بنك أسئلة الطب', 'امتحانات طب مصر', 'MCQ', 'USMLE', 'EMLE', 'أسئلة تدريبية طبية'],
   authors: [{ name: 'بنك أسئلة الطب' }],
   openGraph: {
@@ -75,6 +85,11 @@ export default function RootLayout({
       <head>
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#0d9488" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-title" content="بنك أسئلة الطب" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <link rel="apple-touch-icon" href="/icons/icon-192.svg" />
         {/* Schema.org Structured Data */}
         <script
           type="application/ld+json"

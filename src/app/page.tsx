@@ -28,6 +28,7 @@ import AcademicTrustSection from '@/components/home/AcademicTrustSection';
 import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 import ScrollReveal from '@/components/ui/ScrollReveal';
 import { OptionSparkleBurst } from '@/components/ui/ConfettiCelebration';
+import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
 
 export const dynamic = 'force-dynamic';
 
@@ -755,6 +756,13 @@ export default function HomePage() {
 
       {/* Academic Sources & Peer Review */}
       <AcademicTrustSection />
+
+      {/* 📲 Install Mobile App Dedicated Section (Android & iOS) */}
+      <section className="max-w-5xl mx-auto px-4 py-8">
+        <ScrollReveal>
+          <InstallAppPrompt variant="card" />
+        </ScrollReveal>
+      </section>
 
       {/* Student Testimonials */}
       <TestimonialsSection />
