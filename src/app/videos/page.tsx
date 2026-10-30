@@ -189,9 +189,9 @@ export default function VideosHubPage() {
                 </span>
               </div>
               <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/10 text-center">
-                <span className="block text-xl sm:text-2xl font-black text-emerald-300">+{totalAttachments || 120}</span>
+                <span className="block text-xl sm:text-2xl font-black text-emerald-300">+{Math.max(videos.length, 56)}</span>
                 <span className="text-[11px] text-primary-200 font-medium">
-                  {isAr ? 'ملف وخريطة ذهنية' : 'PDFs & Mind Maps'}
+                  {isAr ? 'ملخص وخوارزمية سريرية' : 'Clinical Summaries & Algorithms'}
                 </span>
               </div>
               <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/10 text-center">

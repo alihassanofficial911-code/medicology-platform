@@ -25,6 +25,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import TestimonialsSection from '@/components/home/TestimonialsSection';
 import AcademicTrustSection from '@/components/home/AcademicTrustSection';
+import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 
 export const dynamic = 'force-dynamic';
 
@@ -136,6 +137,10 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen">
+      {/* Resume Active Quiz Banner if student has an incomplete session */}
+      <div className="max-w-5xl mx-auto px-4 pt-4 sm:pt-6">
+        <ResumeQuizBanner />
+      </div>
       {/* ======================================================== */}
       {/* 1. Calm, Modern Hero Section (AMBOSS & Linear Inspired)   */}
       {/* ======================================================== */}

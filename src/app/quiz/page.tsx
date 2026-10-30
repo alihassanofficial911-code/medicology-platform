@@ -8,6 +8,7 @@ import { useQuiz } from '@/context/QuizContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 
 function QuizSetupForm() {
   const searchParams = useSearchParams();
@@ -211,6 +212,9 @@ function QuizSetupForm() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
+      {/* Resume Incomplete Active Quiz Banner */}
+      <ResumeQuizBanner className="mb-6" />
+
       {/* Friend Challenge Card */}
       {challengeQuestionIds.length > 0 && (
         <div className="card p-6 mb-8 border-2 border-amber-500 bg-gradient-to-br from-amber-500/10 via-purple-500/10 to-teal-500/10 dark:from-amber-950/40 dark:via-purple-950/30 dark:to-teal-950/30 shadow-xl rounded-2xl animate-fade-in-up">

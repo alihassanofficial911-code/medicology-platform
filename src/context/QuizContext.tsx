@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { QuizSession, QuizResult, QuestionResult, QuizMode, Difficulty, Question } from '@/lib/types';
 import { generateId, shuffleArray, getFromStorage, saveToStorage } from '@/lib/utils';
 import { useContent } from './ContentContext';
@@ -15,11 +15,22 @@ interface QuizConfig {
   timeLimit?: number; // minutes
 }
 
+export interface ActiveSessionSummary {
+  subjectId: string;
+  subjectNameAr: string;
+  totalQuestions: number;
+  currentIndex: number;
+  answeredCount: number;
+  mode: QuizMode;
+}
+
 interface QuizContextType {
   session: QuizSession | null;
   currentQuestionIndex: number;
   timeRemaining: number;
   isFinished: boolean;
+  activeSessionSummary: ActiveSessionSummary | null;
+  clearActiveSession: () => void;
   startQuiz: (config: QuizConfig, questionsOverride?: Question[]) => boolean;
   updateQuestionAnswer: (questionIndex: number, answerData: {
     correctAnswer: number;
@@ -50,6 +61,50 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
   const [isFinished, setIsFinished] = useState(false);
   const [quizQuestions, setQuizQuestions] = useState<Question[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Load active uncompleted session from localStorage on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('med_active_quiz_session');
+      if (saved) {
+        const data = JSON.parse(saved);
+        if (
+          data?.session &&
+          !data.session.completed &&
+          Array.isArray(data.quizQuestions) &&
+          data.quizQuestions.length > 0
+        ) {
+          setSession(data.session);
+          setQuizQuestions(data.quizQuestions);
+          setCurrentQuestionIndex(data.currentQuestionIndex || 0);
+          setTimeRemaining(data.timeRemaining || 0);
+        }
+      }
+    } catch (e) {
+      console.warn('Error restoring quiz session:', e);
+    }
+  }, []);
+
+  // Persist active session changes to localStorage
+  useEffect(() => {
+    if (session && !session.completed && !isFinished && quizQuestions.length > 0) {
+      try {
+        localStorage.setItem(
+          'med_active_quiz_session',
+          JSON.stringify({
+            session,
+            quizQuestions,
+            currentQuestionIndex,
+            timeRemaining,
+          })
+        );
+      } catch (e) {}
+    } else if (session?.completed || isFinished) {
+      try {
+        localStorage.removeItem('med_active_quiz_session');
+      } catch (e) {}
+    }
+  }, [session, quizQuestions, currentQuestionIndex, timeRemaining, isFinished]);
 
   // Timer effect for exam mode
   useEffect(() => {
@@ -294,12 +349,34 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
 
   const resetQuiz = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
+    try {
+      localStorage.removeItem('med_active_quiz_session');
+    } catch (e) {}
     setSession(null);
     setQuizQuestions([]);
     setCurrentQuestionIndex(0);
     setTimeRemaining(0);
     setIsFinished(false);
   }, []);
+
+  const clearActiveSession = useCallback(() => {
+    resetQuiz();
+  }, [resetQuiz]);
+
+  const activeSessionSummary = useMemo<ActiveSessionSummary | null>(() => {
+    if (!session || session.completed || isFinished || quizQuestions.length === 0) {
+      return null;
+    }
+    const answeredCount = session.answers.filter((a) => a !== null).length;
+    return {
+      subjectId: session.subjectId,
+      subjectNameAr: session.subjectNameAr || session.subjectId,
+      totalQuestions: quizQuestions.length,
+      currentIndex: Math.min(currentQuestionIndex + 1, quizQuestions.length),
+      answeredCount,
+      mode: session.mode,
+    };
+  }, [session, isFinished, quizQuestions.length, currentQuestionIndex]);
 
   return (
     <QuizContext.Provider
@@ -308,6 +385,8 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
         currentQuestionIndex,
         timeRemaining,
         isFinished,
+        activeSessionSummary,
+        clearActiveSession,
         startQuiz,
         updateQuestionAnswer,
         answerQuestion,

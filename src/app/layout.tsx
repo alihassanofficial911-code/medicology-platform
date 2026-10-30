@@ -11,6 +11,7 @@ import { LanguageProvider } from '@/context/LanguageContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import RouteProgressBar from '@/components/layout/RouteProgressBar';
+import MobileBottomNav from '@/components/layout/MobileBottomNav';
 
 const cairo = Cairo({
   subsets: ['arabic', 'latin'],
@@ -27,17 +28,24 @@ const tajawal = Tajawal({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://med-question-bank.vercel.app'),
   title: 'بنك أسئلة الطب | Med Question Bank Egypt',
   description:
-    'بنك أسئلة تدريبية لطلاب كليات الطب البشري في مصر. 16 مادة شاملة وأكثر من 4,800 سؤال تدريبي مع تتبع مستمر للأداء.',
-  keywords: ['طب', 'أسئلة طبية', 'بنك أسئلة الطب', 'امتحانات طب مصر', 'MCQ', 'أسئلة تدريبية طبية'],
+    'المنصة الطبية الذكية لطلاب كليات الطب البشري في مصر. 16 مادة شاملة وأكثر من 4,800 حالة إكلينيكية مع شرح تفصيلي وتتبع مستمر للأداء.',
+  keywords: ['طب', 'أسئلة طبية', 'بنك أسئلة الطب', 'امتحانات طب مصر', 'MCQ', 'USMLE', 'EMLE', 'أسئلة تدريبية طبية'],
   authors: [{ name: 'بنك أسئلة الطب' }],
   openGraph: {
-    title: 'بنك أسئلة الطب | Med Question Bank',
-    description: 'بنك أسئلة تدريبية لطلاب كليات الطب في مصر مع تتبع مستمر للأداء وسجل الأخطاء.',
+    title: 'بنك أسئلة الطب | المنصة الطبية الذكية',
+    description: '+4,800 حالة إكلينيكية • 16 مادة طبية • شروحات تفاعلية وتدريب لامتحانات USMLE & EMLE في مصر.',
+    url: 'https://med-question-bank.vercel.app',
     type: 'website',
     locale: 'ar_EG',
     siteName: 'بنك أسئلة الطب',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'بنك أسئلة الطب | المنصة الطبية الذكية',
+    description: '+4,800 حالة إكلينيكية • 16 مادة طبية • شروحات تفاعلية وتدريب لامتحانات USMLE & EMLE في مصر.',
   },
 };
 
@@ -128,8 +136,9 @@ export default function RootLayout({
                     <div className="flex flex-col min-h-screen">
                       <RouteProgressBar />
                       <Navbar />
-                      <main className="flex-1">{children}</main>
+                      <main className="flex-1 pb-20 md:pb-0">{children}</main>
                       <Footer />
+                      <MobileBottomNav />
                     </div>
                   </QuizProvider>
                 </ContentProvider>
