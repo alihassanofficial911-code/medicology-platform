@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { Cairo, Tajawal } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
@@ -14,20 +13,6 @@ import RouteProgressBar from '@/components/layout/RouteProgressBar';
 import MobileBottomNav from '@/components/layout/MobileBottomNav';
 import FloatingSupportButton from '@/components/layout/FloatingSupportButton';
 import MedicalIntroSplash from '@/components/layout/MedicalIntroSplash';
-
-const cairo = Cairo({
-  subsets: ['arabic', 'latin'],
-  display: 'swap',
-  variable: '--font-cairo',
-  weight: ['400', '500', '600', '700', '800', '900'],
-});
-
-const tajawal = Tajawal({
-  subsets: ['arabic', 'latin'],
-  display: 'swap',
-  variable: '--font-tajawal',
-  weight: ['400', '500', '700'],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://med-question-bank.vercel.app'),
@@ -82,8 +67,14 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable} ${tajawal.variable} font-sans`} suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className="font-sans" suppressHydrationWarning>
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap"
+          rel="stylesheet"
+        />
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#0d9488" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
