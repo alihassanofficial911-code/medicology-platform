@@ -132,33 +132,33 @@ export default function FloatingSupportButton() {
       {/* Floating Container: Positioned above mobile bottom nav on mobile, bottom left on desktop */}
       <div
         ref={menuRef}
-        className="fixed bottom-20 md:bottom-6 left-5 z-40 print:hidden select-none"
+        className="fixed bottom-20 md:bottom-6 left-3 md:left-5 z-40 print:hidden select-none"
         dir={language === 'ar' ? 'rtl' : 'ltr'}
       >
-        {/* Main Floating Trigger Button */}
+        {/* Main Floating Trigger Button: Compact and clean on mobile (w-11 h-11), full size on desktop */}
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="group relative flex items-center justify-center w-12 h-12 md:w-14 md:h-14 rounded-full bg-gradient-to-br from-teal-500 via-emerald-600 to-teal-700 text-white shadow-xl shadow-teal-600/30 hover:scale-105 active:scale-95 transition-all focus:outline-none cursor-pointer"
+          className="group relative flex items-center justify-center w-11 h-11 md:w-14 md:h-14 rounded-full bg-gradient-to-br from-teal-500 via-emerald-600 to-teal-700 text-white shadow-md md:shadow-xl shadow-teal-600/20 md:shadow-teal-600/30 hover:scale-105 active:scale-95 transition-all focus:outline-none cursor-pointer"
           aria-label={language === 'ar' ? 'المساعدة والدعم' : 'Help & Support'}
           title={language === 'ar' ? 'مركز المساعدة والدعم السريع' : 'Support & Shortcuts'}
         >
-          {/* Subtle pulse ring */}
+          {/* Subtle pulse ring only on desktop (hidden on mobile to prevent covering stats numbers) */}
           {!isOpen && (
-            <span className="absolute -inset-0.5 rounded-full bg-teal-400 opacity-40 animate-ping pointer-events-none" />
+            <span className="hidden md:block absolute -inset-0.5 rounded-full bg-teal-400 opacity-40 animate-ping pointer-events-none" />
           )}
 
           {isOpen ? (
-            <X className="w-6 h-6 transition-transform rotate-90 duration-200" />
+            <X className="w-5 h-5 md:w-6 md:h-6 transition-transform rotate-90 duration-200" />
           ) : (
-            <MessageCircle className="w-6 h-6 transition-transform group-hover:scale-110" />
+            <MessageCircle className="w-5 h-5 md:w-6 md:h-6 transition-transform group-hover:scale-110" />
           )}
         </button>
 
         {/* Support Options Popup Menu */}
         {isOpen && (
           <div
-            className="absolute bottom-16 left-0 w-72 sm:w-80 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-2xl p-4 animate-scale-up space-y-2.5 origin-bottom-left"
+            className="absolute bottom-13 md:bottom-16 left-0 w-72 sm:w-80 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-2xl p-3.5 sm:p-4 animate-scale-up space-y-2.5 origin-bottom-left"
           >
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2 mb-1">
               <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-200">

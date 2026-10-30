@@ -152,9 +152,9 @@ export default function HomePage() {
         <div className="w-72 h-72 sm:w-96 sm:h-96 rounded-full bg-teal-400/20 blur-3xl absolute -top-12 -right-12 pointer-events-none animate-float-slow" />
         <div className="w-64 h-64 sm:w-80 sm:h-80 rounded-full bg-emerald-400/15 blur-3xl absolute -bottom-16 -left-16 pointer-events-none animate-float-slow-reverse" />
 
-        <div className="relative max-w-5xl mx-auto px-4 py-16 sm:py-20 md:py-24 text-center">
+        <div className="relative max-w-5xl mx-auto px-4 pt-6 pb-8 md:py-16 text-center">
           {/* Subtle Top Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/70 text-teal-800 dark:text-teal-300 text-xs font-bold mb-6 shadow-sm animate-shimmer-sweep">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/70 text-teal-800 dark:text-teal-300 text-xs font-bold mb-4 sm:mb-6 shadow-sm animate-shimmer-sweep">
             <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
             <span>
               {language === 'ar'
@@ -164,31 +164,31 @@ export default function HomePage() {
           </div>
 
           {/* Main H1 Title */}
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black mb-5 text-slate-900 dark:text-white tracking-tight leading-[1.18]">
+          <h1 className="text-2xl sm:text-4xl md:text-6xl font-black mb-3.5 sm:mb-5 text-slate-900 dark:text-white tracking-tight leading-[1.2]">
             {language === 'ar'
               ? 'ذاكر بذكاء بطريقة الحالات الإكلينيكية، واضمن التفوق في امتحاناتك'
               : 'Master Clinical Vignettes & Excel in Egyptian Medical Exams'}
           </h1>
 
           {/* Concise Subtitle */}
-          <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto mb-8 font-normal leading-relaxed">
+          <p className="text-sm sm:text-base md:text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto mb-6 sm:mb-8 font-normal leading-relaxed">
             {language === 'ar'
               ? 'أكثر من 4,800 حالة إكلينيكية تدريبية وفقاً لمعايير USMLE و EMLE مع شروحات سريرية متقدمة وتظليل العلامات المفتاحية (Key Clues) لضمان الامتياز.'
               : 'Over 4,800+ USMLE & EMLE-style clinical case vignettes with differential rationales, key clue highlights, and high-yield mnemonics.'}
           </p>
 
           {/* Clean Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-3.5 justify-center items-center">
+          <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
             <Link
               href="/subjects"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-base px-8 py-3.5 rounded-xl shadow-sm shadow-teal-600/20 transition-all active:scale-95 animate-shimmer-sweep"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm sm:text-base px-7 py-3 sm:py-3.5 rounded-xl shadow-sm shadow-teal-600/20 transition-all active:scale-95 animate-shimmer-sweep"
             >
               <span>{language === 'ar' ? 'ابدأ التدريب الآن' : 'Start Practicing Now'}</span>
               {language === 'ar' ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
             </Link>
             <Link
               href="/subjects"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-base px-8 py-3.5 rounded-xl transition-all active:scale-95 shadow-sm"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm sm:text-base px-7 py-3 sm:py-3.5 rounded-xl transition-all active:scale-95 shadow-sm"
             >
               <BookOpen className="w-4 h-4 text-teal-600 dark:text-teal-400" />
               <span>{language === 'ar' ? 'استعرض المواد الدراسية' : 'Explore Subjects'}</span>
@@ -196,22 +196,22 @@ export default function HomePage() {
           </div>
 
           {/* Horizontal Stats Bar (AMBOSS Style) — Animated CountUp */}
-          <div className="max-w-2xl mx-auto mt-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-4 sm:p-5 grid grid-cols-3 divide-x divide-x-reverse divide-slate-200 dark:divide-slate-800">
-            <div className="text-center px-2" ref={stat1.ref}>
-              <div className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400 tracking-tight">+{stat1.count.toLocaleString()}</div>
-              <div className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-0.5">
+          <div className="max-w-2xl mx-auto mt-7 md:mt-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-3 sm:p-5 md:p-6 grid grid-cols-3 divide-x divide-x-reverse divide-slate-200 dark:divide-slate-800">
+            <div className="text-center px-1 sm:px-2" ref={stat1.ref}>
+              <div className="text-2xl sm:text-3xl md:text-4xl font-black text-teal-600 dark:text-teal-400 tracking-tight">+{stat1.count.toLocaleString()}</div>
+              <div className="text-[11px] sm:text-xs md:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-1 leading-snug">
                 {language === 'ar' ? 'حالة وسؤال إكلينيكي' : 'Clinical Questions'}
               </div>
             </div>
-            <div className="text-center px-2" ref={stat2.ref}>
-              <div className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400 tracking-tight">{stat2.count}</div>
-              <div className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-0.5">
+            <div className="text-center px-1 sm:px-2" ref={stat2.ref}>
+              <div className="text-2xl sm:text-3xl md:text-4xl font-black text-teal-600 dark:text-teal-400 tracking-tight">{stat2.count}</div>
+              <div className="text-[11px] sm:text-xs md:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-1 leading-snug">
                 {language === 'ar' ? 'مادة طبية شاملة' : 'Medical Subjects'}
               </div>
             </div>
-            <div className="text-center px-2" ref={stat3.ref}>
-              <div className="text-2xl sm:text-3xl font-black text-teal-600 dark:text-teal-400 tracking-tight">{stat3.count}</div>
-              <div className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-0.5">
+            <div className="text-center px-1 sm:px-2" ref={stat3.ref}>
+              <div className="text-2xl sm:text-3xl md:text-4xl font-black text-teal-600 dark:text-teal-400 tracking-tight">{stat3.count}</div>
+              <div className="text-[11px] sm:text-xs md:text-sm font-semibold text-slate-600 dark:text-slate-400 mt-1 leading-snug">
                 {language === 'ar' ? 'فصلاً وباباً دراسياً' : 'Curriculum Chapters'}
               </div>
             </div>
