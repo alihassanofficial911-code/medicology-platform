@@ -110,7 +110,7 @@ const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
   vodafoneCashNumber: '01098765432',
   instaPayAddress: 'medbank@instapay',
   fawryServiceNumber: '94211',
-  supportWhatsApp: '01098765432',
+  supportWhatsApp: '01015662284',
   bankAccount: 'EG3800020001000000123456789 (البنك الأهلي المصري)',
   transferInstructionsAr:
     'حول قيمة الاشتراك عبر فودافون كاش أو إنستاباي أو فوري، ثم أدخل رقم التحويل أو الاسم المسجل به للتحقق والتفعيل الفوري.',
@@ -317,7 +317,18 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       if (storedPlans) setPlans(JSON.parse(storedPlans));
 
       const storedPayment = localStorage.getItem('med_payment_settings');
-      if (storedPayment) setPaymentSettings(JSON.parse(storedPayment));
+      if (storedPayment) {
+        try {
+          const parsed = JSON.parse(storedPayment);
+          if (parsed.supportWhatsApp === '01098765432' || !parsed.supportWhatsApp) {
+            parsed.supportWhatsApp = '01015662284';
+            localStorage.setItem('med_payment_settings', JSON.stringify(parsed));
+          }
+          setPaymentSettings(parsed);
+        } catch {
+          setPaymentSettings(DEFAULT_PAYMENT_SETTINGS);
+        }
+      }
 
       const storedSubs = localStorage.getItem('med_all_subscriptions');
       if (storedSubs) {

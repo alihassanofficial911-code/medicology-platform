@@ -67,7 +67,10 @@ export default function FloatingSupportButton() {
   }
 
   // Format WhatsApp number
-  const rawWhatsApp = paymentSettings?.supportWhatsApp || '01098765432';
+  const rawWhatsApp =
+    paymentSettings?.supportWhatsApp && paymentSettings.supportWhatsApp !== '01098765432'
+      ? paymentSettings.supportWhatsApp
+      : '01015662284';
   const cleanPhone = rawWhatsApp.replace(/\D/g, '').replace(/^0/, '');
   const whatsAppUrl = `https://wa.me/20${cleanPhone}?text=${encodeURIComponent(
     language === 'ar'
