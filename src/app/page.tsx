@@ -386,7 +386,7 @@ export default function HomePage() {
                 {language === 'ar' ? '✅ تأكيد الإجابة وعرض الشرح' : '✅ Submit & Reveal Explanation'}
               </button>
 
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-slate-500 dark:text-slate-400 hidden md:inline">
                 {language === 'ar'
                   ? '💡 انقر مرتين (Double-Click) على الخيار لتأكيده فوراً'
                   : '💡 Double-click any option to submit immediately'}
@@ -779,8 +779,8 @@ export default function HomePage() {
       {/* Academic Sources & Peer Review */}
       <AcademicTrustSection />
 
-      {/* 📲 Install Mobile App Dedicated Section (Android & iOS) */}
-      <section className="max-w-5xl mx-auto px-4 py-8">
+      {/* 📲 Install Mobile App Dedicated Section (Mobile Only) */}
+      <section className="max-w-5xl mx-auto px-4 py-8 md:hidden">
         <ScrollReveal>
           <InstallAppPrompt variant="card" />
         </ScrollReveal>

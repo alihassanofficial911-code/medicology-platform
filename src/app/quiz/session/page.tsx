@@ -738,27 +738,27 @@ export default function QuizSessionPage() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-32">
       {/* Top Bar */}
       <div className="sticky top-0 z-30 glass border-b border-slate-200 dark:border-slate-700 safe-top">
-        <div className="max-w-3xl mx-auto px-4 py-3">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-semibold">
+        <div className="max-w-3xl mx-auto px-4 py-2.5 sm:py-3">
+          <div className="flex items-center justify-between gap-1 sm:gap-2 mb-2">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <span className="text-xs sm:text-sm font-bold whitespace-nowrap">
                 {language === 'ar'
-                  ? `السؤال ${currentQuestionIndex + 1} من ${totalQuestions}`
-                  : `Question ${currentQuestionIndex + 1} of ${totalQuestions}`}
+                  ? `السؤال ${currentQuestionIndex + 1} / ${totalQuestions}`
+                  : `Q ${currentQuestionIndex + 1} / ${totalQuestions}`}
               </span>
               {isPracticeMode && (
-                <span className="text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full">
+                <span className="text-[11px] sm:text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-semibold">
                   {language === 'ar' ? 'تدريب' : 'Practice'}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              {/* USMLE Prometric Interactive Highlighter Tool */}
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              {/* USMLE Prometric Interactive Highlighter Tool (Desktop Only) */}
               <button
                 type="button"
                 onClick={() => setIsHighlighterActive((prev) => !prev)}
                 className={cn(
-                  'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border shadow-xs',
+                  'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border shadow-xs',
                   isHighlighterActive
                     ? 'bg-yellow-200 dark:bg-yellow-900/70 text-yellow-950 dark:text-yellow-100 border-yellow-400 dark:border-yellow-600 ring-2 ring-yellow-400/50'
                     : 'bg-yellow-50 dark:bg-yellow-950/30 text-yellow-800 dark:text-yellow-200 hover:bg-yellow-100 border-yellow-200 dark:border-yellow-800'
@@ -766,17 +766,17 @@ export default function QuizSessionPage() {
                 title={language === 'ar' ? 'أداة تظليل النص بالماوس (USMLE Prometric Highlighter)' : 'Highlighter Tool (USMLE Prometric)'}
               >
                 <span className="text-sm">🖍️</span>
-                <span className="hidden sm:inline">
+                <span>
                   {language === 'ar' ? 'قلم التظليل' : 'Highlighter'}
                 </span>
               </button>
 
-              {/* Clear Highlights button if any exists for this question */}
+              {/* Clear Highlights button if any exists for this question (Desktop Only) */}
               {(userHighlights[currentQuestion?.id]?.length || 0) > 0 && (
                 <button
                   type="button"
                   onClick={handleClearHighlights}
-                  className="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 border border-slate-200 dark:border-slate-700 transition-colors"
+                  className="hidden md:inline-flex px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 border border-slate-200 dark:border-slate-700 transition-colors"
                   title={language === 'ar' ? 'مسح تظليلات هذا السؤال' : 'Clear highlights'}
                 >
                   <span>🧹 {language === 'ar' ? 'مسح' : 'Clear'}</span>
@@ -788,7 +788,7 @@ export default function QuizSessionPage() {
                 type="button"
                 onClick={() => setShowAttendingTip((prev) => !prev)}
                 className={cn(
-                  'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all border shadow-xs',
+                  'flex items-center gap-1 sm:gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold transition-all border shadow-xs shrink-0',
                   showAttendingTip
                     ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 ring-2 ring-amber-400/40'
                     : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 border-amber-200 dark:border-amber-800'
@@ -801,7 +801,7 @@ export default function QuizSessionPage() {
                     ? (language === 'ar' ? 'إخفاء التلميح' : 'Hide Tip')
                     : (language === 'ar' ? '🔍 تلميح سريري' : '🔍 Attending Tip')}
                 </span>
-                <span className="text-[10px] bg-amber-200/80 dark:bg-amber-800/80 text-amber-900 dark:text-amber-200 px-1 rounded font-mono">
+                <span className="text-[10px] bg-amber-200/80 dark:bg-amber-800/80 text-amber-900 dark:text-amber-200 px-1 rounded font-mono hidden md:inline">
                   H
                 </span>
               </button>
@@ -809,42 +809,42 @@ export default function QuizSessionPage() {
               {/* Lab Values Reference Modal Trigger */}
               <button
                 onClick={() => setShowLabModal(true)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/40 text-xs font-bold transition-all border border-teal-200 dark:border-teal-800"
+                className="flex items-center gap-1 sm:gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/40 text-xs font-bold transition-all border border-teal-200 dark:border-teal-800 shrink-0"
                 title="القيم المعملية المرجعية (Lab Values)"
               >
-                <FlaskConical className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-teal-400" />
                 <span className="hidden sm:inline">القيم المعملية</span>
               </button>
 
               {session.mode === 'exam' && (
-                <div className={`flex items-center gap-1 text-sm font-mono font-bold ${
+                <div className={`flex items-center gap-1 text-xs sm:text-sm font-mono font-bold ${
                   timeRemaining < 60 ? 'text-red-500 animate-pulse' : timeRemaining < 300 ? 'text-orange-500' : 'text-slate-600 dark:text-slate-400'
                 }`}>
-                  <Clock className="w-4 h-4" />
+                  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   {formatTime(timeRemaining)}
                 </div>
               )}
               <button
                 onClick={() => toggleFlag(currentQuestionIndex)}
-                className={`p-2 rounded-lg transition-all ${
+                className={`p-1.5 sm:p-2 rounded-lg transition-all shrink-0 ${
                   isFlagged
                     ? 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600'
                     : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
                 title={language === 'ar' ? 'علّم السؤال' : 'Flag Question'}
               >
-                <Flag className="w-5 h-5" fill={isFlagged ? 'currentColor' : 'none'} />
+                <Flag className="w-4 h-4 sm:w-5 sm:h-5" fill={isFlagged ? 'currentColor' : 'none'} />
               </button>
               <button
                 onClick={() => setShowReportModal(true)}
-                className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-all"
+                className="p-1.5 sm:p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-all shrink-0"
                 title={language === 'ar' ? 'أبلغ عن خطأ في السؤال' : 'Report Question Error'}
               >
-                <AlertCircle className="w-5 h-5" />
+                <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
               <button
                 onClick={handleFinish}
-                className="text-sm px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 transition-colors"
+                className="text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 font-bold shrink-0 transition-colors"
               >
                 {language === 'ar' ? 'إنهاء' : 'Finish'}
               </button>
@@ -855,30 +855,30 @@ export default function QuizSessionPage() {
       </div>
 
       {/* Question Area */}
-      <div className="max-w-3xl mx-auto px-4 py-6">
-        <div key={currentQuestion.id} className="card p-6 mb-4 animate-sleek-question">
+      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+        <div key={currentQuestion.id} className="card p-4 sm:p-6 mb-4 animate-sleek-question">
           {/* Badges */}
-          <div className="flex flex-wrap gap-2 mb-4 items-center">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-4 items-center">
             {currentQuestion.reviewStatus === 'approved' ? (
-              <span className="text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+              <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
                 {language === 'ar' ? '✅ معتمد طبياً' : '✅ Medically Approved'}
               </span>
             ) : (
-              <span className="text-xs px-2.5 py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+              <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
                 {language === 'ar' ? '⏳ قيد المراجعة الطبية' : '⏳ In Medical Review'}
               </span>
             )}
             <span
               title="صعوبة تقديرية أولية، تتم معايرتها تدريجياً عبر نسب إجابات الطلاب الحقيقية"
-              className={`text-xs px-2.5 py-1 rounded-full font-medium ${getDifficultyColor(currentQuestion.difficulty)}`}
+              className={`text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-medium ${getDifficultyColor(currentQuestion.difficulty)}`}
             >
               {getDifficultyLabel(currentQuestion.difficulty, language, currentQuestion.difficultySource || 'heuristic')}
             </span>
-            <span className="text-xs px-2 py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400">
+            <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400">
               {getQuestionTypeLabel(currentQuestion.type, language)}
             </span>
             {currentQuestion.university && (
-              <span className="text-xs px-2 py-1 rounded-full bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
+              <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
                 {language === 'ar'
                   ? `جامعة ${currentQuestion.university === 'cairo' ? 'القاهرة' : currentQuestion.university === 'ain-shams' ? 'عين شمس' : currentQuestion.university === 'alexandria' ? 'الإسكندرية' : currentQuestion.university === 'mansoura' ? 'المنصورة' : currentQuestion.university}`
                   : `${currentQuestion.university === 'cairo' ? 'Cairo Univ.' : currentQuestion.university === 'ain-shams' ? 'Ain Shams Univ.' : currentQuestion.university === 'alexandria' ? 'Alexandria Univ.' : currentQuestion.university === 'mansoura' ? 'Mansoura Univ.' : currentQuestion.university}`}
@@ -890,7 +890,7 @@ export default function QuizSessionPage() {
           <h2
             dir={isEnglishQuestion ? 'ltr' : 'rtl'}
             onMouseUp={handleVignetteMouseUp}
-            className={`text-lg md:text-xl font-bold leading-relaxed mb-6 select-text ${
+            className={`text-[15px] leading-[1.65] sm:text-base md:text-lg lg:text-xl font-bold leading-relaxed mb-6 select-text ${
               isEnglishQuestion ? 'text-left font-sans' : 'text-right'
             } ${
               isHighlighterActive
@@ -1062,7 +1062,7 @@ export default function QuizSessionPage() {
                       <XCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
                     )}
 
-                    {/* Always visible Strikethrough button */}
+                    {/* Always visible Strikethrough button (Compact Icon on Mobile, full on Desktop) */}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -1075,14 +1075,14 @@ export default function QuizSessionPage() {
                           : (language === 'ar' ? 'شطب الخيار (كليك يمين أو اضغط هنا)' : 'Strike Option (Right-click or click here)')
                       }
                       className={cn(
-                        'px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all z-10 border shadow-xs',
+                        'p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all z-10 border shadow-xs shrink-0',
                         isEliminated
                           ? 'bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300 border-red-300 dark:border-red-800 opacity-100'
                           : 'opacity-70 hover:opacity-100 bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/40 dark:hover:text-red-400'
                       )}
                     >
                       <Strikethrough className="w-4 h-4" />
-                      <span className="text-[11px] whitespace-nowrap">
+                      <span className="text-[11px] whitespace-nowrap hidden md:inline">
                         {isEliminated
                           ? (language === 'ar' ? 'ملغي' : 'Struck')
                           : (language === 'ar' ? 'شطب' : 'Strike')}
@@ -1114,12 +1114,12 @@ export default function QuizSessionPage() {
           {/* Submit Answer & Explanation Button */}
           <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             {!isRevealed ? (
-              <div className="flex items-center gap-3">
+              <div className="w-full md:w-auto flex items-center gap-3">
                 {draftAnswer === null ? (
                   <button
                     type="button"
                     disabled
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-200 dark:border-slate-700 opacity-60"
+                    className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-3 md:py-2.5 rounded-xl font-bold text-sm bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-200 dark:border-slate-700 opacity-60"
                   >
                     <span>{language === 'ar' ? 'اختر إجابة أولاً للتحقق' : 'Select an answer to submit'}</span>
                   </button>
@@ -1128,7 +1128,7 @@ export default function QuizSessionPage() {
                     type="button"
                     onClick={() => handleConfirmAnswer()}
                     disabled={isCheckingExplanation}
-                    className="flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/25 active:scale-[0.98] transition-all"
+                    className="w-full md:w-auto flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/25 active:scale-[0.98] transition-all"
                   >
                     {isCheckingExplanation ? (
                       <>
@@ -1139,7 +1139,7 @@ export default function QuizSessionPage() {
                       <>
                         <CheckCircle2 className="w-4 h-4 text-emerald-100" />
                         <span>{language === 'ar' ? '✅ تأكيد الإجابة وعرض الشرح (Submit Answer)' : '✅ Submit Answer & View Explanation'}</span>
-                        <span className="text-[10px] bg-emerald-700/90 text-emerald-100 px-1.5 py-0.5 rounded font-mono font-bold">
+                        <span className="text-[10px] bg-emerald-700/90 text-emerald-100 px-1.5 py-0.5 rounded font-mono font-bold hidden md:inline">
                           Enter ↵
                         </span>
                       </>
@@ -1148,12 +1148,12 @@ export default function QuizSessionPage() {
                 )}
               </div>
             ) : (
-              <div className="flex items-center gap-3">
+              <div className="w-full md:w-auto flex items-center gap-3">
                 <button
                   type="button"
                   onClick={handleToggleExplanation}
                   disabled={isCheckingExplanation}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all shadow-xs bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-200/70"
+                  className="w-full md:w-auto flex items-center justify-center gap-2 px-4 py-3 md:py-2.5 rounded-xl font-bold text-sm transition-all shadow-xs bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-200/70"
                 >
                   <Lightbulb className="w-4 h-4 text-amber-500" />
                   <span>
@@ -1161,14 +1161,14 @@ export default function QuizSessionPage() {
                       ? (language === 'ar' ? '💡 إخفاء الشرح' : '💡 Hide Explanation')
                       : (language === 'ar' ? '💡 عرض الشرح' : '💡 Show Explanation')}
                   </span>
-                  <span className="text-[10px] bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded font-mono font-bold">
+                  <span className="text-[10px] bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded font-mono font-bold hidden md:inline">
                     E
                   </span>
                 </button>
               </div>
             )}
 
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium hidden md:inline">
               {language === 'ar'
                 ? '🖱️ اضغط مرتين (Double-Click) على الخيار لتأكيده فوراً | كليك يمين أو [شطب] لاستبعاده'
                 : '🖱️ Double-click an option to confirm immediately | Right-click or [Cross-out] to eliminate'}

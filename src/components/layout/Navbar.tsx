@@ -289,11 +289,6 @@ export default function Navbar() {
                           <span>{language === 'ar' ? '⚠️ سجل ومراجعة الأخطاء' : 'Mistakes Notebook'}</span>
                         </Link>
 
-                        {/* Install App MenuItem */}
-                        <div onClick={() => setUserDropdownOpen(false)}>
-                          <InstallAppPrompt variant="menu-item" />
-                        </div>
-
                         {/* Admin Link if Admin */}
                         {(user?.role === 'admin' || user?.email === 'alihassanofficial911@gmail.com') && (
                           <Link

@@ -86,20 +86,8 @@ export default function InstallAppPrompt({
     };
   }, []);
 
-  // If already installed and running inside the standalone app, hide the prompt
+  // If already installed and running inside the standalone app, hide all install prompts
   if (isInstalled) {
-    if (variant === 'card') {
-      return (
-        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex items-center gap-3 text-emerald-800 dark:text-emerald-200">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-          <div className="text-xs font-semibold">
-            {isAr
-              ? 'أنت تستخدم التطبيق المثبت على جهازك حالياً بأفضل أداء وبكامل الشاشة!'
-              : 'You are currently using the installed app in full-screen standalone mode!'}
-          </div>
-        </div>
-      );
-    }
     return null;
   }
 
@@ -172,10 +160,10 @@ export default function InstallAppPrompt({
         </button>
       )}
 
-      {/* ── 3. Embedded Card Variant (For Homepage / Pricing / Account) ── */}
+      {/* ── 3. Embedded Card Variant (For Mobile Only) ── */}
       {variant === 'card' && (
         <div
-          className={`p-6 rounded-3xl bg-gradient-to-br from-teal-50 via-white to-emerald-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-teal-950/20 border-2 border-teal-500/40 shadow-lg relative overflow-hidden ${className}`}
+          className={`p-6 rounded-3xl bg-gradient-to-br from-teal-50 via-white to-emerald-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-teal-950/20 border-2 border-teal-500/40 shadow-lg relative overflow-hidden md:hidden ${className}`}
         >
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
