@@ -23,7 +23,7 @@ export default function ResumeQuizBanner({ className = '' }: ResumeQuizBannerPro
 
   return (
     <div
-      className={`w-full bg-gradient-to-r from-teal-500/15 via-emerald-500/10 to-amber-500/10 dark:from-teal-950/40 dark:via-emerald-950/30 dark:to-amber-950/20 border-2 border-teal-500/30 dark:border-teal-700/50 rounded-2xl p-4 sm:p-5 shadow-sm animate-fade-in flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`}
+      className={`w-full mt-3 sm:mt-4 bg-gradient-to-r from-teal-500/15 via-emerald-500/10 to-amber-500/10 dark:from-teal-950/40 dark:via-emerald-950/30 dark:to-amber-950/20 border-2 border-teal-500/30 dark:border-teal-700/50 rounded-2xl p-4 sm:p-5 shadow-sm animate-fade-in flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${className}`}
     >
       <div className="flex items-start sm:items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center flex-shrink-0 shadow-md shadow-teal-600/20">

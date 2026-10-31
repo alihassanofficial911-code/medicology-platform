@@ -14,6 +14,18 @@ export default function GlobalError({
     console.error('Global Root Layout Error caught:', error);
   }, [error]);
 
+  const handleRecover = () => {
+    try {
+      localStorage.removeItem('med_active_quiz_session');
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        caches.keys().then((names) => {
+          names.forEach((name) => caches.delete(name));
+        });
+      }
+    } catch {}
+    window.location.href = '/';
+  };
+
   return (
     <html lang="ar" dir="rtl" className="dark">
       <body className="bg-slate-950 text-slate-100 font-sans min-h-screen flex items-center justify-center p-4">
@@ -27,7 +39,7 @@ export default function GlobalError({
               تعذر تحميل التطبيق
             </h2>
             <p className="text-sm text-slate-400 leading-relaxed">
-              حدث خطأ أساسي أثناء تهيئة النظام. يرجى الضغط على زر التحديث أدناه لإعادة تشغيل المنصة.
+              حدث خطأ أساسي أثناء تهيئة النظام. يرجى الضغط على زر التحديث أدناه لإعادة تشغيل المنصة واستعادة الجلسة بأمان.
             </p>
           </div>
 
@@ -37,13 +49,19 @@ export default function GlobalError({
             </div>
           )}
 
+          {error.message && (
+            <p className="text-[11px] font-mono text-rose-400 bg-rose-950/40 border border-rose-900/50 p-2 rounded-lg max-w-sm mx-auto truncate" title={error.message}>
+              {error.message}
+            </p>
+          )}
+
           <div className="pt-2">
             <button
-              onClick={() => reset()}
+              onClick={handleRecover}
               className="w-full px-5 py-3 rounded-xl text-sm font-bold bg-primary-600 hover:bg-primary-700 text-white shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95"
             >
               <RefreshCw className="w-4 h-4" />
-              <span>إعادة تحميل المنصة</span>
+              <span>إعادة تشغيل المنصة (Restart)</span>
             </button>
           </div>
         </div>

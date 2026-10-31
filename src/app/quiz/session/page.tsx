@@ -266,27 +266,24 @@ export default function QuizSessionPage() {
     setShowAttendingTip(false);
   }, [currentQuestionIndex, session?.answers]);
 
-  if (!session) return null;
-
-  const questions = getQuestions();
-  const currentQuestion = questions[currentQuestionIndex];
-  if (!currentQuestion) return null;
+  const questions = getQuestions() || [];
+  const currentQuestion = questions[currentQuestionIndex] ?? null;
 
   const totalQuestions = questions.length;
-  const currentAnswer = session.answers[currentQuestionIndex];
-  const isFlagged = session.flagged[currentQuestionIndex];
+  const currentAnswer = session?.answers?.[currentQuestionIndex] ?? null;
+  const isFlagged = Boolean(session?.flagged?.[currentQuestionIndex]);
   const isAnswered = currentAnswer !== null;
-  const isPracticeMode = session.mode === 'practice';
-  const answeredCount = session.answers.filter((a) => a !== null).length;
-  const unansweredCount = totalQuestions - answeredCount;
+  const isPracticeMode = session?.mode === 'practice';
+  const answeredCount = session?.answers ? session.answers.filter((a) => a !== null).length : 0;
+  const unansweredCount = Math.max(0, totalQuestions - answeredCount);
 
-  const progressPercent = ((currentQuestionIndex + 1) / totalQuestions) * 100;
+  const progressPercent = totalQuestions > 0 ? ((currentQuestionIndex + 1) / totalQuestions) * 100 : 0;
 
   const showPracticeResult = isPracticeMode && isAnswered;
   const isRevealed = showPracticeResult || showExplanation;
   const isCorrect = Boolean(
     isRevealed &&
-    typeof currentQuestion.correctAnswer === 'number' &&
+    typeof currentQuestion?.correctAnswer === 'number' &&
     currentQuestion.correctAnswer >= 0 &&
     currentAnswer === currentQuestion.correctAnswer
   );
@@ -398,7 +395,7 @@ export default function QuizSessionPage() {
   };
 
   const handleSaveFlashcard = () => {
-    if (!currentQuestion || isFlashcardSaved) return;
+    if (!session || !currentQuestion || isFlashcardSaved) return;
     try {
       const raw = localStorage.getItem('med_flashcards');
       const existing = raw ? JSON.parse(raw) : [];
@@ -423,6 +420,7 @@ export default function QuizSessionPage() {
   };
 
   const getOptionClass = (optionIndex: number) => {
+    if (!currentQuestion) return 'option-btn';
     if (isRevealed) {
       if (optionIndex === currentQuestion.correctAnswer) {
         return 'option-btn option-correct ring-2 ring-green-500 shadow-sm';
@@ -462,7 +460,7 @@ export default function QuizSessionPage() {
   };
 
   const handleSelectDraftOption = (idx: number) => {
-    if (isRevealed) return;
+    if (!session || !currentQuestion || isRevealed) return;
 
     if (session.mode === 'exam') {
       setDraftAnswer(idx);
@@ -474,7 +472,7 @@ export default function QuizSessionPage() {
 
   const handleConfirmAnswer = async (overrideAnswer?: number | React.MouseEvent | unknown) => {
     const targetAnswer = typeof overrideAnswer === 'number' ? overrideAnswer : draftAnswer;
-    if (targetAnswer === null || isPacing || isCheckingExplanation || isRevealed) return;
+    if (!session || !currentQuestion || targetAnswer === null || isPacing || isCheckingExplanation || isRevealed) return;
 
     if (draftAnswer !== targetAnswer) {
       setDraftAnswer(targetAnswer);
@@ -531,8 +529,9 @@ export default function QuizSessionPage() {
       setShowExplanation(false);
       return;
     }
+    if (!session || !currentQuestion) return;
 
-    if (!currentQuestion?.explanation) {
+    if (!currentQuestion.explanation) {
       setIsCheckingExplanation(true);
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('med_token') : null;
@@ -570,7 +569,7 @@ export default function QuizSessionPage() {
 
   // Auto-fetch explanation from Supabase whenever answer is revealed if explanation is missing
   useEffect(() => {
-    if (isRevealed && currentQuestion && !currentQuestion.explanation && !isCheckingExplanation) {
+    if (session && isRevealed && currentQuestion && !currentQuestion.explanation && !isCheckingExplanation) {
       let isCancelled = false;
       const fetchExpl = async () => {
         try {
@@ -615,6 +614,7 @@ export default function QuizSessionPage() {
   };
 
   const handleFinish = () => {
+    if (!session) return;
     if (unansweredCount > 0 && session.mode === 'exam') {
       setShowConfirmFinish(true);
     } else {
@@ -625,6 +625,8 @@ export default function QuizSessionPage() {
   // Keyboard Shortcuts Handler (A-D / 1-4 for options, Enter/Space for submit, Space/E for explanation, F for flag, Arrows for navigation)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (!session || !currentQuestion) return;
+
       // Ignore if user is typing in an input, textarea, or contentEditable
       const target = e.target as HTMLElement | null;
       if (
@@ -733,6 +735,19 @@ export default function QuizSessionPage() {
     isPacing,
     isCheckingExplanation,
   ]);
+
+  if (!session || !currentQuestion) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-900">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-3 border-teal-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-slate-500 font-semibold">
+            {language === 'ar' ? 'جارٍ تهيئة جلسة الاختبار...' : 'Preparing quiz session...'}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-32">

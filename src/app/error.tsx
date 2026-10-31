@@ -16,6 +16,18 @@ export default function RootError({
     console.error('App-level React Error Boundary caught error:', error);
   }, [error]);
 
+  const handleRecover = () => {
+    try {
+      localStorage.removeItem('med_active_quiz_session');
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        caches.keys().then((names) => {
+          names.forEach((name) => caches.delete(name));
+        });
+      }
+    } catch {}
+    window.location.href = '/';
+  };
+
   return (
     <div className="min-h-[70vh] flex items-center justify-center px-4 sm:px-6 lg:px-8 py-12">
       <div className="max-w-md w-full text-center space-y-6 bg-white dark:bg-slate-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl">
@@ -38,16 +50,23 @@ export default function RootError({
           </div>
         )}
 
+        {error.message && (
+          <p className="text-[11px] font-mono text-slate-400 bg-slate-50 dark:bg-slate-800/50 p-2 rounded-lg max-w-sm mx-auto truncate" title={error.message}>
+            {error.message}
+          </p>
+        )}
+
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <button
-            onClick={() => reset()}
+            onClick={handleRecover}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-primary-600 hover:bg-primary-700 text-white shadow-md flex items-center justify-center gap-2 transition-all active:scale-95"
           >
             <RefreshCw className="w-4 h-4" />
-            <span>إعادة المحاولة (Try Again)</span>
+            <span>إعادة تشغيل المنصة (Restart)</span>
           </button>
           <Link
             href="/"
+            onClick={handleRecover}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 flex items-center justify-center gap-2 transition-all"
           >
             <Home className="w-4 h-4" />

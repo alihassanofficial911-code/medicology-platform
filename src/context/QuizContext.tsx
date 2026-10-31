@@ -62,26 +62,49 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
   const [quizQuestions, setQuizQuestions] = useState<Question[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Load active uncompleted session from localStorage on mount
+  // Load active uncompleted session from localStorage on mount with strict validity checks
   useEffect(() => {
     try {
       const saved = localStorage.getItem('med_active_quiz_session');
       if (saved) {
         const data = JSON.parse(saved);
-        if (
-          data?.session &&
+        const isValid =
+          data &&
+          typeof data === 'object' &&
+          data.session &&
+          typeof data.session === 'object' &&
           !data.session.completed &&
+          Array.isArray(data.session.answers) &&
           Array.isArray(data.quizQuestions) &&
-          data.quizQuestions.length > 0
-        ) {
+          data.quizQuestions.length > 0 &&
+          data.quizQuestions[0] &&
+          Array.isArray(data.quizQuestions[0].options) &&
+          data.quizQuestions[0].options.length > 0;
+
+        if (isValid) {
+          const validIndex =
+            typeof data.currentQuestionIndex === 'number' &&
+            data.currentQuestionIndex >= 0 &&
+            data.currentQuestionIndex < data.quizQuestions.length
+              ? data.currentQuestionIndex
+              : 0;
+
           setSession(data.session);
           setQuizQuestions(data.quizQuestions);
-          setCurrentQuestionIndex(data.currentQuestionIndex || 0);
-          setTimeRemaining(data.timeRemaining || 0);
+          setCurrentQuestionIndex(validIndex);
+          setTimeRemaining(typeof data.timeRemaining === 'number' ? data.timeRemaining : 0);
+        } else {
+          // If corrupted or invalid, clear immediately to prevent runtime errors
+          localStorage.removeItem('med_active_quiz_session');
+          setSession(null);
+          setQuizQuestions([]);
         }
       }
     } catch (e) {
-      console.warn('Error restoring quiz session:', e);
+      console.warn('Error restoring quiz session, clearing storage:', e);
+      try {
+        localStorage.removeItem('med_active_quiz_session');
+      } catch {}
     }
   }, []);
 
@@ -364,7 +387,14 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
   }, [resetQuiz]);
 
   const activeSessionSummary = useMemo<ActiveSessionSummary | null>(() => {
-    if (!session || session.completed || isFinished || quizQuestions.length === 0) {
+    if (
+      !session ||
+      session.completed ||
+      isFinished ||
+      !Array.isArray(quizQuestions) ||
+      quizQuestions.length === 0 ||
+      !Array.isArray(session.answers)
+    ) {
       return null;
     }
     const answeredCount = session.answers.filter((a) => a !== null).length;
@@ -372,11 +402,11 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
       subjectId: session.subjectId,
       subjectNameAr: session.subjectNameAr || session.subjectId,
       totalQuestions: quizQuestions.length,
-      currentIndex: Math.min(currentQuestionIndex + 1, quizQuestions.length),
+      currentIndex: Math.min((currentQuestionIndex || 0) + 1, quizQuestions.length),
       answeredCount,
       mode: session.mode,
     };
-  }, [session, isFinished, quizQuestions.length, currentQuestionIndex]);
+  }, [session, isFinished, quizQuestions, currentQuestionIndex]);
 
   return (
     <QuizContext.Provider
