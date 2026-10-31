@@ -25,8 +25,17 @@ export default function FloatingSupportButton() {
   const { paymentSettings } = useSubscription();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [showPulse, setShowPulse] = useState(true);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+
+  // Turn off pulse ring after 2 iterations (~2500ms)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowPulse(false);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Feedback form state
   const [feedbackCategory, setFeedbackCategory] = useState('feature');
@@ -143,9 +152,12 @@ export default function FloatingSupportButton() {
           aria-label={language === 'ar' ? 'المساعدة والدعم' : 'Help & Support'}
           title={language === 'ar' ? 'مركز المساعدة والدعم السريع' : 'Support & Shortcuts'}
         >
-          {/* Subtle pulse ring only on desktop (hidden on mobile to prevent covering stats numbers) */}
-          {!isOpen && (
-            <span className="hidden md:block absolute -inset-0.5 rounded-full bg-teal-400 opacity-40 animate-ping pointer-events-none" />
+          {/* Subtle pulse ring only on desktop, runs twice on load then disappears */}
+          {!isOpen && showPulse && (
+            <span
+              style={{ animationIterationCount: 2, animationFillMode: 'forwards' }}
+              className="hidden md:block absolute -inset-0.5 rounded-full bg-teal-400 opacity-40 animate-ping pointer-events-none"
+            />
           )}
 
           {isOpen ? (

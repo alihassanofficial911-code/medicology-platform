@@ -231,10 +231,10 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ======================================================== */}
-      {/* 1.5 Interactive Question of the Day (Live Demonstration) */}
-      {/* ======================================================== */}
-      <section className="max-w-4xl mx-auto px-4 -mt-6 sm:-mt-8 mb-12 relative z-20">
+      {/* ========================================================================= */}
+      {/* 1.5 Interactive Question of the Day (Live Preview - Desktop/Laptop Only)   */}
+      {/* ========================================================================= */}
+      <section className="hidden md:block max-w-4xl mx-auto px-4 -mt-6 sm:-mt-8 mb-12 relative z-20">
         <ScrollReveal>
           <div className="card p-6 sm:p-8 border-2 border-teal-500/50 bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-teal-500/5">
             {/* Header Badge */}
