@@ -207,6 +207,7 @@ export default function QuizSessionPage() {
   const { language, t } = useLanguage();
   const {
     session,
+    isSessionLoaded,
     currentQuestionIndex,
     timeRemaining,
     isFinished,
@@ -248,10 +249,10 @@ export default function QuizSessionPage() {
   }, []);
 
   useEffect(() => {
-    if (!session) {
+    if (isSessionLoaded && !session) {
       router.push('/quiz');
     }
-  }, [session, router]);
+  }, [isSessionLoaded, session, router]);
 
   useEffect(() => {
     if (isFinished) {
@@ -736,7 +737,7 @@ export default function QuizSessionPage() {
     isCheckingExplanation,
   ]);
 
-  if (!session || !currentQuestion) {
+  if (!isSessionLoaded || !session || !currentQuestion) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50 dark:bg-slate-900">
         <div className="flex flex-col items-center gap-3">

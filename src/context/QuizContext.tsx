@@ -26,6 +26,7 @@ export interface ActiveSessionSummary {
 
 interface QuizContextType {
   session: QuizSession | null;
+  isSessionLoaded: boolean;
   currentQuestionIndex: number;
   timeRemaining: number;
   isFinished: boolean;
@@ -56,6 +57,7 @@ const QuizContext = createContext<QuizContextType | undefined>(undefined);
 export function QuizProvider({ children }: { children: React.ReactNode }) {
   const { getQuestionsBySubject, getQuestionsByChapter } = useContent();
   const [session, setSession] = useState<QuizSession | null>(null);
+  const [isSessionLoaded, setIsSessionLoaded] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [timeRemaining, setTimeRemaining] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
@@ -105,6 +107,8 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
       try {
         localStorage.removeItem('med_active_quiz_session');
       } catch {}
+    } finally {
+      setIsSessionLoaded(true);
     }
   }, []);
 
@@ -412,6 +416,7 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
     <QuizContext.Provider
       value={{
         session,
+        isSessionLoaded,
         currentQuestionIndex,
         timeRemaining,
         isFinished,
