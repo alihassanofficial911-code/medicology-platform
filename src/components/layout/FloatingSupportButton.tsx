@@ -61,8 +61,8 @@ export default function FloatingSupportButton() {
     };
   }, [isOpen]);
 
-  // Hide inside active quiz session to avoid distracting the student
-  if (pathname === '/quiz/session') {
+  // Hide inside active quiz session and admin dashboard to keep screens clean and uncluttered
+  if (pathname === '/quiz/session' || pathname?.startsWith('/admin')) {
     return null;
   }
 
@@ -132,14 +132,14 @@ export default function FloatingSupportButton() {
       {/* Floating Container: Positioned above mobile bottom nav on mobile, bottom left on desktop */}
       <div
         ref={menuRef}
-        className="fixed bottom-20 md:bottom-6 left-3 md:left-5 z-40 print:hidden select-none"
+        className="fixed bottom-20 md:bottom-6 left-3.5 md:left-5 z-40 print:hidden select-none"
         dir={language === 'ar' ? 'rtl' : 'ltr'}
       >
-        {/* Main Floating Trigger Button: Compact and clean on mobile (w-11 h-11), full size on desktop */}
+        {/* Main Floating Trigger Button: Compact and clean on mobile (w-10 h-10), full size on desktop */}
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="group relative flex items-center justify-center w-11 h-11 md:w-14 md:h-14 rounded-full bg-gradient-to-br from-teal-500 via-emerald-600 to-teal-700 text-white shadow-md md:shadow-xl shadow-teal-600/20 md:shadow-teal-600/30 hover:scale-105 active:scale-95 transition-all focus:outline-none cursor-pointer"
+          className="group relative flex items-center justify-center w-10 h-10 md:w-13 md:h-13 rounded-full bg-gradient-to-br from-teal-500 via-emerald-600 to-teal-700 text-white shadow-md md:shadow-xl shadow-teal-600/20 md:shadow-teal-600/30 hover:scale-105 active:scale-95 transition-all focus:outline-none cursor-pointer"
           aria-label={language === 'ar' ? 'المساعدة والدعم' : 'Help & Support'}
           title={language === 'ar' ? 'مركز المساعدة والدعم السريع' : 'Support & Shortcuts'}
         >

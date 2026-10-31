@@ -1920,7 +1920,7 @@ export default function AdminPage() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-5 px-4 sm:py-8 sm:px-6 lg:px-8 max-w-[100vw] overflow-x-hidden">
       {/* Toast Alert */}
       {toastMessage && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-6 py-3 rounded-2xl shadow-2xl text-sm font-bold border border-slate-700 animate-bounce">
@@ -1929,15 +1929,15 @@ export default function AdminPage() {
       )}
 
       {/* Top Header */}
-      <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+      <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 sm:mb-8">
         <div>
           <div className="flex items-center gap-3">
-            <span className="text-3xl">🛠️</span>
+            <span className="text-3xl shrink-0">🛠️</span>
             <div>
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+              <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white">
                 {isAr ? 'لوحة تحكم إدارة منصة Medicology' : 'Medicology Admin Dashboard'}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500">
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
                 {isAr
                   ? 'إدارة كاملة لأسعار الاشتراكات، تفعيل الطلاب، والمحتوى الطبي لجميع المواد'
                   : 'Comprehensive administration for subscriptions, pricing, student accounts, and medical content'}
@@ -1946,18 +1946,18 @@ export default function AdminPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/pricing"
             target="_blank"
-            className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5"
+            className="btn-secondary text-xs py-2 px-3 flex items-center gap-1.5 whitespace-nowrap"
           >
             <Eye className="w-3.5 h-3.5" />
             <span>{isAr ? 'معاينة صفحة الاشتراكات' : 'Preview Pricing'}</span>
           </Link>
           <button
             onClick={() => logout()}
-            className="btn-ghost text-xs text-red-500 py-2 px-3"
+            className="btn-ghost text-xs text-red-500 py-2 px-3 whitespace-nowrap"
           >
             {isAr ? 'تسجيل خروج' : 'Logout'}
           </button>
@@ -1966,7 +1966,7 @@ export default function AdminPage() {
 
       {/* Navigation Tabs */}
       <div className="max-w-7xl mx-auto mb-8 border-b border-slate-200 dark:border-slate-800">
-        <div className="flex overflow-x-auto gap-2 pb-2">
+        <div className="flex overflow-x-auto no-scrollbar gap-2 pb-2" role="tablist">
           <button
             onClick={() => setActiveTab('overview')}
             className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${
@@ -4711,7 +4711,7 @@ export default function AdminPage() {
             </div>
 
             {/* Modal Navigation Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-4 border-b border-slate-100 dark:border-slate-800 text-xs font-bold">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-4 border-b border-slate-100 dark:border-slate-800 text-xs font-bold" role="tablist">
               {[
                 { id: 'source', label: isAr ? '🎬 مصدر وبيانات المحاضرة' : '🎬 Source & Basic Info' },
                 { id: 'chapters', label: isAr ? `📑 الفصول والشرائح (${videoForm.timestamps?.length || 0})` : `📑 Chapters & Slides (${videoForm.timestamps?.length || 0})` },

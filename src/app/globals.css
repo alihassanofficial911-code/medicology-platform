@@ -33,6 +33,12 @@ html {
   scroll-behavior: smooth;
 }
 
+html, body {
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
+  position: relative;
+}
+
 body {
   font-family: var(--font-cairo), 'Cairo', system-ui, Tahoma, Arial, sans-serif;
   background-color: var(--color-bg);
@@ -81,6 +87,33 @@ body {
 
 .dark ::-webkit-scrollbar-thumb {
   background: #475569;
+}
+
+/* إخفاء أشرطة التمرير الفرعية في التبويبات والقوائم الأفقية */
+.no-scrollbar::-webkit-scrollbar,
+[role="tablist"]::-webkit-scrollbar,
+.overflow-x-auto::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.no-scrollbar,
+[role="tablist"],
+.overflow-x-auto {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+}
+
+@media (max-width: 768px) {
+  ::-webkit-scrollbar {
+    display: none !important;
+    width: 0px !important;
+    height: 0px !important;
+  }
+  * {
+    scrollbar-width: none !important;
+  }
 }
 
 /* Animations */
