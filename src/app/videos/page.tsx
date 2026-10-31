@@ -159,7 +159,7 @@ export default function VideosHubPage() {
     <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Hero Section */}
-        <div className="relative rounded-3xl bg-gradient-to-br from-primary-900 via-primary-800 to-indigo-950 text-white p-6 sm:p-10 shadow-xl overflow-hidden border border-primary-700/50">
+        <div className="animate-sleek-in relative rounded-3xl bg-gradient-to-br from-primary-900 via-primary-800 to-indigo-950 text-white p-6 sm:p-10 shadow-xl overflow-hidden border border-primary-700/50">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-400/10 via-transparent to-transparent pointer-events-none" />
           <div className="relative z-10 max-w-3xl space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-semibold text-primary-200">
@@ -392,8 +392,8 @@ export default function VideosHubPage() {
                     className="rounded-2xl h-full"
                   >
                     <div
-                      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between overflow-hidden group animate-wave-in card-interactive h-full"
-                      style={{ animationDelay: `${idx * 60}ms` }}
+                      className="animate-sleek-in card-sleek bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col justify-between overflow-hidden group h-full cursor-pointer"
+                      style={{ animationDelay: `${idx * 55}ms` }}
                     >
                       <div>
                         {/* Top Thumbnail Header */}

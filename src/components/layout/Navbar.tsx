@@ -242,12 +242,12 @@ export default function Navbar() {
                     <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${userDropdownOpen ? 'rotate-180' : ''}`} />
                   </button>
 
-                  {/* Dropdown Menu */}
+                  {/* Dropdown Menu (Smooth Apple-style zoom-in-95) */}
                   {userDropdownOpen && (
                     <div
                       className={`absolute top-full mt-2 ${
-                        language === 'ar' ? 'left-0' : 'right-0'
-                      } w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50 animate-scale-up`}
+                        language === 'ar' ? 'left-0 origin-top-left' : 'right-0 origin-top-right'
+                      } w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-200`}
                     >
                       {/* User Info Header */}
                       <div className="p-3 border-b border-slate-100 dark:border-slate-800">
@@ -378,9 +378,9 @@ export default function Navbar() {
         />
       )}
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (Smooth ease-[cubic-bezier(0.16,1,0.3,1)]) */}
       <div
-        className={`fixed top-0 ${language === 'ar' ? 'right-0' : 'left-0'} z-50 h-full w-72 sm:w-80 bg-white dark:bg-slate-900 shadow-2xl transform transition-transform duration-300 ease-in-out lg:hidden ${
+        className={`fixed top-0 ${language === 'ar' ? 'right-0' : 'left-0'} z-50 h-full w-72 sm:w-80 bg-white dark:bg-slate-900 shadow-2xl transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:hidden ${
           mobileMenuOpen ? 'translate-x-0' : language === 'ar' ? 'translate-x-full' : '-translate-x-full'
         }`}
       >

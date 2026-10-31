@@ -856,7 +856,7 @@ export default function QuizSessionPage() {
 
       {/* Question Area */}
       <div className="max-w-3xl mx-auto px-4 py-6">
-        <div key={currentQuestion.id} className="card p-6 mb-4 question-enter-fade">
+        <div key={currentQuestion.id} className="card p-6 mb-4 animate-sleek-question">
           {/* Badges */}
           <div className="flex flex-wrap gap-2 mb-4 items-center">
             {currentQuestion.reviewStatus === 'approved' ? (
@@ -909,7 +909,7 @@ export default function QuizSessionPage() {
 
           {/* AMBOSS Attending Tip Box */}
           {showAttendingTip && (
-            <div className="mb-6 p-4 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border-2 border-amber-300 dark:border-amber-700/80 text-amber-950 dark:text-amber-100 animate-fade-in-up shadow-xs">
+            <div className="mb-6 p-4 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border-2 border-amber-300 dark:border-amber-700/80 text-amber-950 dark:text-amber-100 animate-sleek-in shadow-xs">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-amber-600 dark:text-amber-400 animate-pulse flex-shrink-0" />
@@ -1002,7 +1002,7 @@ export default function QuizSessionPage() {
                   {isRevealed && peerPcts.length > idx && (
                     <div
                       className={cn(
-                        'absolute inset-y-0 rounded-xl pointer-events-none transition-all duration-500 peer-bar-fill',
+                        'absolute inset-y-0 rounded-xl pointer-events-none transition-all duration-700 ease-out peer-bar-fill',
                         isEnglishQuestion || language !== 'ar' ? 'left-0' : 'right-0',
                         idx === actualCorrectIndex
                           ? 'bg-emerald-500/15 dark:bg-emerald-500/20'
@@ -1216,7 +1216,7 @@ export default function QuizSessionPage() {
 
         {/* Structured Explanation (4 Visual Sections: Clinical Reasoning, Educational Objective, Mnemonic, Reference) */}
         {(showPracticeResult || showExplanation) && (
-          <div className={`card p-5 mb-4 animate-slide-down border-2 ${
+          <div className={`card p-5 mb-4 animate-sleek-in border-2 ${
             isCorrect
               ? 'border-green-500/80 bg-green-50/15 dark:bg-green-950/10'
               : 'border-amber-500/80 bg-amber-50/15 dark:bg-amber-950/10'
@@ -1402,7 +1402,7 @@ export default function QuizSessionPage() {
           <button
             onClick={previousQuestion}
             disabled={currentQuestionIndex === 0}
-            className="btn-ghost flex items-center gap-1 disabled:opacity-30"
+            className="btn-ghost flex items-center gap-1 disabled:opacity-30 active:scale-[0.97] transition-all duration-200"
           >
             <ChevronRight className="w-5 h-5" />
             {language === 'ar' ? 'السابق' : 'Previous'}
@@ -1417,13 +1417,13 @@ export default function QuizSessionPage() {
               <button
                 onClick={handleNextQuestion}
                 disabled={isPacing}
-                className="btn-primary flex items-center gap-1 py-2.5 px-5 disabled:opacity-50"
+                className="btn-primary flex items-center gap-1 py-2.5 px-5 disabled:opacity-50 active:scale-[0.97] transition-all duration-200"
               >
                 {language === 'ar' ? 'السؤال التالي' : 'Next Question'}
                 <ChevronLeft className="w-5 h-5" />
               </button>
             ) : (
-              <button onClick={handleFinish} className="btn-primary py-2.5 px-5 bg-green-600 hover:bg-green-700">
+              <button onClick={handleFinish} className="btn-primary py-2.5 px-5 bg-green-600 hover:bg-green-700 active:scale-[0.97] transition-all duration-200">
                 {language === 'ar' ? 'عرض النتيجة' : 'View Results'}
               </button>
             )
@@ -1431,7 +1431,7 @@ export default function QuizSessionPage() {
             <button
               onClick={currentQuestionIndex < totalQuestions - 1 ? handleNextQuestion : handleFinish}
               disabled={isPacing}
-              className="btn-primary flex items-center gap-1 py-2.5 px-5 disabled:opacity-50"
+              className="btn-primary flex items-center gap-1 py-2.5 px-5 disabled:opacity-50 active:scale-[0.97] transition-all duration-200"
             >
               {currentQuestionIndex < totalQuestions - 1 ? (
                 <>
@@ -1449,7 +1449,7 @@ export default function QuizSessionPage() {
       {/* Confirm Finish Modal */}
       {showConfirmFinish && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="card p-6 max-w-sm w-full animate-fade-in-up">
+          <div className="card p-6 max-w-sm w-full animate-sleek-in">
             <div className="text-center">
               <AlertTriangle className="w-12 h-12 text-yellow-500 mx-auto mb-3" />
               <h3 className="text-lg font-bold mb-2">

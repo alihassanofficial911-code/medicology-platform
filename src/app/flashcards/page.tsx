@@ -320,10 +320,10 @@ export default function FlashcardsPage() {
     <div className="max-w-4xl mx-auto px-4 py-8 min-h-[85vh] flex flex-col justify-between">
       {/* Top Header */}
       <div>
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 text-xs font-bold mb-3 shadow-sm">
+        <div className="text-center mb-6 animate-sleek-in">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 text-xs font-bold mb-3 shadow-xs">
             <Brain className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-            <span>{language === 'ar' ? 'البطاقات الذكية ثلاثية الأبعاد (High-Yield 3D Flip Cards)' : '3D Medical Flashcards'}</span>
+            <span>{language === 'ar' ? 'البطاقات الذكية للمراجعة السريعة' : 'Clinical Flashcards & Pearls'}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
             {language === 'ar' ? 'بطاقات المراجعة السريرية الذكية' : 'Clinical Flashcards & Pearls'}

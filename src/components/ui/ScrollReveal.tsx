@@ -64,30 +64,31 @@ export default function ScrollReveal({
 
   const totalDelay = delay + staggerIndex * staggerStep;
 
-  // Initial transform based on direction
+  // Initial transform based on direction (Apple-style sleek fluid motion)
   const getHiddenTransform = () => {
     switch (direction) {
       case 'up':
-        return 'translateY(28px) scale(0.97)';
+        return 'translateY(22px) scale(0.985)';
       case 'down':
-        return 'translateY(-28px) scale(0.97)';
+        return 'translateY(-22px) scale(0.985)';
       case 'left':
-        return 'translateX(28px) scale(0.97)';
+        return 'translateX(22px) scale(0.985)';
       case 'right':
-        return 'translateX(-28px) scale(0.97)';
+        return 'translateX(-22px) scale(0.985)';
       case 'none':
-        return 'scale(0.97)';
+        return 'scale(0.985)';
       default:
-        return 'translateY(28px) scale(0.97)';
+        return 'translateY(22px) scale(0.985)';
     }
   };
 
   const style: React.CSSProperties = {
     opacity: isVisible ? 1 : 0,
     transform: isVisible ? 'translate(0px, 0px) scale(1)' : getHiddenTransform(),
-    transition: 'opacity 550ms cubic-bezier(0.16, 1, 0.3, 1), transform 550ms cubic-bezier(0.16, 1, 0.3, 1)',
+    filter: isVisible ? 'blur(0px)' : 'blur(4px)',
+    transition: 'opacity 600ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1), filter 600ms cubic-bezier(0.16, 1, 0.3, 1)',
     transitionDelay: `${totalDelay}ms`,
-    willChange: 'opacity, transform',
+    willChange: 'opacity, transform, filter',
   };
 
   return (

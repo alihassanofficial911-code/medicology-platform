@@ -53,12 +53,12 @@ function SubjectsContent() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
-      <div className="text-center mb-8">
-        <h1 className="text-3xl md:text-4xl font-bold mb-2">
-          {language === 'ar' ? '📚 المواد الدراسية' : '📚 Medical Courses & Modules'}
+      <div className="text-center mb-8 animate-sleek-in">
+        <h1 className="text-3xl md:text-4xl font-black mb-2 text-slate-900 dark:text-white">
+          {language === 'ar' ? '📚 المواد والمقررات الدراسية' : '📚 Medical Courses & Modules'}
         </h1>
-        <p className="text-slate-500 dark:text-slate-400">
-          {language === 'ar' ? 'اختر المادة وابدأ التدريب التفاعلي وحل الأسئلة' : 'Select a course to start targeted practice and exam simulations'}
+        <p className="text-slate-500 dark:text-slate-400 text-sm max-w-xl mx-auto">
+          {language === 'ar' ? 'اختر المادة وابدأ التدريب التفاعلي وحل الأسئلة السريرية وفقاً لأحدث معايير الامتحانات' : 'Select a course to start targeted practice and exam simulations'}
         </p>
       </div>
 
@@ -77,12 +77,12 @@ function SubjectsContent() {
       </div>
 
       {/* Year Filter */}
-      <div className="flex gap-2 overflow-x-auto pb-2 mb-8 justify-center flex-wrap">
+      <div className="flex gap-2 overflow-x-auto pb-2 mb-8 justify-center flex-wrap no-scrollbar">
         <button
           onClick={() => setSelectedYear(null)}
-          className={`px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all ${
+          className={`px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all duration-200 active:scale-[0.97] cursor-pointer ${
             selectedYear === null
-              ? 'bg-primary-600 text-white shadow-lg'
+              ? 'bg-teal-600 text-white shadow-xs shadow-teal-600/30'
               : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
           }`}
         >
@@ -92,9 +92,9 @@ function SubjectsContent() {
           <button
             key={year.level}
             onClick={() => setSelectedYear(year.level)}
-            className={`px-4 py-2 rounded-full text-sm font-semibold whitespace-nowrap transition-all ${
+            className={`px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all duration-200 active:scale-[0.97] cursor-pointer ${
               selectedYear === year.level
-                ? 'bg-primary-600 text-white shadow-lg'
+                ? 'bg-teal-600 text-white shadow-xs shadow-teal-600/30'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
@@ -131,7 +131,8 @@ function SubjectsContent() {
                 className="rounded-2xl h-full"
               >
                 <div
-                  className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs hover:border-teal-600/40 transition-colors h-full flex flex-col justify-between group"
+                  style={{ animationDelay: `${idx * 55}ms` }}
+                  className="animate-sleek-in card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs h-full flex flex-col justify-between group cursor-pointer"
                 >
                   <div>
                     <div className={`h-1.5 ${subject.color}`} />
@@ -142,7 +143,7 @@ function SubjectsContent() {
                         </span>
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
-                            <h3 className="font-bold text-lg">
+                            <h3 className="font-bold text-lg text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
                               {language === 'ar' ? subject.nameAr : subject.nameEn}
                             </h3>
                             {isSubscribed ? (
@@ -180,7 +181,7 @@ function SubjectsContent() {
                             ? `${subject.chapters.length} أبواب`
                             : `${subject.chapters.length} Chapters`}
                         </span>
-                        <span className="font-bold text-primary-600 dark:text-primary-400">
+                        <span className="font-bold text-teal-600 dark:text-teal-400">
                           {language === 'ar'
                             ? '+300 سؤال وحالة إكلينيكية'
                             : '300+ Clinical Vignettes'}
@@ -194,7 +195,7 @@ function SubjectsContent() {
                   <div className="px-6 pb-6 pt-0">
                     <Link
                       href={`/subjects/${subject.id}`}
-                      className="btn-primary w-full text-center block text-sm py-2.5"
+                      className="w-full text-center block text-sm py-2.5 rounded-xl font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-all active:scale-[0.97] duration-200"
                     >
                       {language === 'ar' ? 'ابدأ المذاكرة' : 'Start Course'}
                     </Link>

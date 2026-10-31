@@ -253,7 +253,7 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] transition-all"
+        className="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-sleek-in"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
         dir={isAr ? 'rtl' : 'ltr'}

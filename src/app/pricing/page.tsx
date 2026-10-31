@@ -337,9 +337,9 @@ export default function PricingPage() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-12 px-4 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="max-w-4xl mx-auto text-center mb-12">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300 text-xs font-semibold mb-4">
-          <Sparkles className="w-3.5 h-3.5" />
+      <div className="max-w-4xl mx-auto text-center mb-12 animate-sleek-in">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/70 text-teal-800 dark:text-teal-300 text-xs font-bold mb-4 shadow-xs">
+          <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
           <span>
             {language === 'ar'
               ? 'اشتراكات مرنة تناسب جميع طلاب كليات الطب في مصر'
@@ -380,7 +380,7 @@ export default function PricingPage() {
           {/* Plan 1: Single Subject (اشتراك مادة واحدة) */}
           {/* ======================================================= */}
           <TiltCard maxTilt={7} scale={1.02} className="rounded-xl h-full">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-6 sm:p-8 flex flex-col justify-between hover:border-teal-600/40 shadow-xs transition-colors relative h-full">
+            <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-6 sm:p-8 flex flex-col justify-between shadow-xs relative h-full">
             <div>
               <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
@@ -496,7 +496,7 @@ export default function PricingPage() {
         {/* Plan 2: All-Access Monthly (الباقة الشهرية الشاملة - الأكثر طلباً) */}
         {/* ======================================================= */}
         <TiltCard maxTilt={8} scale={1.03} className="rounded-xl h-full">
-          <div className="bg-white dark:bg-slate-900 border-2 border-teal-600 rounded-xl p-6 sm:p-8 flex flex-col justify-between relative shadow-xs hover:border-teal-500 transition-colors h-full">
+          <div className="card-sleek bg-white dark:bg-slate-900 border-2 border-teal-600 rounded-xl p-6 sm:p-8 flex flex-col justify-between relative shadow-xs h-full">
           {/* Top Badge */}
           <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-teal-600 text-white font-bold text-xs px-3.5 py-1 rounded-full shadow-sm flex items-center gap-1.5 whitespace-nowrap z-20">
             <Sparkles className="w-3.5 h-3.5" />
@@ -571,7 +571,7 @@ export default function PricingPage() {
         {/* Plan 3: Full Academic Year (اشتراك العام الدراسي كامل) */}
         {/* ======================================================= */}
         <TiltCard maxTilt={7} scale={1.02} className="rounded-xl h-full">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-6 sm:p-8 flex flex-col justify-between hover:border-teal-600/40 shadow-xs transition-colors relative h-full">
+          <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl p-6 sm:p-8 flex flex-col justify-between shadow-xs relative h-full">
           <div>
             <div className="flex items-center justify-between mb-4">
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300">
