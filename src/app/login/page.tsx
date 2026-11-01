@@ -7,6 +7,42 @@ import { Mail, Lock, LogIn, UserCircle, Chrome, Smartphone, ShieldCheck, Clock, 
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { DeviceSession } from '@/lib/types';
+import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
+
+function mapOAuthError(rawError: string | null, lang: 'ar' | 'en'): string {
+  if (!rawError) return '';
+  const decoded = decodeURIComponent(rawError);
+  if (
+    decoded.includes('Unable to exchange external code') ||
+    decoded.includes('invalid_client') ||
+    decoded.includes('client secret is invalid')
+  ) {
+    return lang === 'ar'
+      ? 'فشل تسجيل الدخول بحساب Google: لم يتم تحديث مفاتيح الربط (Client ID / Client Secret) بشكل متطابق في لوحة تحكم Supabase. يرجى حفظ Client ID و Client Secret في Supabase.'
+      : 'Google Sign-In failed: Client ID and Client Secret mismatch in Supabase Dashboard. Please verify and save credentials in Supabase.';
+  }
+  if (decoded === 'oauth_not_configured' || decoded === 'supabase_not_configured') {
+    return lang === 'ar'
+      ? 'خدمة تسجيل الدخول بحساب Google قيد الإعداد، يرجى الدخول بالبريد وكلمة المرور'
+      : 'Google Sign-In is being configured. Please sign in with email and password.';
+  }
+  if (decoded === 'oauth_exchange_failed') {
+    return lang === 'ar'
+      ? 'فشل استبدال كود التحقق من Google، يرجى المحاولة مرة أخرى أو التسجيل بالبريد'
+      : 'Google authentication failed. Please try again or use email sign-in.';
+  }
+  if (decoded === 'oauth_init_failed') {
+    return lang === 'ar'
+      ? 'تعذر بدء تسجيل الدخول بحساب Google. يرجى المحاولة مرة أخرى.'
+      : 'Failed to initiate Google Sign-In. Please try again.';
+  }
+  if (decoded === 'no_auth_code') {
+    return lang === 'ar'
+      ? 'لم يتم استلام كود التحقق من حساب Google.'
+      : 'No authorization code received from Google.';
+  }
+  return decoded;
+}
 
 function LoginForm() {
   const router = useRouter();
@@ -21,7 +57,7 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [requiresTotp, setRequiresTotp] = useState(false);
-  const [error, setError] = useState(urlError ? decodeURIComponent(urlError) : '');
+  const [error, setError] = useState(mapOAuthError(urlError, language));
   const [loading, setLoading] = useState(false);
 
   // Single Device Replacement Modal State (Phase C2)
@@ -30,6 +66,12 @@ function LoginForm() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const isJustRegistered = searchParams.get('registered') === 'true';
+
+  useEffect(() => {
+    if (urlError) {
+      setError(mapOAuthError(urlError, language));
+    }
+  }, [urlError, language]);
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -131,9 +173,29 @@ function LoginForm() {
     router.push('/');
   };
 
-  const handleGoogleLogin = () => {
+  const handleGoogleLogin = async () => {
     setIsGoogleLoading(true);
-    window.location.href = '/api/auth/google';
+    setError('');
+    try {
+      const supabase = createClientComponentClient();
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+          queryParams: {
+            prompt: 'select_account',
+          },
+        },
+      });
+
+      if (error) {
+        console.warn('Browser signInWithOAuth error, using direct redirect:', error);
+        window.location.href = '/api/auth/google';
+      }
+    } catch (err) {
+      console.warn('Error starting client OAuth, using direct route:', err);
+      window.location.href = '/api/auth/google';
+    }
   };
 
   if (isLoggedIn) {

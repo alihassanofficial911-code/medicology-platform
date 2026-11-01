@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
+import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
 import { createToken, setAuthCookie } from '@/lib/server/auth';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
@@ -17,8 +19,9 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     console.error('Google OAuth error callback:', error, errorDescription);
+    const rawError = errorDescription || error;
     return NextResponse.redirect(
-      new URL(`/login?error=${encodeURIComponent(errorDescription || error)}`, origin)
+      new URL(`/login?error=${encodeURIComponent(rawError)}`, origin)
     );
   }
 
@@ -34,8 +37,35 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(new URL('/login?error=supabase_not_configured', origin));
     }
 
-    const supabase = createClient(supabaseUrl, anonKey);
-    const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    let data: any = null;
+    let exchangeError: any = null;
+
+    // 1. Try exchange with Next.js cookie-aware client (PKCE support)
+    try {
+      const cookieStore = cookies();
+      const supabaseRoute = createRouteHandlerClient({ cookies: () => cookieStore });
+      const res = await supabaseRoute.auth.exchangeCodeForSession(code);
+      data = res.data;
+      exchangeError = res.error;
+    } catch (err: any) {
+      exchangeError = err;
+    }
+
+    // 2. Fallback to standalone client if needed
+    if (!data?.user) {
+      try {
+        const supabaseStandalone = createClient(supabaseUrl, anonKey);
+        const res = await supabaseStandalone.auth.exchangeCodeForSession(code);
+        if (res.data?.user) {
+          data = res.data;
+          exchangeError = null;
+        } else if (res.error) {
+          exchangeError = res.error;
+        }
+      } catch (err: any) {
+        if (!exchangeError) exchangeError = err;
+      }
+    }
 
     if (exchangeError || !data?.user) {
       console.error('Code exchange failed:', exchangeError);
