@@ -464,9 +464,9 @@ export const db = {
       user: Partial<UserProfile> & { name: string; email: string; password?: string }
     ): Promise<UserProfile> {
       const state = loadDatabase();
-      const newId = (typeof crypto !== 'undefined' && crypto.randomUUID)
+      const newId = user.id || ((typeof crypto !== 'undefined' && crypto.randomUUID)
         ? crypto.randomUUID()
-        : 'a0000000-0000-4000-8000-' + Date.now().toString(16).padStart(12, '0');
+        : 'a0000000-0000-4000-8000-' + Date.now().toString(16).padStart(12, '0'));
       const passwordHash = user.password ? hashPassword(user.password) : hashPassword('DefaultPass#2026!');
 
       const newUser: UserProfile & { passwordHash: string } = {

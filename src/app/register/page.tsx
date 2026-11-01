@@ -44,14 +44,38 @@ function RegisterForm() {
 
     setLoading(true);
     try {
-      const res = await login(email, password, false);
-      if (res.success) {
+      const regRes = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          university,
+          yearLevel,
+        }),
+      });
+
+      const regData = await regRes.json();
+
+      if (!regRes.ok || !regData.success) {
+        setError(
+          language === 'ar'
+            ? (regData.error || 'فشل إنشاء الحساب')
+            : (regData.errorEn || regData.error || 'Registration failed')
+        );
+        return;
+      }
+
+      // Automatically sign in the newly registered student
+      const loginRes = await login(email, password, false);
+      if (loginRes.success) {
         router.push('/');
       } else {
-        setError(res.error || (language === 'ar' ? 'فشل إنشاء الحساب' : 'Registration failed'));
+        router.push('/login?registered=true');
       }
     } catch {
-      setError(language === 'ar' ? 'حدث خطأ غير متوقع' : 'An unexpected error occurred');
+      setError(language === 'ar' ? 'حدث خطأ غير متوقع أثناء إنشاء الحساب' : 'An unexpected error occurred during registration');
     } finally {
       setLoading(false);
     }

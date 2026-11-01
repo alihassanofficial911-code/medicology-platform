@@ -29,6 +29,8 @@ function LoginForm() {
   const [currentActiveDevice, setCurrentActiveDevice] = useState<DeviceSession | null>(null);
   const [showGoogleNoticeModal, setShowGoogleNoticeModal] = useState(false);
 
+  const isJustRegistered = searchParams.get('registered') === 'true';
+
   useEffect(() => {
     if (searchParams.get('notice') === 'google_pending') {
       setShowGoogleNoticeModal(true);
@@ -115,11 +117,11 @@ function LoginForm() {
             : `Too many failed attempts. Account locked for ${Math.ceil(sec / 60)} minutes.`
         );
       } else {
-        setError(
+        const errorMsg =
           language === 'ar'
-            ? 'حدث خطأ في تسجيل الدخول. يرجى التأكد من صحة البريد وكلمة المرور.'
-            : 'Login failed. Please check your credentials.'
-        );
+            ? (res.error || 'البريد الإلكتروني أو كلمة المرور غير صحيحة. يجب إنشاء حساب أولاً.')
+            : (res.errorEn || res.error || 'Invalid email or password. Please register an account first.');
+        setError(errorMsg);
       }
     } catch {
       setError(
@@ -180,6 +182,15 @@ function LoginForm() {
                     : `Please wait ${rateLimitState.remainingSeconds}s before trying again.`}
                 </p>
               </div>
+            </div>
+          )}
+
+          {/* Success Banner if Just Registered */}
+          {isJustRegistered && !error && (
+            <div className="mb-6 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm text-center font-medium">
+              {language === 'ar'
+                ? '✅ تم إنشاء حسابك بنجاح! يمكنك الآن تسجيل الدخول.'
+                : '✅ Account created successfully! You can now log in.'}
             </div>
           )}
 

@@ -8,6 +8,7 @@ interface LoginResult {
   success: boolean;
   role?: 'admin' | 'student';
   error?: string;
+  errorEn?: string;
   deviceLimitExceeded?: boolean;
   requiresReplacement?: boolean;
   switchLimitExceeded?: boolean;
@@ -309,7 +310,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!res.ok || !data.success) {
           return {
             success: false,
-            error: data.error || 'invalid_credentials',
+            error: data.error || 'البريد الإلكتروني أو كلمة المرور غير صحيحة. يجب إنشاء حساب أولاً.',
+            errorEn: data.errorEn || 'Invalid email or password. Please register an account first.',
           };
         }
 

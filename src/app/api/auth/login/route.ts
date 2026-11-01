@@ -88,14 +88,6 @@ export async function POST(request: NextRequest) {
     let user = await db.profiles.verifyPassword(cleanEmail, password);
 
     if (!user) {
-      const existingUser = await db.profiles.findByEmail(cleanEmail);
-      if (existingUser) {
-        return NextResponse.json(
-          { error: 'كلمة المرور غير صحيحة', remainingAttempts: rateCheck.remaining },
-          { status: 401 }
-        );
-      }
-
       // Initial admin setup if matching INITIAL_ADMIN_PASSWORD
       if (cleanEmail === 'admin@medbank.eg') {
         const expectedAdminPass = process.env.INITIAL_ADMIN_PASSWORD;
@@ -122,30 +114,26 @@ export async function POST(request: NextRequest) {
           });
         } else {
           return NextResponse.json(
-            { error: 'بيانات اعتماد المدير غير صحيحة', remainingAttempts: rateCheck.remaining },
+            {
+              success: false,
+              error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة. يجب إنشاء حساب أولاً.',
+              errorEn: 'Invalid email or password. Please register an account first.',
+              remainingAttempts: rateCheck.remaining,
+            },
             { status: 401 }
           );
         }
       } else {
-        // Auto-provision student profile if valid password (>= 6 chars) for student registration/login
-        if (password.length >= 6) {
-          user = await db.profiles.create({
-            name: cleanEmail.split('@')[0],
-            email: cleanEmail,
-            role: cleanEmail === 'alihassanofficial911@gmail.com' ? 'admin' : 'student',
-            yearLevel: 1,
-            university: 'كلية الطب البشري',
-            streak: 1,
-            password,
-            createdAt: new Date().toISOString(),
-            lastLoginDate: new Date().toISOString(),
-          });
-        } else {
-          return NextResponse.json(
-            { error: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل', remainingAttempts: rateCheck.remaining },
-            { status: 401 }
-          );
-        }
+        // STRICT AUTH REJECTION: No mock accounts or auto-provisioning!
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة. يجب إنشاء حساب أولاً.',
+            errorEn: 'Invalid email or password. Please register an account first.',
+            remainingAttempts: rateCheck.remaining,
+          },
+          { status: 401 }
+        );
       }
     }
 
