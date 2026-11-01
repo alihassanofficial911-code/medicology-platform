@@ -1,11 +1,15 @@
 // Med Question Bank - Progressive Web App Service Worker
-const CACHE_NAME = 'med-qbank-v6-en';
+const CACHE_NAME = 'med-qbank-v7-logo';
 
 // Only cache essential static assets (NO HTML pages!)
 const STATIC_ASSETS = [
   '/manifest.json',
   '/favicon.ico',
+  '/medicology.ico',
   '/apple-touch-icon.png',
+  '/icons/medicology-logo-192.png',
+  '/icons/medicology-logo-512.png',
+  '/icons/medicology-logo.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-192.svg',

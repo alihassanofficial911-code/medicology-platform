@@ -27,13 +27,13 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/favicon.ico?v=2', sizes: 'any' },
-      { url: '/icons/icon-192.png?v=2', type: 'image/png', sizes: '192x192' },
-      { url: '/icons/icon-512.png?v=2', type: 'image/png', sizes: '512x512' },
-      { url: '/icons/icon-192.svg?v=2', type: 'image/svg+xml', sizes: '192x192' },
+      { url: '/favicon.ico?v=3', sizes: 'any' },
+      { url: '/icons/medicology-logo-192.png?v=3', type: 'image/png', sizes: '192x192' },
+      { url: '/icons/medicology-logo-512.png?v=3', type: 'image/png', sizes: '512x512' },
+      { url: '/icons/medicology-logo.svg?v=3', type: 'image/svg+xml', sizes: 'any' },
     ],
     apple: [
-      { url: '/apple-touch-icon.png?v=2', sizes: '180x180', type: 'image/png' },
+      { url: '/apple-touch-icon.png?v=3', sizes: '180x180', type: 'image/png' },
     ],
   },
   keywords: ['Medicology', 'Medical School', 'Egypt', 'USMLE', 'EMLE', 'Clinical Cases', 'MCQ', 'Question Bank', 'قصر العيني', 'عين شمس'],
@@ -66,7 +66,7 @@ export default function RootLayout({
     name: 'Medicology - Smart Medical Platform',
     description: 'Medicology: Smart clinical question bank and interactive training for medical students in Egypt.',
     url: 'https://med-question-bank.vercel.app',
-    logo: 'https://med-question-bank.vercel.app/icons/icon-512.svg',
+    logo: 'https://med-question-bank.vercel.app/icons/medicology-logo-512.png',
     address: {
       '@type': 'PostalAddress',
       addressCountry: 'EG',
@@ -88,7 +88,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Medicology" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <link rel="apple-touch-icon" href="/icons/icon-192.svg?v=2" />
+        <link rel="apple-touch-icon" href="/icons/medicology-logo-192.png?v=3" />
         {/* Schema.org Structured Data */}
         <script
           type="application/ld+json"
@@ -122,7 +122,7 @@ export default function RootLayout({
                   if ('caches' in window) {
                     caches.keys().then(function(names) {
                       names.forEach(function(n) {
-                        if (!n.includes('v6-en')) {
+                        if (!n.includes('v7-logo')) {
                           caches.delete(n);
                         }
                       });

@@ -145,24 +145,34 @@ const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512
   </g>
 </svg>`;
 
-// Helper to create an ICO file buffer wrapping a PNG buffer
-function createIcoFromPng(pngBuffer, width, height) {
-  const icoHeader = Buffer.alloc(6);
-  icoHeader.writeUInt16LE(0, 0); // Reserved
-  icoHeader.writeUInt16LE(1, 2); // Type 1 = Icon
-  icoHeader.writeUInt16LE(1, 4); // 1 Image
+// High-clarity multi-frame ICO builder for Windows Desktop and High-DPI screens
+function createMultiFrameIco(frames) {
+  const count = frames.length;
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // Reserved
+  header.writeUInt16LE(1, 2); // Type 1 = Icon
+  header.writeUInt16LE(count, 4); // Number of images
 
-  const dirEntry = Buffer.alloc(16);
-  dirEntry.writeUInt8(width >= 256 ? 0 : width, 0);
-  dirEntry.writeUInt8(height >= 256 ? 0 : height, 1);
-  dirEntry.writeUInt8(0, 2); // Colors
-  dirEntry.writeUInt8(0, 3); // Reserved
-  dirEntry.writeUInt16LE(1, 4); // Color planes
-  dirEntry.writeUInt16LE(32, 6); // Bits per pixel
-  dirEntry.writeUInt32LE(pngBuffer.length, 8); // Size
-  dirEntry.writeUInt32LE(22, 12); // Offset (6 header + 16 entry = 22)
+  let currentOffset = 6 + count * 16;
+  const dirEntries = [];
+  const buffers = [];
 
-  return Buffer.concat([icoHeader, dirEntry, pngBuffer]);
+  for (const f of frames) {
+    const entry = Buffer.alloc(16);
+    entry.writeUInt8(f.width >= 256 ? 0 : f.width, 0);
+    entry.writeUInt8(f.height >= 256 ? 0 : f.height, 1);
+    entry.writeUInt8(0, 2); // Colors
+    entry.writeUInt8(0, 3); // Reserved
+    entry.writeUInt16LE(1, 4); // Color planes
+    entry.writeUInt16LE(32, 6); // Bits per pixel
+    entry.writeUInt32LE(f.buffer.length, 8); // Size
+    entry.writeUInt32LE(currentOffset, 12); // Offset
+    dirEntries.push(entry);
+    buffers.push(f.buffer);
+    currentOffset += f.buffer.length;
+  }
+
+  return Buffer.concat([header, ...dirEntries, ...buffers]);
 }
 
 async function generateAllIcons() {
@@ -177,21 +187,33 @@ async function generateAllIcons() {
 
   const svgBuffer = Buffer.from(svgContent, 'utf-8');
 
-  // 1. Save SVG files
+  // 1. Save SVG files (New names + backwards-compatible names)
+  fs.writeFileSync(path.join(iconsDir, 'medicology-logo.svg'), svgContent, 'utf-8');
+  fs.writeFileSync(path.join(publicDir, 'medicology-logo.svg'), svgContent, 'utf-8');
   fs.writeFileSync(path.join(iconsDir, 'icon-512.svg'), svgContent, 'utf-8');
   fs.writeFileSync(path.join(iconsDir, 'icon-192.svg'), svgContent, 'utf-8');
   fs.writeFileSync(path.join(publicDir, 'icon.svg'), svgContent, 'utf-8');
 
-  console.log('✓ SVGs written successfully');
+  console.log('✓ SVGs written successfully (including medicology-logo.svg)');
 
-  // 2. Generate PNGs: 512, 192, 180 (Apple touch), 32, 16
+  // 2. Generate PNGs across multiple sizes
   const png512 = await sharp(svgBuffer).resize(512, 512).png().toBuffer();
+  const png256 = await sharp(svgBuffer).resize(256, 256).png().toBuffer();
   const png192 = await sharp(svgBuffer).resize(192, 192).png().toBuffer();
   const png180 = await sharp(svgBuffer).resize(180, 180).png().toBuffer();
+  const png128 = await sharp(svgBuffer).resize(128, 128).png().toBuffer();
+  const png64 = await sharp(svgBuffer).resize(64, 64).png().toBuffer();
+  const png48 = await sharp(svgBuffer).resize(48, 48).png().toBuffer();
   const png32 = await sharp(svgBuffer).resize(32, 32).png().toBuffer();
   const png16 = await sharp(svgBuffer).resize(16, 16).png().toBuffer();
 
-  // Save to public/
+  // Save new branded filenames in public/icons/ and public/
+  fs.writeFileSync(path.join(iconsDir, 'medicology-logo-512.png'), png512);
+  fs.writeFileSync(path.join(iconsDir, 'medicology-logo-192.png'), png192);
+  fs.writeFileSync(path.join(publicDir, 'medicology-logo-512.png'), png512);
+  fs.writeFileSync(path.join(publicDir, 'medicology-logo-192.png'), png192);
+
+  // Also maintain backwards-compatible files
   fs.writeFileSync(path.join(publicDir, 'icon-512.png'), png512);
   fs.writeFileSync(path.join(publicDir, 'icon-192.png'), png192);
   fs.writeFileSync(path.join(iconsDir, 'icon-512.png'), png512);
@@ -200,16 +222,25 @@ async function generateAllIcons() {
   fs.writeFileSync(path.join(publicDir, 'favicon-32x32.png'), png32);
   fs.writeFileSync(path.join(publicDir, 'favicon-16x16.png'), png16);
 
-  // Also save to src/app/
+  // Save to src/app/
   fs.writeFileSync(path.join(srcAppDir, 'icon.png'), png192);
   fs.writeFileSync(path.join(srcAppDir, 'apple-icon.png'), png180);
 
-  // 3. Generate favicon.ico (32x32)
-  const icoBuffer = createIcoFromPng(png32, 32, 32);
-  fs.writeFileSync(path.join(publicDir, 'favicon.ico'), icoBuffer);
-  fs.writeFileSync(path.join(srcAppDir, 'favicon.ico'), icoBuffer);
+  // 3. Generate high-resolution multi-frame ICO (256, 128, 64, 48, 32, 16)
+  const multiFrameIco = createMultiFrameIco([
+    { buffer: png256, width: 256, height: 256 },
+    { buffer: png128, width: 128, height: 128 },
+    { buffer: png64, width: 64, height: 64 },
+    { buffer: png48, width: 48, height: 48 },
+    { buffer: png32, width: 32, height: 32 },
+    { buffer: png16, width: 16, height: 16 },
+  ]);
 
-  console.log('✓ All PNG and ICO icons generated successfully!');
+  fs.writeFileSync(path.join(publicDir, 'favicon.ico'), multiFrameIco);
+  fs.writeFileSync(path.join(srcAppDir, 'favicon.ico'), multiFrameIco);
+  fs.writeFileSync(path.join(publicDir, 'medicology.ico'), multiFrameIco);
+
+  console.log('✓ All PNG and multi-frame ICO icons generated successfully!');
 }
 
 generateAllIcons().catch((err) => {
