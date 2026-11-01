@@ -2,18 +2,44 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import buildInfo from '@/lib/build-info.json';
 import { authenticateRequest } from '@/lib/server/auth';
+import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   const startTime = Date.now();
   try {
+    // 0. Supabase Keep-Alive Ping (touches Postgres to register real activity & prevent pause)
+    let supabaseStatus = 'not_configured';
+    if (isSupabaseServerConfigured && supabaseAdmin) {
+      try {
+        const { error } = await supabaseAdmin
+          .from('modules')
+          .select('id', { count: 'exact', head: true });
+        supabaseStatus = error ? 'degraded' : 'active';
+      } catch {
+        supabaseStatus = 'error';
+      }
+    }
+
     const auth = await authenticateRequest(request);
     const isAdmin = auth?.user?.role === 'admin';
 
     // 1. Minimal Public Health Response (Privacy & Information Security)
     if (!isAdmin) {
-      return NextResponse.json({ status: 'ok' }, { status: 200 });
+      return NextResponse.json(
+        {
+          status: 'ok',
+          timestamp: new Date().toISOString(),
+          supabase: supabaseStatus,
+        },
+        {
+          status: 200,
+          headers: {
+            'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+          },
+        }
+      );
     }
 
     // 2. Admin-Only Detailed Telemetry & Operational Health
