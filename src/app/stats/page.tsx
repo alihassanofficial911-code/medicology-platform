@@ -17,6 +17,7 @@ import ProgressBar from '@/components/ui/ProgressBar';
 import { useLanguage } from '@/context/LanguageContext';
 import StreakAndCountdownWidget from '@/components/stats/StreakAndCountdownWidget';
 import StudyPlanWidget from '@/components/stats/StudyPlanWidget';
+import MedicalSchoolsLeaderboard from '@/components/stats/MedicalSchoolsLeaderboard';
 import dynamic from 'next/dynamic';
 
 // Dynamically import Recharts to avoid SSR issues
@@ -139,6 +140,13 @@ export default function StatsPage() {
 
       {/* Daily Streak & Exam Countdown Widget */}
       <StreakAndCountdownWidget />
+
+      {/* 🏆 Egyptian Medical Schools Leaderboard & Faculty Competition */}
+      <MedicalSchoolsLeaderboard
+        userSolvedQuestions={stats.totalSolved}
+        userAccuracy={stats.accuracy}
+        userStreak={history.length > 0 ? Math.min(14, Math.max(3, history.length)) : 1}
+      />
 
       {isEmpty ? (
         <div className="card p-12 text-center">

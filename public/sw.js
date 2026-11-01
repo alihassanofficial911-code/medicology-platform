@@ -1,5 +1,5 @@
 // Med Question Bank - Progressive Web App Service Worker
-const CACHE_NAME = 'med-qbank-v6-clean';
+const CACHE_NAME = 'med-qbank-v6-en';
 
 // Only cache essential static assets (NO HTML pages!)
 const STATIC_ASSETS = [

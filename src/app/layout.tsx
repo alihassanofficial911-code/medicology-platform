@@ -16,9 +16,9 @@ import MedicalIntroSplash from '@/components/layout/MedicalIntroSplash';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://med-question-bank.vercel.app'),
-  title: 'Medicology — المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي',
+  title: 'Medicology — Smart Medical Platform & Clinical Question Bank',
   description:
-    'Medicology المنصة الطبية الذكية لطلاب كليات الطب البشري في مصر. 16 مادة شاملة وأكثر من 4,800 حالة إكلينيكية مع شرح تفصيلي وتتبع مستمر للأداء.',
+    'Medicology: The premier smart clinical question bank for medical students in Egypt. 16 comprehensive modules and 4,800+ clinical vignettes with in-depth explanations and continuous performance tracking.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
@@ -27,29 +27,29 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: 'any' },
-      { url: '/icons/icon-192.png', type: 'image/png', sizes: '192x192' },
-      { url: '/icons/icon-512.png', type: 'image/png', sizes: '512x512' },
-      { url: '/icons/icon-192.svg', type: 'image/svg+xml', sizes: '192x192' },
+      { url: '/favicon.ico?v=2', sizes: 'any' },
+      { url: '/icons/icon-192.png?v=2', type: 'image/png', sizes: '192x192' },
+      { url: '/icons/icon-512.png?v=2', type: 'image/png', sizes: '512x512' },
+      { url: '/icons/icon-192.svg?v=2', type: 'image/svg+xml', sizes: '192x192' },
     ],
     apple: [
-      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+      { url: '/apple-touch-icon.png?v=2', sizes: '180x180', type: 'image/png' },
     ],
   },
-  keywords: ['Medicology', 'ميديكولوجي', 'طب', 'أسئلة طبية', 'بنك أسئلة الطب', 'امتحانات طب مصر', 'MCQ', 'USMLE', 'EMLE', 'أسئلة تدريبية طبية'],
+  keywords: ['Medicology', 'Medical School', 'Egypt', 'USMLE', 'EMLE', 'Clinical Cases', 'MCQ', 'Question Bank', 'قصر العيني', 'عين شمس'],
   authors: [{ name: 'Medicology' }],
   openGraph: {
-    title: 'Medicology | المنصة الطبية الذكية',
-    description: '+4,800 حالة إكلينيكية • 16 مادة طبية • شروحات تفاعلية وتدريب لامتحانات USMLE & EMLE في مصر.',
+    title: 'Medicology | Smart Medical Platform',
+    description: '+4,800 clinical vignettes • 16 medical courses • interactive explanations & exam simulation for medical students in Egypt.',
     url: 'https://med-question-bank.vercel.app',
     type: 'website',
-    locale: 'ar_EG',
+    locale: 'en_US',
     siteName: 'Medicology',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Medicology | المنصة الطبية الذكية',
-    description: '+4,800 حالة إكلينيكية • 16 مادة طبية • شروحات تفاعلية وتدريب لامتحانات USMLE & EMLE في مصر.',
+    title: 'Medicology | Smart Medical Platform',
+    description: '+4,800 clinical vignettes • 16 medical courses • interactive explanations & exam simulation for medical students in Egypt.',
   },
 };
 
@@ -63,8 +63,8 @@ export default function RootLayout({
   const schemaJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
-    name: 'Medicology - المنصة الطبية الذكية',
-    description: 'Medicology: بنك أسئلة وحالات إكلينيكية تدريبية لطلاب كليات الطب في مصر.',
+    name: 'Medicology - Smart Medical Platform',
+    description: 'Medicology: Smart clinical question bank and interactive training for medical students in Egypt.',
     url: 'https://med-question-bank.vercel.app',
     logo: 'https://med-question-bank.vercel.app/icons/icon-512.svg',
     address: {
@@ -74,7 +74,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="ar" dir="rtl" className="font-sans" suppressHydrationWarning>
+    <html lang="en" dir="ltr" className="font-sans" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -88,7 +88,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Medicology" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <link rel="apple-touch-icon" href="/icons/icon-192.svg" />
+        <link rel="apple-touch-icon" href="/icons/icon-192.svg?v=2" />
         {/* Schema.org Structured Data */}
         <script
           type="application/ld+json"
@@ -108,17 +108,21 @@ export default function RootLayout({
                   } else {
                     document.documentElement.classList.remove('dark');
                   }
-                  var storedLang = localStorage.getItem('med-lang');
-                  if (storedLang === 'en') {
+                  var storedLang = localStorage.getItem('med-lang') || localStorage.getItem('med_lang') || localStorage.getItem('language');
+                  if (storedLang === 'ar') {
+                    document.documentElement.setAttribute('lang', 'ar');
+                    document.documentElement.setAttribute('dir', 'rtl');
+                    document.title = 'Medicology — المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي';
+                  } else {
                     document.documentElement.setAttribute('lang', 'en');
                     document.documentElement.setAttribute('dir', 'ltr');
-                    document.title = 'Medicology — Smart Medical Platform & Clinical QBank';
+                    document.title = 'Medicology — Smart Medical Platform & Clinical Question Bank';
                   }
                   // Purge old cache storage from browser immediately
                   if ('caches' in window) {
                     caches.keys().then(function(names) {
                       names.forEach(function(n) {
-                        if (!n.includes('v5')) {
+                        if (!n.includes('v6-en')) {
                           caches.delete(n);
                         }
                       });

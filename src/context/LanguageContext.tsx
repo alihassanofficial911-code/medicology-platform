@@ -108,17 +108,33 @@ const translations: Record<string, { ar: string; en: string }> = {
   'common.loading': { ar: 'جاري التحميل...', en: 'Loading...' },
   'common.disclaimer': { ar: 'تنبيه: المحتوى الطبي في المنصة مخصص للأغراض التعليمية والتدريبية لطلاب الطب، وليس بديلاً عن الاستشارة الطبية المعتمدة.', en: 'Disclaimer: The medical content is intended solely for educational and training purposes for medical students and does not substitute professional medical advice.' },
   'common.language': { ar: 'English', en: 'العربية' },
+
+  // Egyptian Medical Schools Leaderboard
+  'stats.leaderboard.title': { ar: '🏆 لوحة شرف وتنافس كليات الطب المصرية', en: '🏆 Egyptian Medical Schools Leaderboard' },
+  'stats.leaderboard.subtitle': { ar: 'منافسة أكاديمية حية وتصنيف أداء الطلاب بين كليات الطب المصرية', en: 'Live academic competition & performance ranking across Egyptian medical faculties' },
+  'stats.leaderboard.tab.faculties': { ar: '🏛️ ترتيب الكليات', en: '🏛️ Medical Faculties Ranking' },
+  'stats.leaderboard.tab.students': { ar: '🥇 أوائل الطلاب هذا الأسبوع', en: '🥇 Top Students This Week' },
 };
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguageState] = useState<Language>('ar');
+  // English is the default platform language
+  const [language, setLanguageState] = useState<Language>('en');
 
   // Load language preference
   useEffect(() => {
     try {
-      let stored = localStorage.getItem('med-lang') as Language | null;
+      let stored: Language | null = null;
+      if (typeof window !== 'undefined') {
+        const localVal =
+          localStorage.getItem('med-lang') ||
+          localStorage.getItem('med_lang') ||
+          localStorage.getItem('language');
+        if (localVal === 'ar' || localVal === 'en') {
+          stored = localVal as Language;
+        }
+      }
       if (!stored && typeof document !== 'undefined') {
         const match = document.cookie.match(/(?:^|;\s*)med-lang=([^;]+)/);
         if (match && (match[1] === 'ar' || match[1] === 'en')) {
@@ -129,22 +145,24 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         setLanguageState(stored);
         applyDocumentLanguage(stored);
       } else {
-        applyDocumentLanguage('ar');
+        // Default to English LTR for any new visitor
+        setLanguageState('en');
+        applyDocumentLanguage('en');
       }
     } catch {
-      applyDocumentLanguage('ar');
+      applyDocumentLanguage('en');
     }
   }, []);
 
   const applyDocumentLanguage = (lang: Language) => {
+    if (typeof document === 'undefined') return;
     const root = document.documentElement;
     root.setAttribute('lang', lang);
     root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
-    if (typeof document !== 'undefined') {
-      document.title = lang === 'en'
-        ? 'Medicology — Smart Medical Platform & Clinical QBank'
+    document.title =
+      lang === 'en'
+        ? 'Medicology — Smart Medical Platform & Clinical Question Bank'
         : 'Medicology — المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي';
-    }
   };
 
   const setLanguage = useCallback((lang: Language) => {
