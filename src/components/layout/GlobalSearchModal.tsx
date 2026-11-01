@@ -19,7 +19,6 @@ import {
   Tag,
 } from 'lucide-react';
 import { subjects } from '@/lib/sample-data';
-import { placeholderVideos } from '@/lib/video/sample-videos';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface SearchResultItem {
@@ -121,24 +120,7 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
       });
     });
 
-    // 3. Clinical Video Lectures (56)
-    placeholderVideos.forEach((v) => {
-      const sub = subjects.find((s) => s.id === v.subjectId);
-      items.push({
-        id: `video-${v.id}`,
-        type: 'video',
-        titleAr: v.titleAr,
-        titleEn: v.titleEn,
-        subtitleAr: `شرح سريري تفاعلي · ${sub?.nameAr || v.subjectId}`,
-        subtitleEn: `Interactive clinical lecture · ${sub?.nameEn || v.subjectId}`,
-        href: `/videos/${v.id}`,
-        badgeAr: 'محاضرة تفاعلية',
-        badgeEn: 'Lecture',
-        icon: '🎬',
-      });
-    });
-
-    // 4. Quick Tools
+    // 3. Quick Tools
     items.push(
       {
         id: 'tool-flashcards',

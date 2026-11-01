@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, BookOpen, Zap, Brain, Video as VideoIcon } from 'lucide-react';
+import { Home, BookOpen, Zap, Brain, CreditCard } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function MobileBottomNav() {
@@ -91,17 +91,17 @@ export default function MobileBottomNav() {
           <span className="text-[10px] tracking-tight">{isAr ? 'البطاقات' : 'Cards'}</span>
         </Link>
 
-        {/* 5. Lectures / Videos */}
+        {/* 5. Pricing / Subscriptions */}
         <Link
-          href="/videos"
+          href="/pricing"
           className={`flex flex-col items-center justify-center py-1 transition-colors ${
-            isActive('/videos')
+            isActive('/pricing')
               ? 'text-teal-600 dark:text-teal-400 font-bold'
               : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
           }`}
         >
-          <VideoIcon className="w-5 h-5 mb-0.5" />
-          <span className="text-[10px] tracking-tight">{isAr ? 'الشروحات' : 'Lectures'}</span>
+          <CreditCard className="w-5 h-5 mb-0.5" />
+          <span className="text-[10px] tracking-tight">{isAr ? 'الاشتراكات' : 'Pricing'}</span>
         </Link>
       </div>
     </nav>

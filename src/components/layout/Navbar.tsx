@@ -68,11 +68,10 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [userDropdownOpen]);
 
-  // Primary 5 core links for desktop navbar
+  // Primary core links for desktop navbar
   const primaryNavLinks = [
     { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
     { label: language === 'ar' ? 'المواد' : 'Subjects', href: '/subjects', icon: BookOpen },
-    { label: language === 'ar' ? 'الشروحات' : 'Lectures', href: '/videos', icon: VideoIcon },
     { label: language === 'ar' ? 'البطاقات' : 'Flashcards', href: '/flashcards', icon: Brain },
     { label: language === 'ar' ? 'الاشتراكات' : 'Pricing', href: '/pricing', icon: CreditCard },
   ];
@@ -82,7 +81,6 @@ export default function Navbar() {
     ? [
         { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
         { label: language === 'ar' ? 'المواد الدراسية' : 'Subjects', href: '/subjects', icon: BookOpen },
-        { label: language === 'ar' ? 'الشروحات والملفات' : 'Lectures & Files', href: '/videos', icon: VideoIcon },
         { label: language === 'ar' ? 'البطاقات الذكية' : 'Flashcards', href: '/flashcards', icon: Brain },
         { label: language === 'ar' ? 'الاشتراكات والأسعار' : 'Pricing', href: '/pricing', icon: CreditCard },
         { label: language === 'ar' ? 'إحصائيات التقدم' : 'Analytics & Stats', href: '/stats', icon: BarChart3 },
@@ -91,7 +89,6 @@ export default function Navbar() {
     : [
         { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
         { label: language === 'ar' ? 'المواد الدراسية' : 'Subjects', href: '/subjects', icon: BookOpen },
-        { label: language === 'ar' ? 'الشروحات والملفات' : 'Lectures & Files', href: '/videos', icon: VideoIcon },
         { label: language === 'ar' ? 'البطاقات الذكية' : 'Flashcards', href: '/flashcards', icon: Brain },
         { label: language === 'ar' ? 'الاشتراكات والأسعار' : 'Pricing', href: '/pricing', icon: CreditCard },
       ];
