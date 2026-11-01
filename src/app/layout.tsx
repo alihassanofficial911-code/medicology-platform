@@ -26,8 +26,15 @@ export const metadata: Metadata = {
     title: 'Medicology',
   },
   icons: {
-    icon: '/icons/icon-192.svg',
-    apple: '/icons/icon-192.svg',
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icons/icon-192.png', type: 'image/png', sizes: '192x192' },
+      { url: '/icons/icon-512.png', type: 'image/png', sizes: '512x512' },
+      { url: '/icons/icon-192.svg', type: 'image/svg+xml', sizes: '192x192' },
+    ],
+    apple: [
+      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
   },
   keywords: ['Medicology', 'ميديكولوجي', 'طب', 'أسئلة طبية', 'بنك أسئلة الطب', 'امتحانات طب مصر', 'MCQ', 'USMLE', 'EMLE', 'أسئلة تدريبية طبية'],
   authors: [{ name: 'Medicology' }],

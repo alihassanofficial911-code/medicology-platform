@@ -544,18 +544,30 @@ body {
   transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Nav active link underline */
+/* Nav active link underline: 100% centered in RTL & LTR */
+.nav-link-active {
+  position: relative !important;
+}
+
 .nav-link-active::after {
   content: '';
   position: absolute;
-  bottom: -2px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 60%;
-  height: 2px;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: 55% !important;
+  bottom: 2px !important;
+  height: 2.5px;
   background: #0d9488;
-  border-radius: 1px;
+  border-radius: 9999px !important;
+  pointer-events: none;
   animation: fadeInStagger 200ms ease-out both;
+}
+
+[dir="rtl"] .nav-link-active::after {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
 }
 
 /* ============================================== */

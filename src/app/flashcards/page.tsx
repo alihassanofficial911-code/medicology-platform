@@ -27,15 +27,20 @@ interface Flashcard {
   subjectNameAr?: string;
   subjectNameEn?: string;
   title: string;
+  titleEn?: string;
   text?: string;
+  textEn?: string;
   correctAnswer?: string;
+  correctAnswerEn?: string;
   educationalObjective: string;
+  educationalObjectiveEn?: string;
   mnemonic?: string;
+  mnemonicEn?: string;
   reference?: string;
   isCustom?: boolean;
 }
 
-// 12 High-Yield Default Pearls across core medical subjects
+// 12 High-Yield Default Pearls across core medical subjects with full AR/EN texts
 const DEFAULT_FLASHCARDS: Flashcard[] = [
   {
     id: 'pearl-cardio-1',
@@ -43,10 +48,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'القلب والأوعية الدموية',
     subjectNameEn: 'Cardiology',
     title: 'Infective Endocarditis - Duke Criteria & Classic Signs',
+    titleEn: 'Infective Endocarditis - Duke Criteria & Classic Signs',
     text: 'مريض يبلغ 42 عاماً، مدمن على المخدرات الوريدية، يحضر بحمى مستمرة ولغط قلبي جديد (New regurgitant murmur). ما هي المعايير التشخيصية والعلامات السريرية الأهم؟',
+    textEn: 'A 42-year-old intravenous drug user presents with persistent fever and a new regurgitant heart murmur. What are the key diagnostic criteria and major clinical signs?',
     correctAnswer: 'Modified Duke Criteria (2 Major OR 1 Major + 3 Minor)',
+    correctAnswerEn: 'Modified Duke Criteria (2 Major OR 1 Major + 3 Minor)',
     educationalObjective: 'تشخيص التهاب شغاف القلب العدوائي (Infective Endocarditis) يتطلب معايير دوك المعدلة: مزرعتين إيجابيتين للدم + إيكو يوضح تكتلات صمامية (Vegetations). الصمام ثلاثي الشرف (Tricuspid) هو الأكثر إصابة لدى متعاطي المخدرات الوريدية.',
+    educationalObjectiveEn: 'Diagnosing Infective Endocarditis requires Modified Duke Criteria: 2 positive blood cultures + echocardiogram demonstrating vegetations. The tricuspid valve is the most commonly involved valve in IV drug users (S. aureus).',
     mnemonic: 'FROM JANE: Fever, Roth spots, Osler nodes, Murmur, Janeway lesions, Anemia, Nail-bed hemorrhage, Emboli.',
+    mnemonicEn: 'FROM JANE: Fever, Roth spots, Osler nodes, Murmur, Janeway lesions, Anemia, Nail-bed hemorrhage, Emboli.',
     reference: 'Harrison\'s Principles of Internal Medicine - Chapter on Endocarditis',
   },
   {
@@ -55,10 +65,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'علم الأدوية',
     subjectNameEn: 'Pharmacology',
     title: 'Warfarin vs. Heparin Reversal & Mechanism',
+    titleEn: 'Warfarin vs. Heparin Reversal & Mechanism',
     text: 'مريض يتناول الوارفارين وحصل لديه نزيف حاد، ومريض آخر يعاني من نزيف إثر جرعة زائدة من الهيبارين. ما هو الترياق (Antidote) النوعي لكل منهما؟',
+    textEn: 'A patient on warfarin develops severe hemorrhage, while another patient has acute bleeding from heparin overdose. What is the specific antidote for each anticoagulant?',
     correctAnswer: 'Warfarin -> Vitamin K & FFP / PCC; Heparin -> Protamine Sulfate',
+    correctAnswerEn: 'Warfarin -> Vitamin K & PCC / FFP; Heparin -> Protamine Sulfate',
     educationalObjective: 'الهيبارين يثبط Antithrombin III ويُعكس سريعاً بواسطة Protamine Sulfate. بينما الوارفارين يثبط تصنيع عوامل التخثر المعتمدة على فيتامين ك (II, VII, IX, X, Protein C & S) ويُعكس بفيتامين K ومركب البروثرومبين (PCC).',
+    educationalObjectiveEn: 'Heparin activates antithrombin III and is rapidly reversed with Protamine Sulfate. Warfarin inhibits vitamin K epoxide reductase (factors II, VII, IX, X, Protein C/S) and is reversed with Vitamin K and Prothrombin Complex Concentrate (PCC).',
     mnemonic: 'HePArin -> PTT (Intrinsic); Warfarin -> PT/INR (Extrinsic, "WEPT").',
+    mnemonicEn: 'HePArin -> PTT (Intrinsic); Warfarin -> PT/INR (Extrinsic, "WEPT").',
     reference: 'Katzung Basic & Clinical Pharmacology',
   },
   {
@@ -67,10 +82,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'علم الأمراض',
     subjectNameEn: 'Pathology',
     title: 'Multiple Myeloma - Clinical Tetrad (CRAB)',
+    titleEn: 'Multiple Myeloma - Clinical Tetrad (CRAB)',
     text: 'رجل مسن يبلغ 68 عاماً يشكو من آلام ظهرية مستمرة، فقر دم غير مفسر، وتدهور في وظائف الكلى مع ظهور بروتين بنس جونس في البول.',
+    textEn: 'A 68-year-old male presents with persistent low back pain, unexplained normocytic anemia, renal impairment, and Bence-Jones proteinuria.',
     correctAnswer: 'Multiple Myeloma (Plasma Cell Dyscrasia)',
+    correctAnswerEn: 'Multiple Myeloma (Monoclonal Plasma Cell Dyscrasia)',
     educationalObjective: 'المايلوما المتعددة هي تكاثر خبيث للخلايا البلازمية أحادية النسيلة يؤدي لإنتاج IgG أو IgA ووجود آفات عظمية حالة للثقوب (Punched-out lytic lesions).',
+    educationalObjectiveEn: 'Multiple myeloma is a monoclonal neoplastic proliferation of plasma cells, characterized by monoclonal M-spike (IgG/IgA), punched-out osteolytic bone lesions, and AL amyloidosis.',
     mnemonic: 'CRAB: HyperCalcemia, Renal insufficiency, Anemia, Bone lytic lesions.',
+    mnemonicEn: 'CRAB: HyperCalcemia, Renal insufficiency, Anemia, Bone lytic lesions.',
     reference: 'Robbins & Cotran Pathologic Basis of Disease',
   },
   {
@@ -79,10 +99,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'طب الأطفال',
     subjectNameEn: 'Pediatrics',
     title: 'Kawasaki Disease - Diagnostic Criteria & Complications',
+    titleEn: 'Kawasaki Disease - Diagnostic Criteria & Complications',
     text: 'طفل يبلغ 3 سنوات يعاني من حمى عالية مستمرة منذ 5 أيام مع التهاب ملتحمة ثنائي غير قيحي، لسان الفراولة (Strawberry tongue)، وطفح جلدي وتقشر باليدين والقدمين.',
+    textEn: 'A 3-year-old child presents with high fever lasting >5 days, bilateral non-exudative conjunctivitis, strawberry tongue, polymorphous rash, and periungual desquamation of hands and feet.',
     correctAnswer: 'Kawasaki Disease -> High-dose IVIG + Aspirin',
+    correctAnswerEn: 'Kawasaki Disease -> High-dose IVIG + Aspirin',
     educationalObjective: 'مرض كاواساكي هو التهاب أوعية نخرية يصيب الشرايين المتوسطة وأخطر مضاعفاته أم الدم الشريانية التاجية (Coronary Artery Aneurysm). يُعالج فوراً بالـ IVIG والأسبرين.',
+    educationalObjectiveEn: 'Kawasaki disease is a necrotizing vasculitis of medium-sized arteries. Its most feared complication is coronary artery aneurysm and thrombosis. Early therapy with high-dose IVIG and aspirin is cardioprotective.',
     mnemonic: 'CRASH and Burn: Conjunctivitis, Rash, Adenopathy, Strawberry tongue, Hands/feet swelling/desquamation, and Burn (Fever > 5 days).',
+    mnemonicEn: 'CRASH and Burn: Conjunctivitis, Rash, Adenopathy, Strawberry tongue, Hands/feet swelling/desquamation, and Burn (Fever > 5 days).',
     reference: 'Nelson Textbook of Pediatrics',
   },
   {
@@ -91,10 +116,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'الجراحة العامة',
     subjectNameEn: 'General Surgery',
     title: 'Acute Appendicitis - Clinical Signs & Sequence',
+    titleEn: 'Acute Appendicitis - Clinical Signs & Sequence',
     text: 'شاب عمره 21 عاماً يعاني من ألم بطني بدأ حول السرة ثم انتقل إلى الحفرة الحرقفية اليمنى مع غثيان وحمى خفيفة وألم ارتدادي عند نقطة ماكبيرني.',
+    textEn: 'A 21-year-old male develops periumbilical abdominal pain migrating to the right lower quadrant, accompanied by low-grade fever, nausea, and McBurney point tenderness.',
     correctAnswer: 'Acute Appendicitis -> Urgent Appendectomy',
+    correctAnswerEn: 'Acute Appendicitis -> Urgent Appendectomy',
     educationalObjective: 'ألم الزائدة يبدأ حشَوياً حول السرة (عبر ألياف T10 الحشوية) ثم ينتقل ليصبح جدارياً موضعاً في الحفرة الحرقفية اليمنى عند تهيج البريتون الجداري. علامة Rovsing: الضغط في اليسار يؤلم في اليمين.',
+    educationalObjectiveEn: 'Appendicitis pain begins as poorly localized visceral pain at the umbilicus (T10 dermatome), then shifts to somatic parietal peritoneum pain localized at McBurney\'s point. Rovsing sign: pain in RLQ with LLQ palpation.',
     mnemonic: 'ROVSING: Right side hurts On Vigorously Squeezing IN the left Gutter.',
+    mnemonicEn: 'ROVSING: Right side hurts On Vigorously Squeezing IN the left Gutter.',
     reference: 'Bailey & Love\'s Short Practice of Surgery',
   },
   {
@@ -103,10 +133,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'الباطنة العامة',
     subjectNameEn: 'Internal Medicine',
     title: 'Diabetic Ketoacidosis (DKA) Management Rules',
+    titleEn: 'Diabetic Ketoacidosis (DKA) Management Rules',
     text: 'مريض سكري نوع أول يحضر بإعياء، تنفس كوسماول عميق وسريع، رائحة أسيتون، جلوكوز 450 مغ/دل، ووجود كيتونات في البول والدم مع فجوة صاعدة (High Anion Gap).',
+    textEn: 'A type 1 diabetic presents with lethargy, Kussmaul respirations, fruity acetone breath, blood glucose 450 mg/dL, positive serum ketones, and high anion gap metabolic acidosis.',
     correctAnswer: 'DKA -> Normal Saline First, Check K+ before Insulin!',
+    correctAnswerEn: 'DKA -> Normal Saline First, Verify K+ before Insulin!',
     educationalObjective: 'في علاج DKA، الخطوة الأولى هي المحاليل الوريدية (Normal Saline). يجب التأكد أن البوتاسيوم > 3.3 mEq/L قبل إعطاء الإنسولين الوريدي لتجنب هبوط البوتاسيوم القاتل وتوقف القلب.',
+    educationalObjectiveEn: 'In DKA resuscitation, IV fluid rehydration with Normal Saline is the vital first step. Always check serum potassium: if K+ < 3.3 mEq/L, replate potassium BEFORE starting IV insulin to avoid lethal hypokalemic arrhythmia.',
     mnemonic: 'DKA: Dehydration (Fluids), Potassium (check K+), Acidosis & Anion gap (Insulin).',
+    mnemonicEn: 'DKA: Dehydration (Fluids), Potassium (check K+), Acidosis & Anion gap (Insulin).',
     reference: 'Current Medical Diagnosis & Treatment (CMDT)',
   },
   {
@@ -115,10 +150,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'النساء والتوليد',
     subjectNameEn: 'Obstetrics & Gynecology',
     title: 'Preeclampsia vs. Eclampsia & Magnesium Toxicity',
+    titleEn: 'Preeclampsia vs. Eclampsia & Magnesium Toxicity',
     text: 'حامل في الأسبوع 34 بضغط 165/110 وزلال في البول وصداع شديد، تعرضت لنوبة تشنج صرعية. ما هو علاج النوبات وعلاج تسمم كبريتات المغنيسيوم؟',
+    textEn: 'A 34-week primigravida presents with BP 165/110 mmHg, 3+ proteinuria, severe headache, and develops a generalized tonic-clonic seizure. What is the seizure drug of choice and its toxicity antidote?',
     correctAnswer: 'Eclampsia Treatment: MgSO4; Toxicity Antidote: Calcium Gluconate',
+    correctAnswerEn: 'Eclampsia Treatment: IV MgSO4; Antidote for Toxicity: 10% Calcium Gluconate',
     educationalObjective: 'تسمم كبريتات المغنيسيوم يبدأ بفقدان المنعكس الوتري العميق (Loss of DTRs)، يليه تثبيط التنفس ثم توقف القلب. الترياق الفوري هو Calcium Gluconate 10% IV.',
+    educationalObjectiveEn: 'Magnesium sulfate is first-line for eclamptic seizure control and prophylaxis. Toxicity manifests sequentially: loss of deep tendon reflexes (patellar) first, then respiratory depression (<12/min), followed by cardiac arrest. Antidote is IV Calcium Gluconate 10%.',
     mnemonic: 'BURP for Mg toxicity: Blood pressure drop, Urine output drop, Respiratory depression, Patellar reflex absent.',
+    mnemonicEn: 'BURP for Mg toxicity: Blood pressure drop, Urine output drop, Respiratory depression, Patellar reflex absent.',
     reference: 'Williams Obstetrics',
   },
   {
@@ -127,10 +167,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'طب المخ والأعصاب',
     subjectNameEn: 'Neurology',
     title: 'Acute Ischemic Stroke vs. Bell\'s Palsy',
+    titleEn: 'Acute Ischemic Stroke vs. Bell\'s Palsy',
     text: 'مريض يبلغ 60 عاماً يحضر بضعف في عضلات نصف الوجه السفلي مع قدرته على تجعيد الجبهة ورفع الحاجبين (Forehead Sparing). هل الإصابة UMN أم LMN؟',
+    textEn: 'A 60-year-old male presents with acute lower facial muscle weakness with preserved ability to wrinkle both sides of his forehead (forehead sparing). Is this a UMN or LMN lesion?',
     correctAnswer: 'Upper Motor Neuron (Stroke) due to bilateral cortical innervation of forehead',
+    correctAnswerEn: 'Upper Motor Neuron (Stroke) due to bilateral cortical innervation of forehead',
     educationalObjective: 'في شلل العصب السابع المحيطي (Bell\'s Palsy - LMN) يتأثر كامل نصف الوجه بما فيه الجبهة. أما في السكتة الدماغية المركزية (UMN) تسلَم الجبهة لأن نواتها تستقبل إشارات ثنائية الجانب من قشرة المخ.',
+    educationalObjectiveEn: 'In peripheral facial nerve palsy (Bell palsy, LMN), the entire ipsilateral hemiface including forehead muscles is paralyzed. In central lesions (Stroke, UMN), the upper face / forehead is spared due to bilateral corticobulbar innervation.',
     mnemonic: 'Forehead Spared = Stroke (UMN); Forehead Affected = Facial nerve (LMN Bell\'s).',
+    mnemonicEn: 'Forehead Spared = Stroke (UMN); Forehead Affected = Facial nerve (LMN Bell\'s).',
     reference: 'Adams and Victor\'s Principles of Neurology',
   },
   {
@@ -139,10 +184,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'أمراض الكلى',
     subjectNameEn: 'Nephrology',
     title: 'Nephritic vs. Nephrotic Syndrome Hallmarks',
+    titleEn: 'Nephritic vs. Nephrotic Syndrome Hallmarks',
     text: 'كيف تفرق امتحانياً بين المتلازمة الكلوية (Nephrotic) والتهاب الكلى الحاد (Nephritic) من خلال فحص البول والبروتين؟',
+    textEn: 'How do you distinguish nephrotic syndrome from nephritic glomerulonephritis on urinalysis, proteinuria quantification, and physical examination?',
     correctAnswer: 'Nephrotic: Proteinuria > 3.5g/day + Edema; Nephritic: Hematuria + RBC Casts + HTN',
+    correctAnswerEn: 'Nephrotic: Proteinuria > 3.5g/day + Edema; Nephritic: Hematuria + RBC Casts + HTN',
     educationalObjective: 'الأسطوانات الكريات الدموية الحمراء (Dysmorphic RBCs & RBC Casts) ممرضة حصرية للالتهاب الكلوي الحاد (Glomerulonephritis)، بينما الأسطوانات الدهنية (Fatty Casts / Maltese cross) تدل على المتلازمة الكلوية.',
+    educationalObjectiveEn: 'Dysmorphic red blood cells and RBC casts are pathognomonic for glomerulonephritis (nephritic syndrome). In contrast, massive proteinuria (>3.5 g/24hr), hypoalbuminemia, severe generalized edema, and fatty casts (Maltese cross under polarized light) define nephrotic syndrome.',
     mnemonic: 'Nephr-I-tic: Inflammation, RBC casts, Impaired GFR; Nephr-O-tic: Over 3.5g protein, Only edema/hypoalbuminemia.',
+    mnemonicEn: 'Nephr-I-tic: Inflammation, RBC casts, Impaired GFR; Nephr-O-tic: Over 3.5g protein, Only edema/hypoalbuminemia.',
     reference: 'Brenner and Rector\'s The Kidney',
   },
   {
@@ -151,10 +201,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'أمراض الدم',
     subjectNameEn: 'Hematology',
     title: 'Microcytic Anemia Differential (TAILS)',
+    titleEn: 'Microcytic Anemia Differential (TAILS)',
     text: 'مريض لديه فقر دم صغير الكريات (MCV < 80 fL). كيف تميز بين نقص الحديد وأنيميا الثلاسيميا؟',
+    textEn: 'A patient presents with microcytic hypochromic anemia (MCV < 80 fL). How do you differentiate between iron deficiency anemia and thalassemia minor?',
     correctAnswer: 'Thalassemia: Normal/High Ferritin & High RBC count (Mentzer Index < 13); Iron Deficiency: Low Ferritin & High RDW',
+    correctAnswerEn: 'Thalassemia: Normal/High Ferritin & High RBC count (Mentzer Index < 13); Iron Deficiency: Low Ferritin & High RDW',
     educationalObjective: 'مؤشر مينتزر (MCV / RBC count): إذا كان أقل من 13 يُرجح الثلاسيميا (كثرة الكريات الصغيرة)، وإذا كان أكبر من 13 يُرجح نقص الحديد. الفيريتين هو المعيار الذهبي لمخزون الحديد.',
+    educationalObjectiveEn: 'The Mentzer index (MCV / RBC count in millions) < 13 strongly suggests thalassemia trait (high RBC count with microcytosis), while > 13 suggests iron deficiency. Serum ferritin is the gold standard for total body iron stores.',
     mnemonic: 'TAILS: Thalassemia, Anemia of chronic disease, Iron deficiency, Lead poisoning, Sideroblastic anemia.',
+    mnemonicEn: 'TAILS: Thalassemia, Anemia of chronic disease, Iron deficiency, Lead poisoning, Sideroblastic anemia.',
     reference: 'Hoffman Hematology: Basic Principles and Practice',
   },
   {
@@ -163,10 +218,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'علم الأحياء الدقيقة',
     subjectNameEn: 'Microbiology',
     title: 'Streptococcus pneumoniae vs. Viridans',
+    titleEn: 'Streptococcus pneumoniae vs. Viridans',
     text: 'مستعمرات بكتيرية كروية موجبة لصبغة غرام تسبب انحلال ألفا الأخضر (Alpha-hemolytic). كيف تفرق بين المكورات الرئوية وعصيات الفيريدانس معملياً؟',
+    textEn: 'Alpha-hemolytic, catalase-negative, gram-positive cocci in pairs/chains are isolated. Which microbiological tests reliably differentiate Streptococcus pneumoniae from Viridans streptococci?',
     correctAnswer: 'S. pneumoniae is Optochin Sensitive & Bile Soluble; Viridans is Optochin Resistant',
+    correctAnswerEn: 'S. pneumoniae is Optochin Sensitive & Bile Soluble; Viridans is Optochin Resistant',
     educationalObjective: 'المكورات الرئوية (Pneumococcus) محاطة بمحفظة مسببة للأمراض وحساسة لأقراص الأوبتوشين وتذوب بالصفراء، بينما بكتيريا الفيريدانس (مسببة تسوس الأسنان والتهاب الصمامات) مقاومة للأوبتوشين.',
+    educationalObjectiveEn: 'Streptococcus pneumoniae has a polysaccharide capsule (quellung reaction positive), is optochin-sensitive (P-disc), and bile-soluble. Viridans group streptococci (mutans, mitis, sanguinis) are optochin-resistant and not bile-soluble.',
     mnemonic: 'OVRPS: Optochin -> Viridans is Resistant, Pneumoniae is Sensitive.',
+    mnemonicEn: 'OVRPS: Optochin -> Viridans is Resistant, Pneumoniae is Sensitive.',
     reference: 'Jawetz, Melnick & Adelberg\'s Medical Microbiology',
   },
   {
@@ -175,10 +235,15 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
     subjectNameAr: 'الكيمياء الحيوية',
     subjectNameEn: 'Biochemistry',
     title: 'Wernicke Encephalopathy Triad & Thiamine Precaution',
+    titleEn: 'Wernicke Encephalopathy Triad & Thiamine Precaution',
     text: 'مريض مدمن على الكحول يحضر بتشوش ذهني (Confusion)، شلل في عضلات العين (Ophthalmoplegia)، واعتلال في المشي (Ataxia). ما الفيتامين المفقود والتحذير الأهم؟',
+    textEn: 'A chronic alcoholic presents with confusion, horizontal nystagmus with ophthalmoplegia, and cerebellar ataxia. What vitamin deficiency is responsible and what is the critical emergency rule?',
     correctAnswer: 'Vitamin B1 (Thiamine); Give Thiamine BEFORE Glucose!',
+    correctAnswerEn: 'Vitamin B1 (Thiamine Deficiency); Administer IV Thiamine BEFORE IV Glucose!',
     educationalObjective: 'في ثلاثي فيرنيك، إعطاء الجلوكوز قبل الثيامين يؤدي لتدهور عصبي مفاجئ وربما الموت لأن استقلاب الجلوكوز يستهلك ما تبقى من الثيامين ويسبب تلفاً حاداً في الأجسام الحلمية (Mammillary bodies).',
+    educationalObjectiveEn: 'Wernicke encephalopathy is caused by thiamine (vitamin B1) deficiency, damaging mammillary bodies. Giving dextrose without thiamine exacerbates neurological damage because glycolysis rapidly consumes remaining thiamine cofactors.',
     mnemonic: 'COAT for Wernicke: Confusion, Ophthalmoplegia, Ataxia, Thiamine deficiency.',
+    mnemonicEn: 'COAT for Wernicke: Confusion, Ophthalmoplegia, Ataxia, Thiamine deficiency.',
     reference: 'Lehninger Principles of Biochemistry',
   },
 ];
@@ -303,12 +368,17 @@ export default function FlashcardsPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [language, filteredCards.length]);
 
-  // Unique subjects for filter
+  // Unique subjects for filter with bilingual names
   const subjectList = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, { ar: string; en: string }>();
     cards.forEach((c) => {
       if (c.subjectId) {
-        map.set(c.subjectId, c.subjectNameAr || c.subjectId);
+        if (!map.has(c.subjectId)) {
+          map.set(c.subjectId, {
+            ar: c.subjectNameAr || c.subjectId,
+            en: c.subjectNameEn || c.subjectId,
+          });
+        }
       }
     });
     return Array.from(map.entries());
@@ -350,8 +420,9 @@ export default function FlashcardsPage() {
           >
             {language === 'ar' ? `الكل (${cards.length})` : `All (${cards.length})`}
           </button>
-          {subjectList.map(([subId, subName]) => {
+          {subjectList.map(([subId, names]) => {
             const count = cards.filter((c) => c.subjectId === subId).length;
+            const subLabel = language === 'ar' ? names.ar : names.en;
             return (
               <button
                 key={subId}
@@ -365,7 +436,7 @@ export default function FlashcardsPage() {
                     : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                 }`}
               >
-                {subName} ({count})
+                {subLabel} ({count})
               </button>
             );
           })}
@@ -407,22 +478,31 @@ export default function FlashcardsPage() {
                 <div className="flex items-center justify-between mb-4">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                     <Bookmark className="w-3 h-3" />
-                    <span>{currentCard.subjectNameAr || currentCard.subjectId}</span>
+                    <span>
+                      {language === 'ar'
+                        ? (currentCard.subjectNameAr || currentCard.subjectId)
+                        : (currentCard.subjectNameEn || currentCard.subjectNameAr || currentCard.subjectId)}
+                    </span>
                   </span>
                   <span className="text-xs text-slate-400 font-medium">
-                    {language === 'ar' ? 'الوجه الأمامي: السؤال' : 'Front: Question'}
+                    {language === 'ar' ? 'الوجه الأمامي: السؤال' : 'Front: Clinical Vignette'}
                   </span>
                 </div>
 
                 <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mb-4 leading-snug">
-                  {currentCard.title}
+                  {language === 'ar' ? currentCard.title : (currentCard.titleEn || currentCard.title)}
                 </h3>
 
-                {currentCard.text && currentCard.text !== currentCard.title && (
-                  <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
-                    {currentCard.text}
-                  </p>
-                )}
+                {(() => {
+                  const frontText = language === 'ar' ? currentCard.text : (currentCard.textEn || currentCard.text);
+                  const frontTitle = language === 'ar' ? currentCard.title : (currentCard.titleEn || currentCard.title);
+                  if (!frontText || frontText === frontTitle) return null;
+                  return (
+                    <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed bg-slate-50 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
+                      {frontText}
+                    </p>
+                  );
+                })()}
               </div>
 
               <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-400">
@@ -453,9 +533,9 @@ export default function FlashcardsPage() {
                     <CheckCircle2 className="w-3 h-3" />
                     <span>{language === 'ar' ? 'الوجه الخلفي: الخلاصة' : 'Back: Key Takeaway'}</span>
                   </span>
-                  {currentCard.correctAnswer && (
+                  {(currentCard.correctAnswer || currentCard.correctAnswerEn) && (
                     <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 max-w-[200px] truncate">
-                      ✅ {currentCard.correctAnswer}
+                      ✅ {language === 'ar' ? currentCard.correctAnswer : (currentCard.correctAnswerEn || currentCard.correctAnswer)}
                     </span>
                   )}
                 </div>
@@ -467,19 +547,19 @@ export default function FlashcardsPage() {
                     <span>{language === 'ar' ? 'الخلاصة الامتحانية (Educational Objective):' : 'Educational Objective (Bottom Line):'}</span>
                   </div>
                   <p className="text-xs sm:text-sm font-semibold leading-relaxed text-slate-800 dark:text-slate-100">
-                    {currentCard.educationalObjective}
+                    {language === 'ar' ? currentCard.educationalObjective : (currentCard.educationalObjectiveEn || currentCard.educationalObjective)}
                   </p>
                 </div>
 
                 {/* Mnemonic Box */}
-                {currentCard.mnemonic && (
+                {(currentCard.mnemonic || currentCard.mnemonicEn) && (
                   <div className="p-3.5 rounded-2xl bg-purple-100/70 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 mb-3">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-purple-800 dark:text-purple-300 mb-1">
                       <Brain className="w-3.5 h-3.5 text-purple-600" />
                       <span>{language === 'ar' ? 'وسيلة التذكر السريع (High-Yield Mnemonic):' : 'High-Yield Mnemonic:'}</span>
                     </div>
                     <p className="font-mono text-xs sm:text-sm font-bold text-purple-900 dark:text-purple-100 bg-white/80 dark:bg-slate-900/80 px-2.5 py-1 rounded-lg inline-block border border-purple-200/60">
-                      {currentCard.mnemonic}
+                      {language === 'ar' ? currentCard.mnemonic : (currentCard.mnemonicEn || currentCard.mnemonic)}
                     </p>
                   </div>
                 )}

@@ -375,7 +375,7 @@ export default function PricingPage() {
 
       {/* Main 3 Pricing Cards */}
       <ScrollReveal>
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch mb-16">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch mb-16 pt-6">
           {/* ======================================================= */}
           {/* Plan 1: Single Subject (اشتراك مادة واحدة) */}
           {/* ======================================================= */}

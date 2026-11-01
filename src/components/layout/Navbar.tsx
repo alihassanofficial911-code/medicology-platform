@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -125,7 +125,17 @@ export default function Navbar() {
     return pathname.startsWith(href);
   };
 
-  const userInitial = user?.name ? user.name.charAt(0) : '?';
+  const displayedUserName = useMemo(() => {
+    if (!user) return '';
+    if (user.role === 'admin' || user.email === 'alihassanofficial911@gmail.com') {
+      return language === 'en' ? 'Dr. Ali Hassan (Admin)' : (user.name || 'د. علي حسن (المدير العام)');
+    }
+    return user.name;
+  }, [user, language]);
+
+  const userInitial = displayedUserName
+    ? displayedUserName.charAt(0)
+    : (user?.name ? user.name.charAt(0) : '?');
 
   return (
     <>
@@ -228,13 +238,13 @@ export default function Navbar() {
                     onClick={() => setUserDropdownOpen((prev) => !prev)}
                     className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 transition-all cursor-pointer shrink-0"
                     aria-expanded={userDropdownOpen}
-                    aria-label={user?.name || 'User Menu'}
+                    aria-label={displayedUserName || 'User Menu'}
                   >
                     <div className="w-6 h-6 rounded-full bg-teal-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
                       {userInitial}
                     </div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 max-w-[100px] truncate whitespace-nowrap">
-                      {user?.name}
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 max-w-[120px] truncate whitespace-nowrap">
+                      {displayedUserName}
                     </span>
                     <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${userDropdownOpen ? 'rotate-180' : ''}`} />
                   </button>
@@ -249,7 +259,7 @@ export default function Navbar() {
                       {/* User Info Header */}
                       <div className="p-3 border-b border-slate-100 dark:border-slate-800">
                         <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
-                          {user?.name}
+                          {displayedUserName}
                         </div>
                         <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                           {user?.email}
@@ -430,7 +440,7 @@ export default function Navbar() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-slate-900 dark:text-white text-sm truncate">
-                    {user.name}
+                    {displayedUserName}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                     {user.email || (language === 'ar' ? 'حساب مسجل' : 'Registered User')}

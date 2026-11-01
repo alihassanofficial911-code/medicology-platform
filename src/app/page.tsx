@@ -23,6 +23,7 @@ import {
 import { subjects as defaultSubjects, years } from '@/lib/sample-data';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
+import { useSubscription } from '@/context/SubscriptionContext';
 import TestimonialsSection from '@/components/home/TestimonialsSection';
 import AcademicTrustSection from '@/components/home/AcademicTrustSection';
 import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
@@ -35,6 +36,10 @@ export const dynamic = 'force-dynamic';
 export default function HomePage() {
   const { language, t } = useLanguage();
   const { subjects: contextSubjects } = useContent();
+  const { plans, getSubjectPrice } = useSubscription();
+  const monthlyPlan = plans.find((p) => p.type === 'monthly_all');
+  const yearlyPlan = plans.find((p) => p.type === 'yearly_year');
+  const singleSubjectPrice = getSubjectPrice('anatomy') || 59;
   const [selectedYear, setSelectedYear] = useState<number>(1);
 
   // ── CountUp hook for animated stats ──
@@ -651,20 +656,33 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-8 pt-6">
             {/* Plan 1: Single Subject */}
-            <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xs">
+            <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xs relative">
               <div>
-                <span className="text-xs font-bold text-slate-500">
-                  {language === 'ar' ? 'مادة واحدة' : 'Single Course'}
-                </span>
-                <h3 className="text-lg font-bold mt-1 mb-2 text-slate-900 dark:text-white">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-slate-500">
+                    {language === 'ar' ? 'مادة واحدة 🎯' : 'Single Course 🎯'}
+                  </span>
+                  <span className="text-xs text-slate-400 font-medium">
+                    {language === 'ar' ? 'صلاحية 90 يوم' : '90-Day Pass'}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">
                   {language === 'ar' ? 'اشتراك المادة الواحدة' : 'Single Subject Pass'}
                 </h3>
-                <div className="text-3xl font-black text-slate-900 dark:text-white my-3">
-                  59 <span className="text-sm font-normal text-slate-500">{language === 'ar' ? 'ج.م / 90 يوم' : 'EGP / 90 days'}</span>
+                <div className="flex items-baseline gap-2 my-3">
+                  <span className="text-3xl font-black text-slate-900 dark:text-white">
+                    {singleSubjectPrice}
+                  </span>
+                  <span className="text-sm font-bold text-slate-500">
+                    {language === 'ar' ? 'ج.م / 90 يوم' : 'EGP / 90 days'}
+                  </span>
+                  <span className="text-xs line-through text-slate-400">
+                    100 {language === 'ar' ? 'ج.م' : 'EGP'}
+                  </span>
                 </div>
-                <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400 mb-6">
+                <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400 mb-6">
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
                     <span>{language === 'ar' ? 'وصول كامل لمادة واحدة بجميع فصولها' : 'Full access to 1 chosen course'}</span>
@@ -689,20 +707,37 @@ export default function HomePage() {
 
             {/* Plan 2: All-Access Monthly (Featured) */}
             <div className="card-sleek bg-white dark:bg-slate-900 border-2 border-teal-600 rounded-2xl p-6 relative shadow-xs flex flex-col justify-between">
-              <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-teal-600 text-white text-[11px] font-bold px-3 py-0.5 rounded-full whitespace-nowrap shadow-sm">
-                {language === 'ar' ? 'الأكثر طلباً' : 'Most Popular'}
-              </span>
+              {/* Top Badge centered without clipping */}
+              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-teal-600 text-white font-bold text-xs px-3.5 py-1 rounded-full shadow-sm flex items-center gap-1.5 whitespace-nowrap z-20">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{language === 'ar' ? 'الأكثر طلباً بين الطلاب ⭐' : 'Most Popular Choice ⭐'}</span>
+              </div>
               <div>
-                <span className="text-xs font-bold text-teal-600">
-                  {language === 'ar' ? 'جميع المواد الـ 16' : 'All 16 Subjects'}
-                </span>
-                <h3 className="text-lg font-bold mt-1 mb-2 text-slate-900 dark:text-white">
+                <div className="flex items-center justify-between mb-2 mt-1">
+                  <span className="text-xs font-bold text-teal-600">
+                    {language === 'ar' ? 'جميع المواد الـ 16 🌟' : 'All 16 Subjects 🌟'}
+                  </span>
+                  <span className="text-xs text-teal-600 font-bold">
+                    {language === 'ar' ? 'تجديد شهري مرن' : 'Monthly Pass'}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">
                   {language === 'ar' ? 'الباقة الشهرية الشاملة' : 'All-Access Monthly Pass'}
                 </h3>
-                <div className="text-3xl font-black text-teal-600 dark:text-teal-400 my-3">
-                  149 <span className="text-sm font-normal text-slate-500">{language === 'ar' ? 'ج.م / شهر' : 'EGP / month'}</span>
+                <div className="flex items-baseline gap-2 my-3">
+                  <span className="text-3xl font-black text-teal-600 dark:text-teal-400">
+                    {monthlyPlan?.price || 149}
+                  </span>
+                  <span className="text-sm font-bold text-slate-500">
+                    {language === 'ar' ? 'ج.م / شهر' : 'EGP / month'}
+                  </span>
+                  {monthlyPlan?.originalPrice && (
+                    <span className="text-xs line-through text-slate-400">
+                      {monthlyPlan.originalPrice} {language === 'ar' ? 'ج.م' : 'EGP'}
+                    </span>
+                  )}
                 </div>
-                <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400 mb-6">
+                <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400 mb-6">
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
                     <span>{language === 'ar' ? 'وصول غير محدود لجميع المواد الـ 16' : 'Unlimited access to all 16 subjects'}</span>
@@ -726,18 +761,36 @@ export default function HomePage() {
             </div>
 
             {/* Plan 3: Full Academic Year */}
-            <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xs">
+            <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xs relative">
               <div>
-                <span className="text-xs font-bold text-slate-500">
-                  {language === 'ar' ? 'عام دراسي كامل' : 'Full Academic Year'}
-                </span>
-                <h3 className="text-lg font-bold mt-1 mb-2 text-slate-900 dark:text-white">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-teal-700 dark:text-teal-300">
+                    {language === 'ar' ? 'أعلى توفير 💰 (365 يوم)' : 'Best Value 💰 (365 Days)'}
+                  </span>
+                  <span className="text-xs text-slate-400 font-medium">
+                    {language === 'ar' ? 'سنة كاملة' : 'Full Year'}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">
                   {language === 'ar' ? 'باقة العام الدراسي' : 'Academic Year Pass'}
                 </h3>
-                <div className="text-3xl font-black text-slate-900 dark:text-white my-3">
-                  499 <span className="text-sm font-normal text-slate-500">{language === 'ar' ? 'ج.م / سنة' : 'EGP / year'}</span>
+                <div className="flex items-baseline gap-2 my-3">
+                  <span className="text-3xl font-black text-slate-900 dark:text-white">
+                    {yearlyPlan?.price || 499}
+                  </span>
+                  <span className="text-sm font-bold text-slate-500">
+                    {language === 'ar' ? 'ج.م / سنة' : 'EGP / year'}
+                  </span>
+                  {yearlyPlan?.originalPrice && (
+                    <span className="text-xs line-through text-slate-400">
+                      {yearlyPlan.originalPrice} {language === 'ar' ? 'ج.م' : 'EGP'}
+                    </span>
+                  )}
                 </div>
-                <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-400 mb-6">
+                <p className="text-[11px] font-bold text-teal-600 dark:text-teal-400 mb-2">
+                  {language === 'ar' ? 'توفير أكثر من 60% مقارنة بالاشتراك الشهري!' : 'Save over 60% compared to monthly plan!'}
+                </p>
+                <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400 mb-6">
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
                     <span>{language === 'ar' ? 'جميع مواد فرقتك الدراسية لمدة 365 يوماً' : 'All your year subjects for 365 days'}</span>
@@ -748,7 +801,7 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? 'توفير أكثر من 45% مقارنة بالدفع الشهري' : 'Save over 45% vs monthly'}</span>
+                    <span>{language === 'ar' ? 'تحديثات مجانية مستمرة للأسئلة' : 'Continuous question updates'}</span>
                   </li>
                 </ul>
               </div>
