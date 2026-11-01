@@ -44,6 +44,7 @@ export function setClientAuthCookies(token: string, maxAgeSeconds = 72 * 3600) {
   document.cookie = `sb-access-token=${token}${cookieOptions}`;
   document.cookie = `med_auth_token=${token}${cookieOptions}`;
   document.cookie = `med_token=${token}${cookieOptions}`;
+  document.cookie = `med_session=${token}${cookieOptions}`;
 }
 
 // Helper to clear client-side auth cookies on logout
@@ -53,6 +54,7 @@ export function clearClientAuthCookies() {
   document.cookie = `sb-access-token=${expired}`;
   document.cookie = `med_auth_token=${expired}`;
   document.cookie = `med_token=${expired}`;
+  document.cookie = `med_session=${expired}`;
 }
 
 // Helper to get or generate persistent device identifier

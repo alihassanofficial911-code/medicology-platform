@@ -1,101 +1,188 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
-import { createToken, setAuthCookie } from '@/lib/server/auth';
+import { createClient } from '@supabase/supabase-js';
 import { db } from '@/lib/db';
+import { createToken, setAuthCookie } from '@/lib/server/auth';
+import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  const requestUrl = new URL(request.url);
-  const code = requestUrl.searchParams.get('code');
-  const origin = requestUrl.origin;
+  const origin = request.nextUrl.origin;
+  const { searchParams } = new URL(request.url);
+  const code = searchParams.get('code');
+  const error = searchParams.get('error');
+  const errorDescription = searchParams.get('error_description');
+  const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
+  const userAgent = request.headers.get('user-agent') || 'Google Browser Session';
+
+  if (error) {
+    console.error('Google OAuth error callback:', error, errorDescription);
+    return NextResponse.redirect(
+      new URL(`/login?error=${encodeURIComponent(errorDescription || error)}`, origin)
+    );
+  }
 
   if (!code) {
-    return NextResponse.redirect(new URL('/login', origin));
+    return NextResponse.redirect(new URL('/login?error=no_auth_code', origin));
   }
 
   try {
-    const cookieStore = cookies();
-    const supabase = createRouteHandlerClient({ cookies: () => cookieStore });
-    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    if (error || !data.session?.user) {
-      console.error('OAuth exchange error:', error);
-      return NextResponse.redirect(new URL('/login', origin));
+    if (!supabaseUrl || !anonKey || supabaseUrl.includes('your-project')) {
+      return NextResponse.redirect(new URL('/login?error=supabase_not_configured', origin));
     }
 
-    const sessionUser = data.session.user;
-    const email = (sessionUser.email || '').toLowerCase().trim();
-    const fullName =
-      sessionUser.user_metadata?.full_name ||
-      sessionUser.user_metadata?.name ||
-      email.split('@')[0];
+    const supabase = createClient(supabaseUrl, anonKey);
+    const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+
+    if (exchangeError || !data?.user) {
+      console.error('Code exchange failed:', exchangeError);
+      return NextResponse.redirect(new URL('/login?error=oauth_exchange_failed', origin));
+    }
+
+    const authUser = data.user;
+    const cleanEmail = (authUser.email || '').toLowerCase().trim();
+    if (!cleanEmail) {
+      return NextResponse.redirect(new URL('/login?error=no_email_returned', origin));
+    }
+
+    const name =
+      authUser.user_metadata?.full_name ||
+      authUser.user_metadata?.name ||
+      authUser.user_metadata?.user_name ||
+      cleanEmail.split('@')[0];
+
     const avatarUrl =
-      sessionUser.user_metadata?.avatar_url ||
-      sessionUser.user_metadata?.picture ||
+      authUser.user_metadata?.avatar_url ||
+      authUser.user_metadata?.picture ||
       null;
 
-    // Query public.profiles to check if profile exists and onboarding_completed status
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', sessionUser.id)
-      .maybeSingle();
+    const isAdmin = cleanEmail === 'alihassanofficial911@gmail.com';
+    const role = isAdmin ? 'admin' : 'student';
 
-    let targetPath = '/onboarding';
+    // 1. Fetch student profile from Supabase PostgreSQL
+    let profile: any = null;
+    if (isSupabaseServerConfigured && supabaseAdmin) {
+      const { data: p } = await supabaseAdmin
+        .from('profiles')
+        .select('*')
+        .eq('id', authUser.id)
+        .maybeSingle();
+      profile = p;
 
-    if (!profile) {
-      // If profile does NOT exist: Insert new record into profiles with onboarding_completed: false
-      await supabase.from('profiles').insert({
-        id: sessionUser.id,
-        email: email,
-        name: fullName,
-        full_name: fullName,
-        avatar_url: avatarUrl,
-        avatar: avatarUrl,
-        role: email === 'alihassanofficial911@gmail.com' ? 'admin' : 'student',
-        onboarding_completed: false,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
-
-      // Synchronize with local fallback database if applicable
-      await db.profiles.create({
-        id: sessionUser.id,
-        name: fullName,
-        email: email,
-        role: email === 'alihassanofficial911@gmail.com' ? 'admin' : 'student',
-        yearLevel: 1,
-        university: '',
-        onboardingCompleted: false,
-        streak: 1,
-        createdAt: new Date().toISOString(),
-        lastLoginDate: new Date().toISOString(),
-      }).catch(() => {});
-
-      targetPath = '/onboarding';
-    } else if (!profile.onboarding_completed) {
-      // If profile exists but onboarding_completed is false
-      targetPath = '/onboarding';
-    } else {
-      // If profile exists and onboarding_completed is true
-      targetPath = '/subjects';
+      if (!profile) {
+        const { data: pByEmail } = await supabaseAdmin
+          .from('profiles')
+          .select('*')
+          .ilike('email', cleanEmail)
+          .maybeSingle();
+        profile = pByEmail;
+      }
     }
 
-    // Set custom session cookies for application-wide authentication compatibility
+    const isComplete = Boolean(
+      (profile?.onboarding_completed || profile?.onboardingCompleted) &&
+      profile?.university &&
+      profile.university !== 'كلية الطب البشري' &&
+      (profile?.year_level || profile?.academic_year || profile?.yearLevel)
+    );
+
+    // 2. Create or update profile in public.profiles
+    if (isSupabaseServerConfigured && supabaseAdmin) {
+      if (!profile) {
+        await supabaseAdmin.from('profiles').upsert({
+          id: authUser.id,
+          email: cleanEmail,
+          name: name,
+          full_name: name,
+          avatar: avatarUrl,
+          role: role,
+          university: null,
+          year_level: 1,
+          academic_year: 1,
+          onboarding_completed: false,
+          status: 'active',
+          subscription_tier: 'free',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          last_active_at: new Date().toISOString(),
+        });
+      } else {
+        const updates: any = {
+          last_active_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        if (avatarUrl && !profile.avatar) updates.avatar = avatarUrl;
+        if (name && (!profile.name || profile.name === 'طالب')) {
+          updates.name = name;
+          updates.full_name = name;
+        }
+        await supabaseAdmin.from('profiles').update(updates).eq('id', profile.id);
+      }
+    }
+
+    // Sync with local db cache
+    let localProfile = await db.profiles.findById(authUser.id);
+    if (!localProfile) {
+      localProfile = await db.profiles.findByEmail(cleanEmail);
+    }
+    if (!localProfile) {
+      await db.profiles.create({
+        id: authUser.id,
+        name,
+        email: cleanEmail,
+        role: role as any,
+        yearLevel: profile?.year_level || 1,
+        university: profile?.university || '',
+        onboardingCompleted: isComplete,
+        avatar: avatarUrl || undefined,
+        createdAt: new Date().toISOString(),
+        lastLoginDate: new Date().toISOString(),
+      });
+    }
+
+    // 3. Register device session
+    const deviceId = `dev_google_${Math.random().toString(36).substring(2, 9)}`;
+    const deviceName = 'متصفح Google OAuth';
+    await db.devices.registerDevice(
+      authUser.id,
+      deviceId,
+      deviceName,
+      ip,
+      userAgent,
+      true,
+      role
+    );
+
+    // 4. Create Session Token and Set HTTP-only Cookie
     const token = createToken({
-      userId: sessionUser.id,
-      email: email,
-      role: (profile?.role || (email === 'alihassanofficial911@gmail.com' ? 'admin' : 'student')) as any,
-      deviceId: `dev_google_${Math.random().toString(36).substring(2, 9)}`,
+      userId: authUser.id,
+      email: cleanEmail,
+      role: role as any,
+      deviceId,
     });
 
-    const response = NextResponse.redirect(new URL(targetPath, origin));
+    // 5. Determine redirection
+    const redirectPath = isComplete ? '/subjects' : '/onboarding';
+    const response = NextResponse.redirect(new URL(redirectPath, origin));
+
+    // Set official session cookies (med_auth_token, med_token, med_session, sb-access-token)
     setAuthCookie(response, token);
+    if (data.session?.access_token) {
+      response.cookies.set('sb-access-token', data.session.access_token, {
+        path: '/',
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 72 * 3600,
+        httpOnly: false,
+      });
+    }
+
     return response;
   } catch (err) {
-    console.error('Error during auth callback processing:', err);
-    return NextResponse.redirect(new URL('/login', origin));
+    console.error('Auth callback unhandled error:', err);
+    return NextResponse.redirect(new URL('/login?error=oauth_internal_error', origin));
   }
 }

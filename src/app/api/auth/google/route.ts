@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !anonKey || supabaseUrl.includes('your-project')) {
-    return NextResponse.redirect(new URL('/login?google_dialog=true', origin));
+    return NextResponse.redirect(new URL('/login?error=oauth_not_configured', origin));
   }
 
   try {
@@ -22,24 +22,21 @@ export async function GET(request: NextRequest) {
       provider: 'google',
       options: {
         redirectTo: `${origin}/auth/callback`,
+        queryParams: {
+          prompt: 'select_account',
+        },
       },
     });
 
     if (error || !data.url) {
-      return NextResponse.redirect(new URL('/login?google_dialog=true', origin));
+      console.error('Google OAuth init error:', error);
+      return NextResponse.redirect(new URL('/login?error=oauth_init_failed', origin));
     }
 
-    // Ping check if provider is enabled
-    try {
-      const pingCheck = await fetch(data.url, { method: 'HEAD', redirect: 'manual' });
-      if (pingCheck.status === 400) {
-        return NextResponse.redirect(new URL('/login?google_dialog=true', origin));
-      }
-    } catch {}
-
     return NextResponse.redirect(data.url);
-  } catch {
-    return NextResponse.redirect(new URL('/login?google_dialog=true', origin));
+  } catch (err: any) {
+    console.error('Google OAuth route error:', err);
+    return NextResponse.redirect(new URL('/login?error=oauth_init_failed', origin));
   }
 }
 

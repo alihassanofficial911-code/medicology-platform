@@ -117,6 +117,7 @@ export function setAuthCookie(response: NextResponse, token: string, maxAgeHours
   };
   response.cookies.set('med_auth_token', token, { ...common, httpOnly: true });
   response.cookies.set('med_token', token, { ...common, httpOnly: true });
+  response.cookies.set('med_session', token, { ...common, httpOnly: true });
   response.cookies.set('sb-access-token', token, { ...common, httpOnly: false });
 }
 
@@ -132,6 +133,7 @@ export function clearAuthCookie(response: NextResponse) {
   };
   response.cookies.set('med_auth_token', '', { ...common, httpOnly: true });
   response.cookies.set('med_token', '', { ...common, httpOnly: true });
+  response.cookies.set('med_session', '', { ...common, httpOnly: true });
   response.cookies.set('sb-access-token', '', { ...common, httpOnly: false });
 }
 
@@ -152,6 +154,7 @@ export async function getAuthSessionFromRequest(request: NextRequest): Promise<A
     const cookie =
       request.cookies.get('med_auth_token') ||
       request.cookies.get('med_token') ||
+      request.cookies.get('med_session') ||
       request.cookies.get('sb-access-token');
     if (cookie?.value) {
       token = cookie.value;
