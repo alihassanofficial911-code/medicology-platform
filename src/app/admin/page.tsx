@@ -2260,33 +2260,35 @@ export default function AdminPage() {
                     const percent = Math.min(100, Math.round((sub.solvedCount / maxVal) * 100));
 
                     return (
-                      <div key={sub.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center justify-between text-xs mb-1.5">
-                          <div className="flex items-center gap-2">
-                            <span className="font-black text-slate-400 text-xs w-4">#{idx + 1}</span>
-                            <span className="text-lg">{sub.icon}</span>
-                            <span className="font-bold text-slate-900 dark:text-white">
+                      <div key={sub.id} className="p-3 sm:p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 transition-all">
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          {/* Subject Info: Rank + Icon + Name (single language only) */}
+                          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+                            <span className="font-black text-slate-400 text-xs shrink-0 w-4 sm:w-5">#{idx + 1}</span>
+                            <span className="text-base shrink-0">{sub.icon}</span>
+                            <span className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm truncate">
                               {isAr ? sub.nameAr : sub.nameEn}
                             </span>
-                            <span className="text-[11px] text-slate-400">
-                              ({isAr ? sub.nameEn : sub.nameAr})
-                            </span>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-teal-600 text-xs">
-                              +{sub.solvedCount >= 300 ? 300 : sub.solvedCount} {isAr ? 'سؤال إكلينيكي' : 'clinical Qs'}
+
+                          {/* Trailing side: Compact Badge + Manage Button */}
+                          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                            <span className="whitespace-nowrap shrink-0 text-[11px] sm:text-xs font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/50 border border-teal-100 dark:border-teal-900/40 px-2 py-0.5 rounded-md">
+                              +{sub.solvedCount >= 300 ? 300 : sub.solvedCount} {isAr ? 'سؤال' : 'Qs'}
                             </span>
                             <button
                               onClick={() => {
                                 setFilterSubject(sub.id);
                                 setActiveTab('content');
                               }}
-                              className="text-[10px] text-primary-600 hover:underline"
+                              className="px-2.5 py-1 text-[11px] sm:text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400 transition-all shrink-0 shadow-xs"
                             >
                               {isAr ? 'إدارة' : 'Manage'}
                             </button>
                           </div>
                         </div>
+
+                        {/* Full-width Progress Bar */}
                         <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                           <div
                             className="bg-gradient-to-r from-teal-500 to-primary-600 h-full rounded-full transition-all duration-500"
@@ -2328,29 +2330,29 @@ export default function AdminPage() {
                         key={q.id}
                         className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-slate-300 transition-all flex items-start justify-between gap-3"
                       >
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1 flex-wrap">
-                            <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 sm:gap-2 mb-1 flex-wrap">
+                            <span className="text-[10px] font-mono font-bold text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded shrink-0">
                               {q.id}
                             </span>
-                            <span className="text-[11px] font-bold text-primary-600">
+                            <span className="text-[11px] font-bold text-primary-600 truncate max-w-[150px] sm:max-w-none">
                               {sub?.icon} {isAr ? sub?.nameAr : sub?.nameEn}
                             </span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${getDifficultyColor(q.difficulty)}`}>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full shrink-0 ${getDifficultyColor(q.difficulty)}`}>
                               {getDifficultyLabel(q.difficulty, isAr ? 'ar' : 'en', q.difficultySource || 'heuristic')}
                             </span>
-                            <span className="text-[10px] font-bold text-red-600 bg-red-50 dark:bg-red-950/40 px-1.5 py-0.5 rounded border border-red-200 dark:border-red-900">
+                            <span className="text-[10px] font-bold text-red-600 bg-red-50 dark:bg-red-950/40 px-1.5 py-0.5 rounded border border-red-200 dark:border-red-900 shrink-0">
                               {isAr ? `معدل خطأ ${errorPct}%` : `${errorPct}% Error`}
                             </span>
                           </div>
-                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-1">
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 line-clamp-1 break-words">
                             {q.text}
                           </p>
                         </div>
 
                         <button
                           onClick={() => handleOpenEditById(q.id)}
-                          className="btn-ghost text-xs py-1.5 px-2.5 text-blue-600 flex items-center gap-1 flex-shrink-0"
+                          className="btn-ghost text-xs py-1.5 px-2.5 text-blue-600 flex items-center gap-1 shrink-0"
                           title={isAr ? 'تعديل السؤال' : 'Edit Question'}
                         >
                           <Edit className="w-3.5 h-3.5" />

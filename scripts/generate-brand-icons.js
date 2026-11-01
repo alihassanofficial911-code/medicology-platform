@@ -187,14 +187,16 @@ async function generateAllIcons() {
 
   const svgBuffer = Buffer.from(svgContent, 'utf-8');
 
-  // 1. Save SVG files (New names + backwards-compatible names)
+  // 1. Save SVG files (medicology-app, medicology-logo + backwards-compatible names)
+  fs.writeFileSync(path.join(iconsDir, 'medicology-app.svg'), svgContent, 'utf-8');
+  fs.writeFileSync(path.join(publicDir, 'medicology-app.svg'), svgContent, 'utf-8');
   fs.writeFileSync(path.join(iconsDir, 'medicology-logo.svg'), svgContent, 'utf-8');
   fs.writeFileSync(path.join(publicDir, 'medicology-logo.svg'), svgContent, 'utf-8');
   fs.writeFileSync(path.join(iconsDir, 'icon-512.svg'), svgContent, 'utf-8');
   fs.writeFileSync(path.join(iconsDir, 'icon-192.svg'), svgContent, 'utf-8');
   fs.writeFileSync(path.join(publicDir, 'icon.svg'), svgContent, 'utf-8');
 
-  console.log('✓ SVGs written successfully (including medicology-logo.svg)');
+  console.log('✓ SVGs written successfully (including medicology-app.svg)');
 
   // 2. Generate PNGs across multiple sizes
   const png512 = await sharp(svgBuffer).resize(512, 512).png().toBuffer();
@@ -207,7 +209,13 @@ async function generateAllIcons() {
   const png32 = await sharp(svgBuffer).resize(32, 32).png().toBuffer();
   const png16 = await sharp(svgBuffer).resize(16, 16).png().toBuffer();
 
-  // Save new branded filenames in public/icons/ and public/
+  // Save medicology-app-*.png filenames
+  fs.writeFileSync(path.join(iconsDir, 'medicology-app-512.png'), png512);
+  fs.writeFileSync(path.join(iconsDir, 'medicology-app-192.png'), png192);
+  fs.writeFileSync(path.join(publicDir, 'medicology-app-512.png'), png512);
+  fs.writeFileSync(path.join(publicDir, 'medicology-app-192.png'), png192);
+
+  // Save medicology-logo-*.png filenames
   fs.writeFileSync(path.join(iconsDir, 'medicology-logo-512.png'), png512);
   fs.writeFileSync(path.join(iconsDir, 'medicology-logo-192.png'), png192);
   fs.writeFileSync(path.join(publicDir, 'medicology-logo-512.png'), png512);
