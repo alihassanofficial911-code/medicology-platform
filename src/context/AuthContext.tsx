@@ -25,6 +25,7 @@ interface AuthContextType {
   isLoading: boolean;
   rateLimitState: { isBlocked: boolean; remainingSeconds: number };
   login: (email: string, password: string, overrideDevice?: boolean, totpCode?: string) => Promise<LoginResult>;
+  loginWithSession: (token: string, userProfile: UserProfile) => void;
   loginAsGuest: () => void;
   logout: () => void;
   updateProfile: (data: Partial<UserProfile>) => void;
@@ -121,6 +122,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             streak: profile.streak_count || profile.daily_streak || 0,
             isSuspended: profile.status === 'banned' || Boolean(profile.is_suspended),
             suspensionReason: profile.suspension_reason || undefined,
+            phone: profile.phone || undefined,
+            studyGoal: profile.study_goal || undefined,
+            onboardingCompleted: Boolean(profile.onboarding_completed),
           };
           setUser(profileUser);
           return profileUser;
@@ -332,6 +336,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [syncUserProfile]
   );
 
+  const loginWithSession = useCallback((token: string, userProfile: UserProfile) => {
+    setClientAuthCookies(token);
+    setUser(userProfile);
+  }, []);
+
   const loginAsGuest = useCallback(() => {
     const devId = getOrCreateDeviceId();
     const guestUser: UserProfile = {
@@ -409,6 +418,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading: !mounted,
         rateLimitState,
         login,
+        loginWithSession,
         loginAsGuest,
         logout,
         updateProfile,

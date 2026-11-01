@@ -118,6 +118,9 @@ export interface UserProfile {
   dailyAnswerCount?: number;
   dailyAnswerDate?: string;
   apiRequestsCount?: number;
+  phone?: string;
+  studyGoal?: string;
+  onboardingCompleted?: boolean;
 }
 
 export interface StudentTestimonial {

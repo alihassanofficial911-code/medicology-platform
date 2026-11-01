@@ -103,7 +103,12 @@ export async function GET(request: NextRequest) {
       deviceId,
     });
 
-    const response = NextResponse.redirect(new URL('/', origin));
+    const isComplete = Boolean(
+      user.onboardingCompleted ||
+      (user.university && user.university !== 'كلية الطب البشري' && user.yearLevel)
+    );
+    const redirectPath = isComplete ? '/subjects' : '/onboarding';
+    const response = NextResponse.redirect(new URL(redirectPath, origin));
     setAuthCookie(response, token);
 
     return response;
