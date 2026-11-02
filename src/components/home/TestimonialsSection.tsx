@@ -48,53 +48,62 @@ export default function TestimonialsSection() {
 
         {/* Testimonials Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {testimonials.map((item) => (
-            <div
-              key={item.id}
-              className="card p-6 flex flex-col justify-between relative overflow-hidden border border-slate-200/80 dark:border-slate-800 hover:shadow-xl transition-all group"
-            >
-              <div className="absolute top-4 left-4 text-slate-100 dark:text-slate-800/80 -z-0 pointer-events-none group-hover:text-primary-50 dark:group-hover:text-slate-800 transition-colors">
-                <Quote className="w-16 h-16" />
-              </div>
+          {testimonials.map((item) => {
+            const isAr = language === 'ar';
+            const studentName = isAr ? item.name : (item.nameEn || item.name);
+            const studentUniversity = isAr ? item.university : (item.universityEn || item.university);
+            const scoreBadge = isAr ? item.scoreHighlight : (item.scoreHighlightEn || item.scoreHighlight);
+            const studentQuote = isAr ? item.quoteAr : (item.quoteEn || item.quoteAr);
+            const avatarInitial = studentName.replace(/^(د\.|Dr\.)\s*/i, '').trim().charAt(0) || 'D';
 
-              <div className="relative z-10">
-                {/* Rating Stars */}
-                <div className="flex items-center gap-1 mb-3">
-                  {[...Array(item.rating || 5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 text-amber-400 fill-amber-400" />
-                  ))}
+            return (
+              <div
+                key={item.id}
+                className="card p-6 flex flex-col justify-between relative overflow-hidden border border-slate-200/80 dark:border-slate-800 hover:shadow-xl transition-all group"
+              >
+                <div className="absolute top-4 left-4 text-slate-100 dark:text-slate-800/80 -z-0 pointer-events-none group-hover:text-primary-50 dark:group-hover:text-slate-800 transition-colors">
+                  <Quote className="w-16 h-16" />
                 </div>
 
-                {/* Score highlight badge if present */}
-                {item.scoreHighlight && (
-                  <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-green-50 dark:bg-green-950/60 text-green-700 dark:text-green-300 text-[11px] font-bold mb-3 border border-green-200 dark:border-green-800">
-                    <CheckCircle className="w-3 h-3" />
-                    <span>{item.scoreHighlight}</span>
+                <div className="relative z-10">
+                  {/* Rating Stars */}
+                  <div className="flex items-center gap-1 mb-3">
+                    {[...Array(item.rating || 5)].map((_, i) => (
+                      <Star key={i} className="w-4 h-4 text-amber-400 fill-amber-400" />
+                    ))}
                   </div>
-                )}
 
-                {/* Quote */}
-                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed italic mb-6">
-                  &ldquo;{language === 'ar' ? item.quoteAr : (item.quoteEn || item.quoteAr)}&rdquo;
-                </p>
-              </div>
+                  {/* Score highlight badge if present */}
+                  {scoreBadge && (
+                    <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-green-50 dark:bg-green-950/60 text-green-700 dark:text-green-300 text-[11px] font-bold mb-3 border border-green-200 dark:border-green-800">
+                      <CheckCircle className="w-3 h-3" />
+                      <span>{scoreBadge}</span>
+                    </div>
+                  )}
 
-              {/* Author Info */}
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 relative z-10">
-                <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary-600 to-teal-500 text-white flex items-center justify-center font-bold text-sm shadow-sm">
-                  {item.name.charAt(2) || item.name.charAt(0)}
-                </div>
-                <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                    {item.name}
-                  </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {item.university}
+                  {/* Quote */}
+                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed italic mb-6">
+                    &ldquo;{studentQuote}&rdquo;
                   </p>
                 </div>
+
+                {/* Author Info */}
+                <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3 relative z-10">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-primary-600 to-teal-500 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+                    {avatarInitial}
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                      {studentName}
+                    </h4>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {studentUniversity}
+                    </p>
+                  </div>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

@@ -86,22 +86,24 @@ export default function HomePage() {
   const [dailyStrikes, setDailyStrikes] = useState<Record<number, boolean>>({});
 
   const dailyQuestion = {
-    titleAr: 'حالة إكلينيكية حادة في الطوارئ (Emergency Cardiology Case)',
-    titleEn: 'Acute Emergency Cardiology Clinical Vignette',
+    titleAr: 'سؤال اليوم الإكلينيكي (Question of the Day)',
+    titleEn: 'Clinical Question of the Day (USMLE & EMLE Case)',
+    subtitleAr: 'حالة إكلينيكية حادة في الطوارئ (Emergency Cardiology Case)',
+    subtitleEn: 'Acute Emergency Cardiology Clinical Vignette',
     vignetteAr:
       'رجل يبلغ من العمر 54 عاماً، مدخن ومصاب بارتفاع ضغط الدم، يحضر إلى قسم الطوارئ بألم صدري حاد ضاغط خلف عظم القص يمتد إلى الذراع اليسرى والفك مستمر منذ 90 دقيقة مصحوباً بتعرق غزير وغثيان. العلامات الحيوية: الضغط 145/90، النبض 98، الأكسجين 97%. أظهر تخطيط القلب (ECG) ارتفاعاً في قطعة ST بمقدار 3 مم في الاتجاهات V1-V4 مع انقلاب في الموجة T. ما هو الإجراء التشخيصي والعلاجي الأولي الأكثر حسماً في تخفيض معدل الوفيات لدى هذا المريض؟',
     vignetteEn:
-      'A 54-year-old male with a history of hypertension and smoking presents to the emergency department with severe, crushing substernal chest pain radiating to his left arm and jaw for the past 90 minutes, accompanied by diaphoresis and nausea. Vital signs: BP 145/90 mm Hg, HR 98 bpm, SaO2 97%. ECG reveals 3-mm ST-segment elevation in leads V1-V4 with reciprocal T-wave inversions. What is the most definitive immediate intervention proven to reduce mortality in this patient?',
+      'A 54-year-old male smoker with hypertension presents to the ED with severe crushing retrosternal chest pain radiating to the left arm and jaw for the past 90 minutes, accompanied by diaphoresis and nausea. Vital signs: BP 145/90 mm Hg, HR 98 bpm, SaO2 97%. ECG reveals 3-mm ST-segment elevation in leads V1-V4 with reciprocal T-wave inversions. What is the most definitive immediate intervention proven to reduce mortality in this patient?',
     optionsAr: [
-      'إجراء قسطرة قلبية أولية وتوسيع فوري للشريان التاجي (Primary PCI خلال 90 دقيقة)',
+      'إجراء قسطرة قلبية أولية وتوسيع فوري للشريان التاجي (Emergent Primary PCI خلال 90 دقيقة)',
       'إعطاء حقنة مضاد تخثر (Low Molecular Weight Heparin) ومراقبة المريض في الجناح',
       'إجراء تصوير مقطعي للشرايين الرئوية (CT Pulmonary Angiogram) لاستبعاد الانصمام الرئوي',
       'إعطاء مسكنات أفيونية ومراقبة تخطيط القلب لمدة 24 ساعة في العناية المتوسطة',
     ],
     optionsEn: [
-      'Primary Percutaneous Coronary Intervention (PCI within 90 minutes door-to-balloon)',
-      'Administer therapeutic Low Molecular Weight Heparin and admit to telemetry ward',
-      'Perform CT Pulmonary Angiography to rule out acute pulmonary embolism',
+      'Emergent Primary PCI within 90 minutes (Door-to-Balloon reperfusion)',
+      'Administer therapeutic Low Molecular Weight Heparin and observe on telemetry ward',
+      'Perform urgent CT Pulmonary Angiography to rule out acute pulmonary embolism',
       'Administer intravenous opioid analgesia and observe serial ECGs for 24 hours',
     ],
     correctIndex: 0,
@@ -109,9 +111,11 @@ export default function HomePage() {
     objectiveAr:
       'في حالات احتشاء عضلة القلب المترافق مع ارتفاع قطعة ST (Anterior STEMI)، إعادة التروية العاجلة بواسطة Primary PCI خلال 90 دقيقة (Door-to-Balloon) هي المعيار الذهبي لإنقاذ عضلة القلب وتخفيض الوفيات بشكل حاسم.',
     objectiveEn:
-      'In acute ST-elevation myocardial infarction (STEMI), emergent reperfusion via Primary PCI within 90 minutes of medical contact is the gold standard that significantly reduces mortality.',
-    mnemonic:
-      'MONA meets PCI: Morphine, Oxygen, Nitroglycerin, Aspirin -> Urgent Door-to-Balloon PCI (< 90 min).',
+      'In acute ST-elevation myocardial infarction (Anterior STEMI), emergent reperfusion via Primary PCI within 90 minutes of medical contact (Door-to-Balloon) is the gold standard that significantly reduces mortality.',
+    mnemonicAr:
+      'بروتوكول MONA مع قسطرة عاجلة: مورفين، أكسجين، نيتروجلسرين، أسبرين -> قسطرة أولية عاجلة (Door-to-Balloon < 90 min)',
+    mnemonicEn:
+      'MONA meets PCI: Morphine, Oxygen, Nitroglycerin, Aspirin -> Urgent Door-to-Balloon PCI (< 90 min)',
   };
 
   const handleDailyOptionClick = (idx: number) => {
@@ -237,11 +241,11 @@ export default function HomePage() {
       </section>
 
       {/* ========================================================================= */}
-      {/* 1.5 Interactive Question of the Day (Live Preview - Desktop/Laptop Only)   */}
+      {/* 1.5 Interactive Question of the Day (Live Preview - All Devices)           */}
       {/* ========================================================================= */}
-      <section className="hidden md:block max-w-4xl mx-auto px-4 -mt-6 sm:-mt-8 mb-12 relative z-20">
+      <section className="block max-w-4xl mx-auto px-4 -mt-6 sm:-mt-8 mb-12 relative z-20">
         <ScrollReveal>
-          <div className="card p-6 sm:p-8 border-2 border-teal-500/50 bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-teal-500/5">
+          <div className="card p-5 sm:p-8 border-2 border-teal-500/50 bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-teal-500/5">
             {/* Header Badge */}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -253,7 +257,7 @@ export default function HomePage() {
                     {language === 'ar' ? 'جرّب بنفسك الآن (Live Preview)' : 'Interactive Live Preview'}
                   </span>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                    {language === 'ar' ? 'سؤال اليوم الإكلينيكي (Question of the Day)' : 'Clinical Question of the Day'}
+                    {language === 'ar' ? dailyQuestion.titleAr : dailyQuestion.titleEn}
                   </h3>
                 </div>
               </div>
@@ -423,7 +427,7 @@ export default function HomePage() {
                   </span>
                 </div>
                 <span className="font-mono text-xs font-bold bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-purple-200 text-purple-900 dark:text-purple-300">
-                  {dailyQuestion.mnemonic}
+                  {language === 'ar' ? dailyQuestion.mnemonicAr : dailyQuestion.mnemonicEn}
                 </span>
               </div>
 

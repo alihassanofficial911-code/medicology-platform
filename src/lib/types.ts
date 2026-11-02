@@ -126,13 +126,16 @@ export interface UserProfile {
 export interface StudentTestimonial {
   id: string;
   name: string;
+  nameEn?: string;
   university: string;
+  universityEn?: string;
   yearLevel: YearLevel;
   avatar?: string;
   rating: number; // 1 - 5
   quoteAr: string;
   quoteEn: string;
   scoreHighlight?: string; // e.g. "امتياز في الباطنة - 94%"
+  scoreHighlightEn?: string; // e.g. "Honors in Medicine - 94%"
   isApproved: boolean;
   isGenerated?: boolean;
   createdAt: string;
