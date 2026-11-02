@@ -72,6 +72,7 @@ export default function Navbar() {
   const primaryNavLinks = [
     { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
     { label: language === 'ar' ? 'المواد' : 'Subjects', href: '/subjects', icon: BookOpen },
+    { label: language === 'ar' ? 'المتصدرون 🏆' : 'Leaderboard 🏆', href: '/stats', icon: BarChart3 },
     { label: language === 'ar' ? 'البطاقات' : 'Flashcards', href: '/flashcards', icon: Brain },
     { label: language === 'ar' ? 'الاشتراكات' : 'Pricing', href: '/pricing', icon: CreditCard },
   ];
@@ -81,6 +82,7 @@ export default function Navbar() {
     ? [
         { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
         { label: language === 'ar' ? 'المواد الدراسية' : 'Subjects', href: '/subjects', icon: BookOpen },
+        { label: language === 'ar' ? 'لوحة المتصدرين 🏆' : 'Leaderboard 🏆', href: '/stats', icon: BarChart3 },
         { label: language === 'ar' ? 'البطاقات الذكية' : 'Flashcards', href: '/flashcards', icon: Brain },
         { label: language === 'ar' ? 'الاشتراكات والأسعار' : 'Pricing', href: '/pricing', icon: CreditCard },
         { label: language === 'ar' ? 'إحصائيات التقدم' : 'Analytics & Stats', href: '/stats', icon: BarChart3 },
@@ -89,6 +91,7 @@ export default function Navbar() {
     : [
         { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
         { label: language === 'ar' ? 'المواد الدراسية' : 'Subjects', href: '/subjects', icon: BookOpen },
+        { label: language === 'ar' ? 'لوحة المتصدرين 🏆' : 'Leaderboard 🏆', href: '/stats', icon: BarChart3 },
         { label: language === 'ar' ? 'البطاقات الذكية' : 'Flashcards', href: '/flashcards', icon: Brain },
         { label: language === 'ar' ? 'الاشتراكات والأسعار' : 'Pricing', href: '/pricing', icon: CreditCard },
       ];
@@ -210,7 +213,7 @@ export default function Navbar() {
                 title={language === 'ar' ? 'Switch to English' : 'التحويل إلى العربية'}
               >
                 <Globe className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-                <span>{language === 'ar' ? 'EN' : 'عربي'}</span>
+                <span>{language === 'ar' ? 'English' : 'العربية'}</span>
               </button>
 
               {/* Dark / Light Mode Toggle */}
@@ -426,7 +429,7 @@ export default function Navbar() {
                 <span>{language === 'ar' ? '🌐 لغة الواجهة (Language)' : '🌐 Platform Language'}</span>
               </div>
               <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-teal-700 dark:text-teal-300">
-                {language === 'ar' ? 'English' : 'عربي'}
+                {language === 'ar' ? 'English' : 'العربية'}
               </span>
             </button>
           </div>

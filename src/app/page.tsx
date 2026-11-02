@@ -30,8 +30,8 @@ import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 import ScrollReveal from '@/components/ui/ScrollReveal';
 import TiltCard from '@/components/ui/TiltCard';
 import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
+import { DAILY_CLINICAL_QUESTIONS } from '@/lib/data/dailyQuestions';
 
-export const dynamic = 'force-dynamic';
 
 export default function HomePage() {
   const { language, t } = useLanguage();
@@ -80,43 +80,51 @@ export default function HomePage() {
   const stat2 = useCountUp(16, 800);
   const stat3 = useCountUp(94, 900);
 
-  // ── Daily Question Interactive State ──
+  // ── Daily Question Interactive State & Auto-Rotation ──
+  const [questionIndex, setQuestionIndex] = useState(0);
   const [dailyDraft, setDailyDraft] = useState<number | null>(null);
   const [dailyRevealed, setDailyRevealed] = useState(false);
   const [dailyStrikes, setDailyStrikes] = useState<Record<number, boolean>>({});
 
-  const dailyQuestion = {
-    titleAr: 'سؤال اليوم الإكلينيكي (Question of the Day)',
-    titleEn: 'Clinical Question of the Day (USMLE & EMLE Case)',
-    subtitleAr: 'حالة إكلينيكية حادة في الطوارئ (Emergency Cardiology Case)',
-    subtitleEn: 'Acute Emergency Cardiology Clinical Vignette',
-    vignetteAr:
-      'رجل يبلغ من العمر 54 عاماً، مدخن ومصاب بارتفاع ضغط الدم، يحضر إلى قسم الطوارئ بألم صدري حاد ضاغط خلف عظم القص يمتد إلى الذراع اليسرى والفك مستمر منذ 90 دقيقة مصحوباً بتعرق غزير وغثيان. العلامات الحيوية: الضغط 145/90، النبض 98، الأكسجين 97%. أظهر تخطيط القلب (ECG) ارتفاعاً في قطعة ST بمقدار 3 مم في الاتجاهات V1-V4 مع انقلاب في الموجة T. ما هو الإجراء التشخيصي والعلاجي الأولي الأكثر حسماً في تخفيض معدل الوفيات لدى هذا المريض؟',
-    vignetteEn:
-      'A 54-year-old male smoker with hypertension presents to the ED with severe crushing retrosternal chest pain radiating to the left arm and jaw for the past 90 minutes, accompanied by diaphoresis and nausea. Vital signs: BP 145/90 mm Hg, HR 98 bpm, SaO2 97%. ECG reveals 3-mm ST-segment elevation in leads V1-V4 with reciprocal T-wave inversions. What is the most definitive immediate intervention proven to reduce mortality in this patient?',
-    optionsAr: [
-      'إجراء قسطرة قلبية أولية وتوسيع فوري للشريان التاجي (Emergent Primary PCI خلال 90 دقيقة)',
-      'إعطاء حقنة مضاد تخثر (Low Molecular Weight Heparin) ومراقبة المريض في الجناح',
-      'إجراء تصوير مقطعي للشرايين الرئوية (CT Pulmonary Angiogram) لاستبعاد الانصمام الرئوي',
-      'إعطاء مسكنات أفيونية ومراقبة تخطيط القلب لمدة 24 ساعة في العناية المتوسطة',
-    ],
-    optionsEn: [
-      'Emergent Primary PCI within 90 minutes (Door-to-Balloon reperfusion)',
-      'Administer therapeutic Low Molecular Weight Heparin and observe on telemetry ward',
-      'Perform urgent CT Pulmonary Angiography to rule out acute pulmonary embolism',
-      'Administer intravenous opioid analgesia and observe serial ECGs for 24 hours',
-    ],
-    correctIndex: 0,
-    peerPercentages: [84, 8, 5, 3],
-    objectiveAr:
-      'في حالات احتشاء عضلة القلب المترافق مع ارتفاع قطعة ST (Anterior STEMI)، إعادة التروية العاجلة بواسطة Primary PCI خلال 90 دقيقة (Door-to-Balloon) هي المعيار الذهبي لإنقاذ عضلة القلب وتخفيض الوفيات بشكل حاسم.',
-    objectiveEn:
-      'In acute ST-elevation myocardial infarction (Anterior STEMI), emergent reperfusion via Primary PCI within 90 minutes of medical contact (Door-to-Balloon) is the gold standard that significantly reduces mortality.',
-    mnemonicAr:
-      'بروتوكول MONA مع قسطرة عاجلة: مورفين، أكسجين، نيتروجلسرين، أسبرين -> قسطرة أولية عاجلة (Door-to-Balloon < 90 min)',
-    mnemonicEn:
-      'MONA meets PCI: Morphine, Oxygen, Nitroglycerin, Aspirin -> Urgent Door-to-Balloon PCI (< 90 min)',
+  // Auto-rotate Question on every page load / refresh
+  useEffect(() => {
+    try {
+      const total = DAILY_CLINICAL_QUESTIONS.length;
+      const storedLast = localStorage.getItem('med_last_qod_idx');
+      let nextIdx = 0;
+      if (storedLast !== null) {
+        const parsed = parseInt(storedLast, 10);
+        if (!isNaN(parsed) && parsed >= 0) {
+          nextIdx = (parsed + 1) % total;
+        } else {
+          nextIdx = Math.floor(Math.random() * total);
+        }
+      } else {
+        nextIdx = Math.floor(Math.random() * total);
+      }
+      setQuestionIndex(nextIdx);
+      localStorage.setItem('med_last_qod_idx', String(nextIdx));
+    } catch {
+      setQuestionIndex(0);
+    }
+  }, []);
+
+  const handleNextQuestion = () => {
+    const nextIdx = (questionIndex + 1) % DAILY_CLINICAL_QUESTIONS.length;
+    setQuestionIndex(nextIdx);
+    try {
+      localStorage.setItem('med_last_qod_idx', String(nextIdx));
+    } catch {}
+    handleDailyReset();
   };
+
+  const handleDailyReset = () => {
+    setDailyDraft(null);
+    setDailyRevealed(false);
+    setDailyStrikes({});
+  };
+
+  const dailyQuestion = DAILY_CLINICAL_QUESTIONS[questionIndex] || DAILY_CLINICAL_QUESTIONS[0];
 
   const handleDailyOptionClick = (idx: number) => {
     if (dailyRevealed) return;
@@ -136,12 +144,6 @@ export default function HomePage() {
   const handleDailyStrike = (idx: number, e: React.MouseEvent) => {
     e.stopPropagation();
     setDailyStrikes((prev) => ({ ...prev, [idx]: !prev[idx] }));
-  };
-
-  const handleDailyReset = () => {
-    setDailyDraft(null);
-    setDailyRevealed(false);
-    setDailyStrikes({});
   };
 
   const subjectsList = contextSubjects && contextSubjects.length > 0 ? contextSubjects : defaultSubjects;
@@ -262,14 +264,27 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                  {language === 'ar' ? 'USMLE & EMLE Case' : 'USMLE & EMLE Case'}
+                  {language === 'ar' ? dailyQuestion.subjectAr : dailyQuestion.subjectEn}
                 </span>
+
+                {/* 🔄 Next Case Button */}
+                <button
+                  type="button"
+                  onClick={handleNextQuestion}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 dark:hover:bg-teal-900/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 transition-all hover:scale-105 active:scale-95 shadow-xs cursor-pointer"
+                  title={language === 'ar' ? 'عرض حالة سريرية أخرى' : 'Next Clinical Case'}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{language === 'ar' ? '🔄 سؤال آخر' : '🔄 Next Case'}</span>
+                </button>
+
                 {dailyRevealed && (
                   <button
+                    type="button"
                     onClick={handleDailyReset}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     title={language === 'ar' ? 'إعادة تجربة السؤال' : 'Try Again'}
                   >
                     <RotateCcw className="w-4 h-4" />
@@ -290,7 +305,6 @@ export default function HomePage() {
                 const isSelected = dailyDraft === idx;
                 const isCorrect = idx === dailyQuestion.correctIndex;
                 const isStruck = Boolean(dailyStrikes[idx]);
-                const peerPct = dailyQuestion.peerPercentages[idx];
 
                 let borderClass = 'border-slate-200 dark:border-slate-700 hover:border-teal-500/60';
                 let bgClass = 'bg-white dark:bg-slate-800/80';
@@ -320,60 +334,53 @@ export default function HomePage() {
                       isStruck ? 'opacity-40 line-through' : ''
                     }`}
                   >
-                    {/* Peer Percentage Fill in Background when revealed */}
-                  {dailyRevealed && (
-                    <div
-                      className={`absolute inset-y-0 ${
-                        language === 'ar' ? 'right-0' : 'left-0'
-                      } pointer-events-none transition-all duration-700 ${
-                        isCorrect
-                          ? 'bg-green-500/15 dark:bg-green-500/20'
-                          : 'bg-slate-300/20 dark:bg-slate-700/30'
-                      }`}
-                      style={{ width: `${peerPct}%` }}
-                    />
-                  )}
-
-                  <div className="flex items-center gap-3 min-w-0 flex-1 z-10">
-                    <span
-                      className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${
-                        dailyRevealed
-                          ? isCorrect
-                            ? 'bg-green-500 text-white'
+                    <div className="flex items-center gap-3 min-w-0 flex-1 z-10">
+                      <span
+                        className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${
+                          dailyRevealed
+                            ? isCorrect
+                              ? 'bg-green-500 text-white'
+                              : isSelected
+                                ? 'bg-red-500 text-white'
+                                : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                             : isSelected
-                              ? 'bg-red-500 text-white'
+                              ? 'bg-teal-600 text-white shadow-sm'
                               : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-                          : isSelected
-                            ? 'bg-teal-600 text-white shadow-sm'
-                            : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      {letter}
-                    </span>
-                    <span className="text-xs sm:text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-200">
-                      {opt}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-shrink-0 z-10">
-                    {dailyRevealed && (
-                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                        {peerPct}%
-                      </span>
-                    )}
-                    {!dailyRevealed && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleDailyStrike(idx, e)}
-                        title={language === 'ar' ? 'شطب الخيار' : 'Strike option'}
-                        className="p-1 text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded transition-colors"
+                        }`}
                       >
-                        <Strikethrough className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                        {letter}
+                      </span>
+                      <span className="text-xs sm:text-sm font-medium leading-relaxed text-slate-800 dark:text-slate-200">
+                        {opt}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-shrink-0 z-10">
+                      {dailyRevealed && isCorrect && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>{language === 'ar' ? 'الإجابة الصحيحة' : 'Correct Answer'}</span>
+                        </span>
+                      )}
+                      {dailyRevealed && isSelected && !isCorrect && (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300 border border-red-300 dark:border-red-800 flex items-center gap-1">
+                          <XCircle className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+                          <span>{language === 'ar' ? 'إجابتك' : 'Your Answer'}</span>
+                        </span>
+                      )}
+                      {!dailyRevealed && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleDailyStrike(idx, e)}
+                          title={language === 'ar' ? 'شطب الخيار' : 'Strike option'}
+                          className="p-1 text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-700 rounded transition-colors"
+                        >
+                          <Strikethrough className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
+                );
             })}
           </div>
 

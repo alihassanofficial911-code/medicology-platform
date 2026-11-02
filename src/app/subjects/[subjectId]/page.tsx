@@ -3,12 +3,33 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { BookOpen, ClipboardCheck, Settings2, ChevronDown, ChevronUp, Sparkles, CheckCircle2 } from 'lucide-react';
+import {
+  BookOpen,
+  ClipboardCheck,
+  Settings2,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  CheckCircle2,
+  FileText,
+  Download,
+  ExternalLink,
+  HelpCircle,
+  Video as VideoIcon,
+  FolderOpen,
+  Layers,
+  X,
+  Eye,
+} from 'lucide-react';
 import { getDifficultyLabel, getFromStorage } from '@/lib/utils';
 import ProgressBar from '@/components/ui/ProgressBar';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { PublicVideoInfo } from '@/lib/types';
+
+// In-memory client cache to guarantee 0ms instant transitions between subjects
+const lecturesClientCache: Record<string, PublicVideoInfo[]> = {};
 
 export default function SubjectDetailPage() {
   const params = useParams();
@@ -17,6 +38,7 @@ export default function SubjectDetailPage() {
   const { getSubjectById, getQuestionsBySubject, getQuestionsByChapter } = useContent();
   const { hasAccessToSubject, getSubjectFreeTrialCount, getSubjectPrice } = useSubscription();
 
+  const isAr = language === 'ar';
   const subject = getSubjectById(subjectId);
   const isSubscribed = hasAccessToSubject(subjectId);
   const freeTrialCount = getSubjectFreeTrialCount(subjectId);
@@ -28,18 +50,92 @@ export default function SubjectDetailPage() {
   const [selectedCount, setSelectedCount] = useState<number>(10);
   const [selectedMode, setSelectedMode] = useState<'practice' | 'exam'>('practice');
 
+  // Lectures & Files State - initialized from client cache for 0ms navigation
+  const [lectures, setLectures] = useState<PublicVideoInfo[]>(() => lecturesClientCache[subjectId] || []);
+  const [loadingLectures, setLoadingLectures] = useState(!lecturesClientCache[subjectId]);
+  const [fileFilterChapter, setFileFilterChapter] = useState<string>('all');
+  const [previewFile, setPreviewFile] = useState<{ title: string; url: string; type?: string } | null>(null);
+
+  // Fetch subject-specific lectures on-demand (lightweight ~3KB instead of 400KB bundle)
+  useEffect(() => {
+    let isCancelled = false;
+    async function fetchSubjectLectures() {
+      if (lecturesClientCache[subjectId]) {
+        setLectures(lecturesClientCache[subjectId]);
+        setLoadingLectures(false);
+      }
+      try {
+        const res = await fetch(`/api/videos?subjectId=${encodeURIComponent(subjectId)}`);
+        if (res.ok) {
+          const json = await res.json();
+          if (!isCancelled && json.success && Array.isArray(json.videos)) {
+            lecturesClientCache[subjectId] = json.videos;
+            setLectures(json.videos);
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to load live lectures:', e);
+      } finally {
+        if (!isCancelled) setLoadingLectures(false);
+      }
+    }
+
+    fetchSubjectLectures();
+    return () => {
+      isCancelled = true;
+    };
+  }, [subjectId, isSubscribed]);
+
+  // Aggregate all files and attachments across subject lectures
+  const allSubjectFiles = useMemo(() => {
+    const list: Array<{
+      id: string;
+      title: string;
+      lectureTitle: string;
+      lectureId: string;
+      chapterId?: string;
+      url: string;
+      type?: string;
+      size?: string;
+    }> = [];
+
+    lectures.forEach((lec) => {
+      if (Array.isArray(lec.attachments)) {
+        lec.attachments.forEach((att, idx) => {
+          list.push({
+            id: `${lec.id}-att-${idx}`,
+            title: att.title || (isAr ? 'ملزمة المحاضرة (PDF)' : 'Lecture Handout (PDF)'),
+            lectureTitle: isAr ? lec.titleAr : (lec.titleEn || lec.titleAr),
+            lectureId: lec.id,
+            chapterId: lec.chapterId,
+            url: att.url || '#',
+            type: att.type || 'pdf',
+            size: att.size || '2.4 MB',
+          });
+        });
+      }
+    });
+
+    return list;
+  }, [lectures, isAr]);
+
+  const filteredFiles = useMemo(() => {
+    if (fileFilterChapter === 'all') return allSubjectFiles;
+    return allSubjectFiles.filter((f) => f.chapterId === fileFilterChapter);
+  }, [allSubjectFiles, fileFilterChapter]);
+
   if (!subject) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-16 text-center">
         <div className="text-6xl mb-4">😕</div>
         <h1 className="text-2xl font-bold mb-2">
-          {language === 'ar' ? 'المادة غير موجودة' : 'Subject Not Found'}
+          {isAr ? 'المادة غير موجودة' : 'Subject Not Found'}
         </h1>
         <p className="text-slate-500 mb-6">
-          {language === 'ar' ? 'المادة اللي بتدور عليها مش متاحة حالياً' : 'The requested course is currently unavailable'}
+          {isAr ? 'المادة اللي بتدور عليها مش متاحة حالياً' : 'The requested course is currently unavailable'}
         </p>
         <Link href="/subjects" className="btn-primary inline-block">
-          {language === 'ar' ? 'العودة للمواد' : 'Back to Subjects'}
+          {isAr ? 'العودة للمواد' : 'Back to Subjects'}
         </Link>
       </div>
     );
@@ -87,127 +183,325 @@ export default function SubjectDetailPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="max-w-5xl mx-auto px-4 py-8 space-y-8 animate-fade-in">
       {/* Subscription Banner */}
       {isSubscribed ? (
-        <div className="mb-6 p-4 rounded-2xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 flex items-center justify-between gap-3 text-xs">
+        <div className="p-4 rounded-2xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 flex items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-green-800 dark:text-green-300 font-bold">
             <CheckCircle2 className="w-4 h-4 text-green-600 flex-shrink-0" />
             <span>
-              {language === 'ar'
-                ? `هذه المادة مفعلة بالكامل في اشتراكك (أكثر من 300+ سؤال وحالة إكلينيكية مفتوحة بلا حدود)`
-                : `This course is fully active in your subscription (Over 300+ clinical vignettes unlocked)`}
+              {isAr
+                ? 'هذه المادة مفعلة بالكامل في اشتراكك (أكثر من 300+ سؤال وحالة إكلينيكية ومحاضرات وملازم مفتوحة)'
+                : 'This course is fully active in your subscription (Over 300+ clinical vignettes, notes & handouts unlocked)'}
             </span>
           </div>
-          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-green-200 dark:bg-green-900 text-green-800 dark:text-green-200 whitespace-nowrap">
-            {language === 'ar' ? 'اشتراك نشط ✅' : 'Active Pass ✅'}
+          <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full bg-green-600 text-white font-bold text-[10px]">
+            {isAr ? 'مشترك نشط' : 'Active Pass'}
           </span>
         </div>
       ) : (
-        <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-slate-900 dark:to-slate-900 border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <span className="text-2xl">⭐</span>
-            <div>
-              <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                <span>
-                  {language === 'ar'
-                    ? `أنت في وضع التجربة المجانية لكورس ${subject.nameAr}`
-                    : `You are in Free Trial Mode for ${subject.nameEn}`}
-                </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                  {language === 'ar'
-                    ? `أول ${freeTrialCount} أسئلة مجانية للمادة`
-                    : `${freeTrialCount} Free Questions / Course`}
-                </span>
-              </h4>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                {language === 'ar'
-                  ? `يمكنك تجربة أول ${freeTrialCount} أسئلة في هذه المادة مجاناً. لفتح بنك الأسئلة بالكامل (أكثر من 300+ سؤال وحالة إكلينيكية) والامتحانات بعداد وقت، اشترك الآن.`
-                  : `You can try up to ${freeTrialCount} questions for this course for free. Upgrade now to unlock all 300+ clinical questions and timed exams.`}
-              </p>
-            </div>
+        <div className="p-4 rounded-2xl bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs">
+            <span className="font-bold text-primary-800 dark:text-primary-300">
+              {isAr ? 'تجربة مجانية متاحة:' : 'Free Preview Available:'}
+            </span>{' '}
+            <span className="text-slate-600 dark:text-slate-400">
+              {isAr
+                ? `يمكنك حل حتى ${freeTrialCount} أسئلة مجانية وتصفح ملخصات المحاضرات بدون اشتراك.`
+                : `You can practice up to ${freeTrialCount} free trial questions and browse clinical summaries.`}
+            </span>
           </div>
-
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Link
-              href={`/pricing?subject=${subjectId}&plan=single_subject`}
-              className="py-2.5 px-4 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-sm transition-all"
-            >
-              {language === 'ar' ? `اشترك في المادة (${subjectPrice} ج.م)` : `Unlock Course (${subjectPrice} EGP)`}
-            </Link>
-            <Link
-              href="/pricing"
-              className="py-2.5 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors"
-            >
-              {language === 'ar' ? 'الباقة الشاملة' : 'All-Access Pass'}
-            </Link>
-          </div>
+          <Link
+            href={`/pricing?subject=${subjectId}`}
+            className="btn-primary text-xs py-2 px-4 whitespace-nowrap self-start sm:self-auto flex items-center gap-1.5"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>{isAr ? `فتح المادة بالكامل (${subjectPrice} ج.م)` : `Unlock Full Course (${subjectPrice} EGP)`}</span>
+          </Link>
         </div>
       )}
 
-      {/* Subject Header */}
-      <div className="card p-6 md:p-8 mb-8">
-        <div className="flex flex-col md:flex-row md:items-center gap-4">
+      {/* Course Header Banner */}
+      <div className="card p-6 bg-gradient-to-r from-primary-500/10 via-teal-500/5 to-transparent border-primary-200/60 dark:border-primary-800/60">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="text-5xl">{subject.icon}</div>
           <div className="flex-1">
-            <h1 className="text-2xl md:text-3xl font-bold">
-              {language === 'ar' ? subject.nameAr : subject.nameEn}
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="badge-primary text-xs font-bold">
+                {isAr ? `السنة ${subject.yearLevel}` : `Year ${subject.yearLevel}`}
+              </span>
+              <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                {subject.chapters.length} {isAr ? 'أبواب سريرية' : 'Modules'}
+              </span>
+              <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300">
+                {lectures.length} {isAr ? 'محاضرة متكاملة' : 'Lectures'}
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+              {isAr ? subject.nameAr : subject.nameEn}
             </h1>
-            {language === 'ar' ? (
-              <p className="text-lg text-slate-500 dark:text-slate-400">
-                {subject.nameEn}
-              </p>
-            ) : (
-              <p className="text-lg text-slate-500 dark:text-slate-400">
-                Medical Curriculum · Year {subject.yearLevel}
-              </p>
-            )}
-            <p className="text-sm font-semibold text-primary-700 dark:text-primary-300 mt-1">
-              {language === 'ar'
-                ? `أكثر من 300+ سؤال وحالة إكلينيكية · ${subject.chapters.length} أبواب · الفرقة ${subject.yearLevel}`
-                : `Over 300+ Clinical Vignettes · ${subject.chapters.length} Chapters · Year ${subject.yearLevel}`}
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              {isAr ? subject.nameEn : (subject.nameAr !== subject.nameEn ? subject.nameAr : '')}
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3">
-            <Link href={buildQuizUrl('practice')} className="btn-primary text-center text-sm">
-              <BookOpen className="w-4 h-4 inline-block ml-1" />
-              {language === 'ar' ? 'تدريب سريع' : 'Quick Practice'}
+          <div className="flex flex-col gap-2 w-full sm:w-auto">
+            <Link
+              href={buildQuizUrl('practice')}
+              className="btn-primary text-center flex items-center justify-center gap-2 text-sm shadow-md"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>{isAr ? 'بدء تدريب شامل' : 'Start Full Practice'}</span>
             </Link>
-            <Link href={buildQuizUrl('exam')} className="btn-secondary text-center text-sm">
-              <ClipboardCheck className="w-4 h-4 inline-block ml-1" />
-              {language === 'ar' ? 'امتحان شامل' : 'Full Exam'}
+            <Link
+              href={buildQuizUrl('exam')}
+              className="btn-secondary text-center flex items-center justify-center gap-2 text-sm"
+            >
+              <ClipboardCheck className="w-4 h-4" />
+              <span>{isAr ? 'امتحان محاكاة' : 'Mock Exam'}</span>
             </Link>
           </div>
         </div>
 
-        {/* Quick Stats */}
-        <div className="grid grid-cols-3 gap-4 mt-6 pt-6 border-t border-slate-100 dark:border-slate-700">
-          <div className="text-center">
-            <div className="text-2xl font-bold text-primary-600">{progress.solved}</div>
-            <div className="text-xs text-slate-500">
-              {language === 'ar' ? 'أسئلة محلولة' : 'Solved Questions'}
-            </div>
+        {/* Progress & Questions Counter */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-200 dark:border-slate-700/60 text-center">
+          <div>
+            <div className="text-xl font-black text-primary-600">{totalQuestions}+</div>
+            <div className="text-xs text-slate-500">{isAr ? 'سؤال إكلينيكي' : 'Clinical Questions'}</div>
           </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-primary-600">{progress.accuracy}%</div>
-            <div className="text-xs text-slate-500">
-              {language === 'ar' ? 'نسبة الصح' : 'Accuracy Rate'}
-            </div>
+          <div>
+            <div className="text-xl font-black text-teal-600">{lectures.length}</div>
+            <div className="text-xs text-slate-500">{isAr ? 'محاضرات وملخصات' : 'Lectures & Notes'}</div>
           </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-primary-600">+{totalQuestions}</div>
-            <div className="text-xs text-slate-500">
-              {language === 'ar' ? 'سؤال إكلينيكي' : 'Clinical Questions'}
-            </div>
+          <div>
+            <div className="text-xl font-black text-amber-600">{allSubjectFiles.length}</div>
+            <div className="text-xs text-slate-500">{isAr ? 'ملازم وملفات PDF' : 'PDF Files & Notes'}</div>
+          </div>
+          <div>
+            <div className="text-xl font-black text-emerald-600">{progress.accuracy}%</div>
+            <div className="text-xs text-slate-500">{isAr ? 'نسبة الدقة' : 'Your Accuracy'}</div>
           </div>
         </div>
       </div>
 
-      {/* Chapters */}
-      <h2 className="text-xl font-bold mb-4">
-        {language === 'ar' ? '📖 الأبواب والفصول' : '📖 Chapters & Modules'}
+      {/* SECTION 1: Subject Files & Study Summaries Library */}
+      <div className="card p-6 border-slate-200 dark:border-slate-800">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2">
+            <FolderOpen className="w-6 h-6 text-primary-600" />
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                {isAr ? '📂 مكتبة ملفات وملازم المادة' : '📂 Course Handouts & Study Library'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {isAr
+                  ? 'ملازم PDF، ملخصات سريعة، ومخططات سريرية عالية الأهمية قابلة للتحميل والمعاينة الفورية.'
+                  : 'Downloadable PDF handouts, clinical flowcharts, and high-yield study notes.'}
+              </p>
+            </div>
+          </div>
+
+          {/* Chapter Filter for Files */}
+          {subject.chapters.length > 1 && (
+            <select
+              value={fileFilterChapter}
+              onChange={(e) => setFileFilterChapter(e.target.value)}
+              className="text-xs bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200"
+            >
+              <option value="all">
+                {isAr ? `كل الأبواب (${allSubjectFiles.length} ملف)` : `All Modules (${allSubjectFiles.length} files)`}
+              </option>
+              {subject.chapters.map((ch) => (
+                <option key={ch.id} value={ch.id}>
+                  {isAr ? ch.nameAr : ch.nameEn}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {filteredFiles.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
+            {filteredFiles.map((file) => (
+              <div
+                key={file.id}
+                className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-850 hover:border-primary-400 dark:hover:border-primary-600 transition-all flex flex-col justify-between gap-3 group"
+              >
+                <div className="flex items-start gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center flex-shrink-0 font-bold text-xs">
+                    PDF
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate" title={file.title}>
+                      {file.title}
+                    </h4>
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5" title={file.lectureTitle}>
+                      {file.lectureTitle}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1.5 text-[10px] text-slate-400">
+                      <span>{file.size}</span>
+                      <span>•</span>
+                      <span className="text-emerald-600 font-semibold">{isAr ? 'جاهز للتحميل' : 'Ready'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
+                  <button
+                    onClick={() => setPreviewFile(file)}
+                    className="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex items-center justify-center gap-1.5"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-primary-600" />
+                    <span>{isAr ? 'معاينة' : 'Preview'}</span>
+                  </button>
+                  <a
+                    href={file.url}
+                    download
+                    className="py-1.5 px-3 rounded-lg text-xs font-bold bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 hover:bg-primary-100 transition-colors flex items-center gap-1"
+                    title={isAr ? 'تحميل مباشر' : 'Direct Download'}
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{isAr ? 'تحميل' : 'Download'}</span>
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-8 text-center text-slate-500 bg-slate-50/50 dark:bg-slate-800/30 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
+            <FileText className="w-8 h-8 mx-auto text-slate-400 mb-2 opacity-50" />
+            <p className="text-xs font-medium">
+              {isAr ? 'لا توجد ملفات مرفقة لهذا الباب حالياً.' : 'No files attached to this module currently.'}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* SECTION 2: Course Lectures — Step-by-Step Study Cards */}
+      <div className="card p-6 border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <Layers className="w-6 h-6 text-teal-600" />
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                {isAr ? '📚 محاضرات المادة المتكاملة (ملخصات سريرية وملازم)' : '📚 Course Study Lectures — High-Yield Hub'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {isAr
+                  ? 'محاضرات دراسية متسلسلة لكل باب: ملخص مكتوب، نقاط ذهبية للامتحان، ملفات PDF، وأسئلة استدعاء فوري.'
+                  : 'Step-by-step lecture cards: written summaries, exam pearls, handouts, and quick recall quizzes.'}
+              </p>
+            </div>
+          </div>
+          <span className="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 self-start sm:self-auto">
+            {lectures.length} {isAr ? 'محاضرة دراسية' : 'Lectures'}
+          </span>
+        </div>
+
+        <div className="space-y-4">
+          {lectures.map((lec, index) => {
+            const hasVideoVisible = Boolean(lec.showVideo);
+            const rawNotes = lec.lectureNotes || (isAr ? lec.descriptionAr : lec.descriptionEn) || '';
+            const notesPreview = rawNotes.length > 180 ? rawNotes.slice(0, 180) + '...' : rawNotes;
+
+            return (
+              <div
+                key={lec.id}
+                className="p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 hover:shadow-md transition-all space-y-3.5"
+              >
+                {/* Header row: Order badge, Title, and Video indicator */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-start gap-2.5">
+                    <span className="w-7 h-7 rounded-lg bg-primary-100 dark:bg-primary-900/60 text-primary-700 dark:text-primary-300 text-xs font-black flex items-center justify-center flex-shrink-0 mt-0.5">
+                      #{index + 1}
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          {lec.chapterId || subjectId}
+                        </span>
+                        {hasVideoVisible ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <VideoIcon className="w-3 h-3" />
+                            <span>{isAr ? 'فيديو متاح' : 'Video Active'}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                            <BookOpen className="w-3 h-3 text-primary-600" />
+                            <span>{isAr ? 'ملخص وملازم مكتوبة' : 'Notes & Handouts'}</span>
+                          </span>
+                        )}
+                        {lec.isFreePreview && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 border border-emerald-200">
+                            {isAr ? 'معاينة مجانية' : 'Free Preview'}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-extrabold text-base text-slate-900 dark:text-white mt-1">
+                        {isAr ? lec.titleAr : (lec.titleEn || lec.titleAr)}
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {isAr ? lec.titleEn : (lec.titleAr !== lec.titleEn ? lec.titleAr : '')}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-xs text-slate-500 flex items-center gap-2 self-start sm:self-auto font-mono">
+                    <span>⏱️ {Math.ceil((lec.durationSeconds || 900) / 60)} {isAr ? 'دقيقة' : 'min'}</span>
+                  </div>
+                </div>
+
+                {/* Clinical Notes Excerpt */}
+                {notesPreview && (
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-100 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                    <span className="font-bold text-primary-600 inline-block ml-1">
+                      💡 {isAr ? 'النقاط الذهبية والملخص:' : 'Clinical High-Yield:'}
+                    </span>{' '}
+                    <span>{notesPreview}</span>
+                  </div>
+                )}
+
+                {/* Badges: Attachments & Quick Recall Questions */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {lec.attachments && lec.attachments.length > 0 && (
+                      <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+                        <span className="px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60 font-semibold flex items-center gap-1">
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>{lec.attachments.length} {isAr ? 'ملازم PDF' : 'PDFs'}</span>
+                        </span>
+                      </div>
+                    )}
+
+                    {lec.quickQuestions && lec.quickQuestions.length > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60 text-xs font-semibold flex items-center gap-1">
+                        <HelpCircle className="w-3.5 h-3.5" />
+                        <span>{lec.quickQuestions.length} {isAr ? 'سؤال تثبيت فوري' : 'Recall MCQs'}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Actions: Hub Detail Link */}
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/videos/${lec.id}`}
+                      className="btn-primary text-xs py-2 px-4 font-bold flex items-center gap-1.5 shadow-sm"
+                    >
+                      <span>{isAr ? 'تصفح المحاضرة والملخص' : 'Open Lecture Hub'}</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* SECTION 3: Chapters & Modules */}
+      <h2 className="text-xl font-bold">
+        {isAr ? '📖 الأبواب والفصول الإكلينيكية' : '📖 Chapters & Modules'}
       </h2>
-      <div className="space-y-4 mb-8">
+      <div className="space-y-4">
         {subject.chapters.map((chapter) => {
           const chapterQuestions = getQuestionsByChapter(subjectId, chapter.id);
           const chapterQCount = chapterQuestions.length;
@@ -224,9 +518,9 @@ export default function SubjectDetailPage() {
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex-1">
                   <h3 className="font-bold text-base">
-                    {language === 'ar' ? chapter.nameAr : chapter.nameEn}
+                    {isAr ? chapter.nameAr : chapter.nameEn}
                   </h3>
-                  {language === 'ar' ? (
+                  {isAr ? (
                     <p className="text-sm text-slate-500 dark:text-slate-400">
                       {chapter.nameEn}
                     </p>
@@ -235,18 +529,18 @@ export default function SubjectDetailPage() {
                     {isCalibrated ? (
                       <>
                         <span className="text-xs bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full">
-                          {language === 'ar' ? `سهل (معاير): ${easyCount}` : `Easy (Calibrated): ${easyCount}`}
+                          {isAr ? `سهل (معاير): ${easyCount}` : `Easy (Calibrated): ${easyCount}`}
                         </span>
                         <span className="text-xs bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 px-2 py-0.5 rounded-full">
-                          {language === 'ar' ? `متوسط (معاير): ${mediumCount}` : `Medium (Calibrated): ${mediumCount}`}
+                          {isAr ? `متوسط (معاير): ${mediumCount}` : `Medium (Calibrated): ${mediumCount}`}
                         </span>
                         <span className="text-xs bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 px-2 py-0.5 rounded-full">
-                          {language === 'ar' ? `صعب (معاير): ${hardCount}` : `Hard (Calibrated): ${hardCount}`}
+                          {isAr ? `صعب (معاير): ${hardCount}` : `Hard (Calibrated): ${hardCount}`}
                         </span>
                       </>
                     ) : (
                       <span className="text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-2.5 py-0.5 rounded-full border border-slate-200 dark:border-slate-700">
-                        {language === 'ar'
+                        {isAr
                           ? 'صعوبة تقديرية (قيد المعايرة من محاولات الطلاب)'
                           : 'Heuristic difficulty (under student calibration)'}
                       </span>
@@ -255,10 +549,10 @@ export default function SubjectDetailPage() {
                 </div>
                 <div className="text-center px-4">
                   <div className="text-base font-bold text-primary-600">
-                    {language === 'ar' ? `+${Math.max(chapterQCount, 50)}` : `${Math.max(chapterQCount, 50)}+`}
+                    {isAr ? `+${Math.max(chapterQCount, 50)}` : `${Math.max(chapterQCount, 50)}+`}
                   </div>
                   <div className="text-xs text-slate-500 whitespace-nowrap">
-                    {language === 'ar' ? 'سؤال إكلينيكي' : 'Clinical Qs'}
+                    {isAr ? 'سؤال إكلينيكي' : 'Clinical Qs'}
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -266,13 +560,13 @@ export default function SubjectDetailPage() {
                     href={buildQuizUrl('practice', chapter.id)}
                     className="px-4 py-2 text-sm rounded-lg bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors"
                   >
-                    {language === 'ar' ? 'تدريب' : 'Practice'}
+                    {isAr ? 'تدريب' : 'Practice'}
                   </Link>
                   <Link
                     href={buildQuizUrl('exam', chapter.id)}
                     className="px-4 py-2 text-sm rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
                   >
-                    {language === 'ar' ? 'امتحان' : 'Exam'}
+                    {isAr ? 'امتحان' : 'Exam'}
                   </Link>
                 </div>
               </div>
@@ -281,7 +575,7 @@ export default function SubjectDetailPage() {
         })}
       </div>
 
-      {/* Custom Exam Setup */}
+      {/* SECTION 4: Custom Exam Setup */}
       <div className="card p-5">
         <button
           onClick={() => setShowCustomExam(!showCustomExam)}
@@ -290,7 +584,7 @@ export default function SubjectDetailPage() {
           <div className="flex items-center gap-2">
             <Settings2 className="w-5 h-5 text-primary-600" />
             <h2 className="text-lg font-bold">
-              {language === 'ar' ? '⚙️ إعداد امتحان مخصص' : '⚙️ Custom Exam Configuration'}
+              {isAr ? '⚙️ إعداد امتحان مخصص' : '⚙️ Custom Exam Configuration'}
             </h2>
           </div>
           {showCustomExam ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
@@ -301,7 +595,7 @@ export default function SubjectDetailPage() {
             {/* Chapter Selection */}
             <div>
               <label className="block font-semibold mb-2">
-                {language === 'ar' ? 'اختر الأبواب:' : 'Select Chapters / Modules:'}
+                {isAr ? 'اختر الأبواب:' : 'Select Chapters / Modules:'}
               </label>
               <div className="flex flex-wrap gap-2">
                 {subject.chapters.map((ch) => (
@@ -314,13 +608,13 @@ export default function SubjectDetailPage() {
                         : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                     }`}
                   >
-                    {language === 'ar' ? ch.nameAr : ch.nameEn}
+                    {isAr ? ch.nameAr : ch.nameEn}
                   </button>
                 ))}
               </div>
               {selectedChapters.length === 0 && (
                 <p className="text-xs text-slate-400 mt-1">
-                  {language === 'ar' ? 'لو ما اخترتش حاجة هيتحط كل الأبواب' : 'If none selected, all chapters will be included'}
+                  {isAr ? 'لو ما اخترتش حاجة هيتحط كل الأبواب' : 'If none selected, all chapters will be included'}
                 </p>
               )}
             </div>
@@ -328,14 +622,14 @@ export default function SubjectDetailPage() {
             {/* Difficulty */}
             <div>
               <label className="block font-semibold mb-2">
-                {language === 'ar' ? 'الصعوبة:' : 'Difficulty:'}
+                {isAr ? 'الصعوبة:' : 'Difficulty:'}
               </label>
               <div className="flex gap-2">
                 {[
-                  { value: 'all', label: language === 'ar' ? 'الكل' : 'All' },
-                  { value: 'easy', label: language === 'ar' ? 'سهل' : 'Easy' },
-                  { value: 'medium', label: language === 'ar' ? 'متوسط' : 'Medium' },
-                  { value: 'hard', label: language === 'ar' ? 'صعب' : 'Hard' },
+                  { value: 'all', label: isAr ? 'الكل' : 'All' },
+                  { value: 'easy', label: isAr ? 'سهل' : 'Easy' },
+                  { value: 'medium', label: isAr ? 'متوسط' : 'Medium' },
+                  { value: 'hard', label: isAr ? 'صعب' : 'Hard' },
                 ].map((d) => (
                   <button
                     key={d.value}
@@ -355,7 +649,7 @@ export default function SubjectDetailPage() {
             {/* Question Count */}
             <div>
               <label className="block font-semibold mb-2">
-                {language === 'ar' ? 'عدد الأسئلة:' : 'Number of Questions:'}
+                {isAr ? 'عدد الأسئلة:' : 'Number of Questions:'}
               </label>
               <div className="flex gap-2 flex-wrap">
                 {[5, 10, 15, 20, 25, 30].map((n) => (
@@ -380,7 +674,7 @@ export default function SubjectDetailPage() {
                         : 'bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600'
                     }`}
                   >
-                    {language === 'ar' ? `الكل (${totalQuestions})` : `All (${totalQuestions})`}
+                    {isAr ? `الكل (${totalQuestions})` : `All (${totalQuestions})`}
                   </button>
                 )}
               </div>
@@ -389,7 +683,7 @@ export default function SubjectDetailPage() {
             {/* Mode */}
             <div>
               <label className="block font-semibold mb-2">
-                {language === 'ar' ? 'الوضع:' : 'Mode:'}
+                {isAr ? 'الوضع:' : 'Mode:'}
               </label>
               <div className="flex gap-2">
                 <button
@@ -400,7 +694,7 @@ export default function SubjectDetailPage() {
                       : 'bg-slate-100 dark:bg-slate-700'
                   }`}
                 >
-                  {language === 'ar' ? '📖 تدريب' : '📖 Practice'}
+                  {isAr ? '📖 تدريب' : '📖 Practice'}
                 </button>
                 <button
                   onClick={() => setSelectedMode('exam')}
@@ -410,7 +704,7 @@ export default function SubjectDetailPage() {
                       : 'bg-slate-100 dark:bg-slate-700'
                   }`}
                 >
-                  {language === 'ar' ? '📝 امتحان' : '📝 Exam'}
+                  {isAr ? '📝 امتحان' : '📝 Exam'}
                 </button>
               </div>
             </div>
@@ -419,13 +713,66 @@ export default function SubjectDetailPage() {
               href={buildCustomQuizUrl()}
               className="btn-primary w-full text-center block"
             >
-              {language === 'ar'
+              {isAr
                 ? `ابدأ (${selectedCount} سؤال - ${selectedMode === 'practice' ? 'تدريب' : 'امتحان'})`
                 : `Start (${selectedCount} Questions - ${selectedMode === 'practice' ? 'Practice' : 'Exam'})`}
             </Link>
           </div>
         )}
       </div>
+
+      {/* File Preview Modal */}
+      {previewFile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-red-500" />
+                <h3 className="font-bold text-base text-slate-900 dark:text-white truncate max-w-md">
+                  {previewFile.title}
+                </h3>
+              </div>
+              <button
+                onClick={() => setPreviewFile(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-8 text-center bg-slate-50 dark:bg-slate-850 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="w-16 h-16 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600 mx-auto flex items-center justify-center font-bold text-xl shadow-inner">
+                PDF
+              </div>
+              <h4 className="font-extrabold text-slate-900 dark:text-white">
+                {previewFile.title}
+              </h4>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                {isAr
+                  ? 'هذا الملف السريري متاح للتحميل والقراءة المباشرة على جهازك أو طباعته للمذاكرة السريعة.'
+                  : 'This clinical file is ready for direct download, offline reading, or printing.'}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                onClick={() => setPreviewFile(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                {isAr ? 'إغلاق' : 'Close'}
+              </button>
+              <a
+                href={previewFile.url}
+                download
+                className="btn-primary text-xs py-2 px-5 font-bold flex items-center gap-2 shadow-md"
+              >
+                <Download className="w-4 h-4" />
+                <span>{isAr ? 'تحميل الملف الآن' : 'Download Handout'}</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

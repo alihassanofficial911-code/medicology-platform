@@ -12,31 +12,43 @@ import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 function mapOAuthError(rawError: string | null, lang: 'ar' | 'en'): string {
   if (!rawError) return '';
   const decoded = decodeURIComponent(rawError);
+  const lower = decoded.toLowerCase();
+
   if (
-    decoded.includes('Unable to exchange external code') ||
-    decoded.includes('invalid_client') ||
-    decoded.includes('client secret is invalid')
+    lower.includes('unable to exchange external code') ||
+    lower.includes('invalid_client') ||
+    lower.includes('client secret is invalid')
   ) {
     return lang === 'ar'
-      ? 'فشل تسجيل الدخول بحساب Google: لم يتم تحديث مفاتيح الربط (Client ID / Client Secret) بشكل متطابق في لوحة تحكم Supabase. يرجى حفظ Client ID و Client Secret في Supabase.'
-      : 'Google Sign-In failed: Client ID and Client Secret mismatch in Supabase Dashboard. Please verify and save credentials in Supabase.';
+      ? 'فشل تسجيل الدخول بحساب Google: مفتاح العميل السري (Client Secret) في Supabase غير متطابق. يُرجى نسخ Client Secret الجديد ولصقه في إعدادات Google Provider داخل Supabase ثم الضغط على Save.'
+      : 'Google Sign-In failed: Client Secret mismatch in Supabase Dashboard. Please paste the new Client Secret into Supabase and click Save.';
   }
-  if (decoded === 'oauth_not_configured' || decoded === 'supabase_not_configured') {
+  if (lower.includes('deleted_client')) {
+    return lang === 'ar'
+      ? 'تم طلب الدخول بمعرّف عميل قديم محذوف. يرجى إغلاق علامة تبويب جوجل القديمة، وتحديث الصفحة، والمحاولة مرة أخرى.'
+      : 'An outdated OAuth client was requested. Please close old Google tabs, refresh, and try again.';
+  }
+  if (lower.includes('access_denied')) {
+    return lang === 'ar'
+      ? 'تم رفض إمكانية الوصول: الحساب غير مسجل في قائمة مستخدمي الاختبار (Test Users) في Google Cloud Console، أو يلزم نشر شاشة الموافقة (Publish App).'
+      : 'Access denied: User is not added to Test Users in Google Cloud Console, or OAuth consent screen needs to be published.';
+  }
+  if (lower === 'oauth_not_configured' || lower === 'supabase_not_configured') {
     return lang === 'ar'
       ? 'خدمة تسجيل الدخول بحساب Google قيد الإعداد، يرجى الدخول بالبريد وكلمة المرور'
       : 'Google Sign-In is being configured. Please sign in with email and password.';
   }
-  if (decoded === 'oauth_exchange_failed') {
+  if (lower === 'oauth_exchange_failed') {
     return lang === 'ar'
       ? 'فشل استبدال كود التحقق من Google، يرجى المحاولة مرة أخرى أو التسجيل بالبريد'
       : 'Google authentication failed. Please try again or use email sign-in.';
   }
-  if (decoded === 'oauth_init_failed') {
+  if (lower === 'oauth_init_failed') {
     return lang === 'ar'
       ? 'تعذر بدء تسجيل الدخول بحساب Google. يرجى المحاولة مرة أخرى.'
       : 'Failed to initiate Google Sign-In. Please try again.';
   }
-  if (decoded === 'no_auth_code') {
+  if (lower === 'no_auth_code') {
     return lang === 'ar'
       ? 'لم يتم استلام كود التحقق من حساب Google.'
       : 'No authorization code received from Google.';

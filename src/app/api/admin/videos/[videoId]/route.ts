@@ -43,6 +43,7 @@ export async function PUT(
     if (body.isFreePreview !== undefined) updates.isFreePreview = Boolean(body.isFreePreview);
     if (body.isPlaceholder !== undefined) updates.isPlaceholder = Boolean(body.isPlaceholder);
     if (body.isPublished !== undefined) updates.isPublished = Boolean(body.isPublished);
+    if (body.showVideo !== undefined) updates.showVideo = Boolean(body.showVideo);
 
     if (body.timestamps !== undefined) updates.timestamps = Array.isArray(body.timestamps) ? body.timestamps : [];
     if (body.lectureNotes !== undefined) updates.lectureNotes = typeof body.lectureNotes === 'string' ? body.lectureNotes : '';

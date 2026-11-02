@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
+import { headers, cookies } from 'next/headers';
 import './globals.css';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { SubscriptionProvider } from '@/context/SubscriptionContext';
 import { ContentProvider } from '@/context/ContentContext';
 import { QuizProvider } from '@/context/QuizContext';
-import { LanguageProvider } from '@/context/LanguageContext';
+import { LanguageProvider, Language } from '@/context/LanguageContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import RouteProgressBar from '@/components/layout/RouteProgressBar';
@@ -59,6 +59,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const nonce = headers().get('x-nonce') || undefined;
+  const cookieStore = cookies();
+  const cookieLang = cookieStore.get('med_lang')?.value || cookieStore.get('med-lang')?.value;
+  const initialLang: Language = (cookieLang === 'ar' || cookieLang === 'en') ? cookieLang : 'en';
+  const initialDir = initialLang === 'ar' ? 'rtl' : 'ltr';
 
   const schemaJsonLd = {
     '@context': 'https://schema.org',
@@ -74,12 +78,12 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" dir="ltr" className="font-sans" suppressHydrationWarning>
+    <html lang={initialLang} dir={initialDir} className="font-sans" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
         <link rel="manifest" href="/manifest.json" />
@@ -108,12 +112,12 @@ export default function RootLayout({
                   } else {
                     document.documentElement.classList.remove('dark');
                   }
-                  var storedLang = localStorage.getItem('med-lang') || localStorage.getItem('med_lang') || localStorage.getItem('language');
+                  var storedLang = localStorage.getItem('med_lang') || localStorage.getItem('med-lang') || localStorage.getItem('language');
                   if (storedLang === 'ar') {
                     document.documentElement.setAttribute('lang', 'ar');
                     document.documentElement.setAttribute('dir', 'rtl');
                     document.title = 'Medicology — المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي';
-                  } else {
+                  } else if (storedLang === 'en') {
                     document.documentElement.setAttribute('lang', 'en');
                     document.documentElement.setAttribute('dir', 'ltr');
                     document.title = 'Medicology — Smart Medical Platform & Clinical Question Bank';
@@ -146,7 +150,7 @@ export default function RootLayout({
       <body
         className="font-cairo bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased"
       >
-        <LanguageProvider>
+        <LanguageProvider initialLang={initialLang}>
           <ThemeProvider>
             <AuthProvider>
               <SubscriptionProvider>

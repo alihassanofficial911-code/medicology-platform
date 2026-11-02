@@ -109,6 +109,7 @@ export async function GET(
       isFreePreview: video.isFreePreview,
       isPublished: video.isPublished,
       isPlaceholder: Boolean(video.isPlaceholder),
+      showVideo: Boolean(video.showVideo ?? false),
       linkedQuestionIds: video.linkedQuestionIds,
       linkedQuestions,
       // STRICT SECURITY: Non-subscribers MUST NOT receive providerVideoId

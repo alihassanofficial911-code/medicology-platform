@@ -242,6 +242,7 @@ export default function AdminPage() {
     isFreePreview: boolean;
     isPublished: boolean;
     isPlaceholder: boolean;
+    showVideo?: boolean;
     transcriptAr: string;
     transcriptEn: string;
     thumbnailUrl: string;
@@ -264,6 +265,7 @@ export default function AdminPage() {
     isFreePreview: false,
     isPublished: true,
     isPlaceholder: false,
+    showVideo: false,
     transcriptAr: '',
     transcriptEn: '',
     thumbnailUrl: '',
@@ -769,6 +771,7 @@ export default function AdminPage() {
       isFreePreview: false,
       isPublished: true,
       isPlaceholder: false,
+      showVideo: false,
       transcriptAr: '',
       transcriptEn: '',
       thumbnailUrl: '',
@@ -817,6 +820,7 @@ export default function AdminPage() {
       isFreePreview: Boolean(v.isFreePreview),
       isPublished: Boolean(v.isPublished),
       isPlaceholder: Boolean(v.isPlaceholder),
+      showVideo: Boolean(v.showVideo),
       transcriptAr: v.transcriptAr || '',
       transcriptEn: v.transcriptEn || '',
       thumbnailUrl: v.thumbnailUrl || '',
@@ -920,6 +924,27 @@ export default function AdminPage() {
     }
   };
 
+  const handleToggleShowVideo = async (videoId: string, currentVal: boolean) => {
+    try {
+      const res = await fetch(`/api/admin/videos/${videoId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ showVideo: !currentVal }),
+      });
+      if (res.ok) {
+        setAdminVideos((prev) =>
+          prev.map((v) => (v.id === videoId ? { ...v, showVideo: !currentVal } : v))
+        );
+        showToast(isAr ? 'تم تحديث حالة ظهور الفيديو بنجاح!' : 'Video visibility updated successfully!');
+      } else {
+        showToast(isAr ? 'فشل تحديث حالة الفيديو' : 'Failed to update video status', 'error');
+      }
+    } catch (err) {
+      console.error('Failed to toggle video visibility:', err);
+      showToast(isAr ? 'حدث خطأ في الاتصال' : 'Network error', 'error');
+    }
+  };
+
   const handleDeleteVideo = async (videoId: string, title: string) => {
     if (!window.confirm(`هل أنت متأكد من حذف محاضرة "${title}"؟`)) {
       return;
@@ -1019,49 +1044,12 @@ export default function AdminPage() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [importCsvText, setImportCsvText] = useState('');
 
-  const sampleReportsFallback: QuestionReport[] = [
-    {
-      id: 'rep_1',
-      questionId: 'anatomy-1',
-      subjectId: 'anatomy',
-      userEmail: 'ahmed.kasr@kasralainy.edu.eg',
-      userName: 'أحمد كمال (قصر العيني)',
-      reason: 'scientific_typo',
-      details: 'يرجى مراجعة تفرع الشريان العضدي الرأسي Brachiocephalic artery في شرح السؤال للتأكد من التفرعات بدقة.',
-      status: 'pending',
-      createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-    },
-    {
-      id: 'rep_2',
-      questionId: 'pathology-4',
-      subjectId: 'pathology',
-      userEmail: 'mona.shams@med.asu.edu.eg',
-      userName: 'منى إبراهيم (عين شمس)',
-      reason: 'incorrect_answer',
-      details: 'وفقاً لـ Robbins Pathology 10th Ed، الخيار ب هو الأدق بالنسبة لمراحل الـ Liquefactive necrosis في المخ.',
-      status: 'pending',
-      createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-    },
-    {
-      id: 'rep_3',
-      questionId: 'pharmacology-2',
-      subjectId: 'pharmacology',
-      userEmail: 'omar.alex@med.alexu.edu.eg',
-      userName: 'عمر محمود (الإسكندرية)',
-      reason: 'missing_explanation',
-      details: 'حبذا لو تم توضيح آلية عمل Beta blockers من الجيل الثالث وتأثيرها على Vasodilation في الشرح الطبي.',
-      status: 'reviewed',
-      createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-    },
-  ];
+  const sampleReportsFallback: QuestionReport[] = [];
 
   React.useEffect(() => {
     const existing = getAllQuestionReports();
-    if (existing && existing.length > 0) {
-      setReportsList(existing);
-    } else {
-      setReportsList(sampleReportsFallback);
-    }
+    const realReports = (existing || []).filter((r) => !['rep_1', 'rep_2', 'rep_3'].includes(r.id));
+    setReportsList(realReports);
     setTestimonialsList(getStoredTestimonials());
 
     // Fetch payments & settings from server API
@@ -4261,6 +4249,7 @@ export default function AdminPage() {
                       <th className="py-3 px-4 font-bold">{isAr ? 'المرفقات والأسئلة' : 'Files & MCQs'}</th>
                       <th className="py-3 px-4 font-bold">{isAr ? 'نوع الوصول' : 'Access Level'}</th>
                       <th className="py-3 px-4 font-bold">{isAr ? 'حالة النشر' : 'Status'}</th>
+                      <th className="py-3 px-4 font-bold">{isAr ? 'مشغل الفيديو' : 'Video Player'}</th>
                       <th className="py-3 px-4 font-bold text-center">{isAr ? 'إجراءات' : 'Actions'}</th>
                     </tr>
                   </thead>
@@ -4350,6 +4339,30 @@ export default function AdminPage() {
                               ) : (
                                 <span className="text-amber-600 dark:text-amber-400 font-bold">{isAr ? 'مسودة ⏸️' : 'Draft ⏸️'}</span>
                               )}
+                            </td>
+                            <td className="py-3 px-4">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleShowVideo(v.id, Boolean(v.showVideo))}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+                                  v.showVideo
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-200'
+                                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:bg-slate-200'
+                                }`}
+                                title={isAr ? 'اضغط لتغيير حالة ظهور الفيديو للطلاب' : 'Click to toggle video player visibility for students'}
+                              >
+                                {v.showVideo ? (
+                                  <>
+                                    <span>👁️</span>
+                                    <span>{isAr ? 'ظاهر للطلاب' : 'Video Shown'}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span>🚫</span>
+                                    <span>{isAr ? 'مخفي (ملخص فقط)' : 'Hidden (Notes Only)'}</span>
+                                  </>
+                                )}
+                              </button>
                             </td>
                             <td className="py-3 px-4 text-center">
                               <div className="flex items-center justify-center gap-1.5">
@@ -4986,6 +4999,26 @@ export default function AdminPage() {
 
                   {/* Access & Published Toggles */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
+                    <div>
+                      <label className="flex items-center gap-2 cursor-pointer p-3 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50/50 dark:bg-primary-950/30">
+                        <input
+                          type="checkbox"
+                          name="showVideo"
+                          checked={Boolean(videoForm.showVideo)}
+                          onChange={(e) => setVideoForm((prev: any) => ({ ...prev, showVideo: e.target.checked }))}
+                          className="w-4 h-4 text-primary-600 rounded focus:ring-primary-500"
+                        />
+                        <div>
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">
+                            {isAr ? '👁️ إظهار مشغل الفيديو للطلاب (Show Video Player)' : '👁️ Show Video Player to Students'}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {isAr ? 'افتراضياً غير مفعّل (مخفي). عند تفعيله يظهر مشغل الفيديو بجانب الملخصات والملازم.' : 'Default: OFF. When enabled, video player will be visible to students.'}
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"

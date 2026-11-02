@@ -171,84 +171,8 @@ const DEFAULT_ACTIVATION_CODES: ActivationCode[] = [
   },
 ];
 
-// Initial demo subscriptions for admin view (5 active subscriptions, exactly 915 EGP)
-const INITIAL_DEMO_SUBSCRIPTIONS: UserSubscription[] = [
-  {
-    id: 'sub-kasr-1',
-    userId: 'b1111111-1111-4111-8111-111111111111',
-    userName: 'أحمد محمود',
-    userEmail: 'ahmed.student@kasralainy.edu.eg',
-    planType: 'monthly_all',
-    planTitleAr: 'الباقة الشهرية الشاملة',
-    startDate: new Date(Date.now() - 10 * 86400000).toISOString(),
-    endDate: new Date(Date.now() + 20 * 86400000).toISOString(),
-    status: 'active',
-    paymentMethod: 'vodafone_cash',
-    transactionRef: 'VF-8921345',
-    pricePaid: 149,
-  },
-  {
-    id: 'sub-kasr-2',
-    userId: 'b2222222-2222-4222-8222-222222222222',
-    userName: 'سارة إبراهيم',
-    userEmail: 'sara.med@asu.edu.eg',
-    planType: 'yearly_year',
-    planTitleAr: 'باقة الفرقة الثانية السنوية',
-    yearLevel: 2,
-    startDate: new Date(Date.now() - 40 * 86400000).toISOString(),
-    endDate: new Date(Date.now() + 325 * 86400000).toISOString(),
-    status: 'active',
-    paymentMethod: 'instapay',
-    transactionRef: 'IP-554412',
-    pricePaid: 499,
-  },
-  {
-    id: 'sub-kasr-3',
-    userId: 'b3333333-3333-4333-8333-333333333333',
-    userName: 'محمد عادل',
-    userEmail: 'mohamed.adel@med.alexu.edu.eg',
-    planType: 'single_subject',
-    planTitleAr: 'كورس علم الأدوية (Pharmacology)',
-    subjectId: 'pharmacology',
-    subjectNameAr: 'علم الأدوية',
-    startDate: new Date(Date.now() - 15 * 86400000).toISOString(),
-    endDate: new Date(Date.now() + 75 * 86400000).toISOString(),
-    status: 'active',
-    paymentMethod: 'card',
-    transactionRef: 'CRD-90312',
-    pricePaid: 59,
-  },
-  {
-    id: 'sub-kasr-4',
-    userId: 'b4444444-4444-4444-8444-444444444444',
-    userName: 'محمود حسن',
-    userEmail: 'mahmoud.kasr@kasralainy.edu.eg',
-    planType: 'monthly_all',
-    planTitleAr: 'الباقة الشهرية الشاملة',
-    startDate: new Date(Date.now() - 5 * 86400000).toISOString(),
-    endDate: new Date(Date.now() + 25 * 86400000).toISOString(),
-    status: 'active',
-    paymentMethod: 'vodafone_cash',
-    transactionRef: 'VF-771239',
-    pricePaid: 149,
-  },
-  {
-    id: 'sub-kasr-5',
-    userId: 'b5555555-5555-4555-8555-555555555555',
-    userName: 'نوران مصطفى',
-    userEmail: 'nouran.med@mans.edu.eg',
-    planType: 'single_subject',
-    planTitleAr: 'كورس علم التشريح (Anatomy)',
-    subjectId: 'anatomy',
-    subjectNameAr: 'علم التشريح',
-    startDate: new Date(Date.now() - 8 * 86400000).toISOString(),
-    endDate: new Date(Date.now() + 82 * 86400000).toISOString(),
-    status: 'active',
-    paymentMethod: 'fawry',
-    transactionRef: 'FW-44912',
-    pricePaid: 59,
-  },
-];
+// Zero Fake Data: Strictly real subscriptions only (0 until real users subscribe)
+const INITIAL_DEMO_SUBSCRIPTIONS: UserSubscription[] = [];
 
 interface SubscribeParams {
   planType: SubscriptionPlanType;
@@ -334,14 +258,17 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       if (storedSubs) {
         try {
           const parsed = JSON.parse(storedSubs);
-          if (Array.isArray(parsed) && parsed.length >= 5) {
-            setAllSubscriptions(parsed);
+          if (Array.isArray(parsed)) {
+            // Filter out any legacy demo subscriptions
+            const realSubs = parsed.filter((s: any) => !s.id?.startsWith('sub-kasr-'));
+            setAllSubscriptions(realSubs);
+            localStorage.setItem('med_all_subscriptions', JSON.stringify(realSubs));
           } else {
-            setAllSubscriptions(INITIAL_DEMO_SUBSCRIPTIONS);
-            localStorage.setItem('med_all_subscriptions', JSON.stringify(INITIAL_DEMO_SUBSCRIPTIONS));
+            setAllSubscriptions([]);
+            localStorage.setItem('med_all_subscriptions', JSON.stringify([]));
           }
         } catch {
-          setAllSubscriptions(INITIAL_DEMO_SUBSCRIPTIONS);
+          setAllSubscriptions([]);
         }
       }
 

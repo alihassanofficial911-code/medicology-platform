@@ -85,6 +85,7 @@ export async function GET(request: NextRequest) {
         isFreePreview: v.isFreePreview,
         isPublished: v.isPublished,
         isPlaceholder: Boolean(v.isPlaceholder),
+        showVideo: Boolean(v.showVideo ?? false),
         linkedQuestionIds: v.linkedQuestionIds,
         // STRICT SECURITY: Omit secret provider ID unless entitled or free preview
         providerVideoId: isAccessible ? v.providerVideoId : null,

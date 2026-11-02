@@ -1,126 +1,49 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
-import { Trophy, Award, School, Flame, Users, CheckCircle2, ChevronDown, Share2, Check } from 'lucide-react';
+import { Trophy, Award, School, Flame, Users, CheckCircle2, ChevronDown, Share2, Check, ArrowRight, Loader2 } from 'lucide-react';
 
-interface FacultyItem {
+export interface FacultyItem {
   id: string;
   nameEn: string;
   nameAr: string;
   cityEn: string;
   cityAr: string;
-  baseQuestions: number;
+  totalQuestions: number;
   activeStudents: number;
   accuracy: number;
   icon: string;
 }
 
-const DEFAULT_FACULTIES: FacultyItem[] = [
-  {
-    id: 'cairo',
-    nameEn: 'Kasr Al-Ainy — Cairo University',
-    nameAr: 'طب قصر العيني — جامعة القاهرة',
-    cityEn: 'Cairo',
-    cityAr: 'القاهرة',
-    baseQuestions: 148200,
-    activeStudents: 1320,
-    accuracy: 89,
-    icon: '🏛️',
-  },
-  {
-    id: 'ain-shams',
-    nameEn: 'Faculty of Medicine — Ain Shams University',
-    nameAr: 'كلية الطب — جامعة عين شمس',
-    cityEn: 'Cairo',
-    cityAr: 'القاهرة',
-    baseQuestions: 134100,
-    activeStudents: 1190,
-    accuracy: 88,
-    icon: '☀️',
-  },
-  {
-    id: 'mansoura',
-    nameEn: 'Faculty of Medicine — Mansoura University',
-    nameAr: 'كلية الطب — جامعة المنصورة',
-    cityEn: 'Mansoura',
-    cityAr: 'المنصورة',
-    baseQuestions: 121500,
-    activeStudents: 1040,
-    accuracy: 90,
-    icon: '🌿',
-  },
-  {
-    id: 'alexandria',
-    nameEn: 'Faculty of Medicine — Alexandria University',
-    nameAr: 'كلية الطب — جامعة الإسكندرية',
-    cityEn: 'Alexandria',
-    cityAr: 'الإسكندرية',
-    baseQuestions: 109800,
-    activeStudents: 980,
-    accuracy: 87,
-    icon: '🌊',
-  },
-  {
-    id: 'azhar',
-    nameEn: 'Faculty of Medicine — Al-Azhar University',
-    nameAr: 'كلية الطب — جامعة الأزهر (بنين وبنات)',
-    cityEn: 'Cairo / Assiut / Damietta',
-    cityAr: 'القاهرة / أسيوط / دمياط',
-    baseQuestions: 94300,
-    activeStudents: 890,
-    accuracy: 86,
-    icon: '🌙',
-  },
-  {
-    id: 'assiut',
-    nameEn: 'Faculty of Medicine — Assiut University',
-    nameAr: 'كلية الطب — جامعة أسيوط',
-    cityEn: 'Assiut',
-    cityAr: 'أسيوط',
-    baseQuestions: 82400,
-    activeStudents: 780,
-    accuracy: 85,
-    icon: '🦅',
-  },
-  {
-    id: 'tanta',
-    nameEn: 'Faculty of Medicine — Tanta University',
-    nameAr: 'كلية الطب — جامعة طنطا',
-    cityEn: 'Tanta',
-    cityAr: 'طنطا',
-    baseQuestions: 71200,
-    activeStudents: 690,
-    accuracy: 84,
-    icon: '🌾',
-  },
-  {
-    id: 'zagazig',
-    nameEn: 'Faculty of Medicine — Zagazig University',
-    nameAr: 'كلية الطب — جامعة الزقازيق',
-    cityEn: 'Zagazig',
-    cityAr: 'الزقازيق',
-    baseQuestions: 64800,
-    activeStudents: 630,
-    accuracy: 83,
-    icon: '🐎',
-  },
-  {
-    id: 'minia',
-    nameEn: 'Faculty of Medicine — Minia University',
-    nameAr: 'كلية الطب — جامعة المنيا',
-    cityEn: 'Minia',
-    cityAr: 'المنيا',
-    baseQuestions: 55400,
-    activeStudents: 540,
-    accuracy: 84,
-    icon: '🌄',
-  },
+export const INITIAL_FACULTIES: FacultyItem[] = [
+  { id: 'cairo', nameEn: 'Kasr Al-Ainy — Cairo University', nameAr: 'طب قصر العيني — جامعة القاهرة', cityEn: 'Cairo', cityAr: 'القاهرة', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🏛️' },
+  { id: 'ain-shams', nameEn: 'Faculty of Medicine — Ain Shams University', nameAr: 'كلية الطب — جامعة عين شمس', cityEn: 'Cairo', cityAr: 'القاهرة', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '☀️' },
+  { id: 'mansoura', nameEn: 'Faculty of Medicine — Mansoura University', nameAr: 'كلية الطب — جامعة المنصورة', cityEn: 'Mansoura', cityAr: 'المنصورة', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🌿' },
+  { id: 'alexandria', nameEn: 'Faculty of Medicine — Alexandria University', nameAr: 'كلية الطب — جامعة الإسكندرية', cityEn: 'Alexandria', cityAr: 'الإسكندرية', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🌊' },
+  { id: 'azhar', nameEn: 'Faculty of Medicine — Al-Azhar University', nameAr: 'كلية الطب — جامعة الأزهر', cityEn: 'Cairo / Assiut / Damietta', cityAr: 'القاهرة / أسيوط / دمياط', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🌙' },
+  { id: 'assiut', nameEn: 'Faculty of Medicine — Assiut University', nameAr: 'كلية الطب — جامعة أسيوط', cityEn: 'Assiut', cityAr: 'أسيوط', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🦅' },
+  { id: 'tanta', nameEn: 'Faculty of Medicine — Tanta University', nameAr: 'كلية الطب — جامعة طنطا', cityEn: 'Tanta', cityAr: 'طنطا', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🌾' },
+  { id: 'zagazig', nameEn: 'Faculty of Medicine — Zagazig University', nameAr: 'كلية الطب — جامعة الزقازيق', cityEn: 'Zagazig', cityAr: 'الزقازيق', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🐎' },
+  { id: 'minia', nameEn: 'Faculty of Medicine — Minia University', nameAr: 'كلية الطب — جامعة المنيا', cityEn: 'Minia', cityAr: 'المنيا', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🌄' },
+  { id: 'menoufia', nameEn: 'Faculty of Medicine — Menoufia University', nameAr: 'كلية الطب — جامعة المنوفية', cityEn: 'Shebin El-Kom', cityAr: 'شبين الكوم', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🌟' },
+  { id: 'benha', nameEn: 'Faculty of Medicine — Benha University', nameAr: 'كلية الطب — جامعة بنها', cityEn: 'Benha', cityAr: 'بنها', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🏢' },
+  { id: 'suez', nameEn: 'Faculty of Medicine — Suez Canal University', nameAr: 'كلية الطب — جامعة قناة السويس', cityEn: 'Ismailia', cityAr: 'الإسماعيلية', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '⚓' },
+  { id: 'beni-suef', nameEn: 'Faculty of Medicine — Beni-Suef University', nameAr: 'كلية الطب — جامعة بني سويف', cityEn: 'Beni Suef', cityAr: 'بني سويف', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '⭐' },
+  { id: 'fayoum', nameEn: 'Faculty of Medicine — Fayoum University', nameAr: 'كلية الطب — جامعة الفيوم', cityEn: 'Fayoum', cityAr: 'الفيوم', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '💧' },
+  { id: 'sohag', nameEn: 'Faculty of Medicine — Sohag University', nameAr: 'كلية الطب — جامعة سوهاج', cityEn: 'Sohag', cityAr: 'سوهاج', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🌴' },
+  { id: 'kafr-el-sheikh', nameEn: 'Faculty of Medicine — Kafr El-Sheikh University', nameAr: 'كلية الطب — جامعة كفر الشيخ', cityEn: 'Kafr El-Sheikh', cityAr: 'كفر الشيخ', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🐟' },
+  { id: 'aswan', nameEn: 'Faculty of Medicine — Aswan University', nameAr: 'كلية الطب — جامعة أسوان', cityEn: 'Aswan', cityAr: 'أسوان', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '☀️' },
+  { id: 'port-said', nameEn: 'Faculty of Medicine — Port Said University', nameAr: 'كلية الطب — جامعة بورسعيد', cityEn: 'Port Said', cityAr: 'بورسعيد', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🚢' },
+  { id: 'helwan', nameEn: 'Faculty of Medicine — Helwan University', nameAr: 'كلية الطب — جامعة حلوان', cityEn: 'Cairo', cityAr: 'القاهرة', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🏛️' },
+  { id: 'afcm', nameEn: 'Armed Forces College of Medicine (AFCM)', nameAr: 'كلية الطب بالقوات المسلحة', cityEn: 'Cairo', cityAr: 'القاهرة', totalQuestions: 0, activeStudents: 0, accuracy: 0, icon: '🎖️' },
 ];
 
-interface TopStudent {
+export interface TopStudent {
   rank: number;
+  id: string;
   nameEn: string;
   nameAr: string;
   facultyId: string;
@@ -130,19 +53,6 @@ interface TopStudent {
   accuracy: number;
   streak: number;
 }
-
-const TOP_STUDENTS_MOCK: TopStudent[] = [
-  { rank: 1, nameEn: 'Dr. Ahmed Mostafa', nameAr: 'د. أحمد مصطفى', facultyId: 'cairo', facultyNameEn: 'Kasr Al-Ainy', facultyNameAr: 'قصر العيني', questionsSolved: 540, accuracy: 98, streak: 21 },
-  { rank: 2, nameEn: 'Dr. Nour El-Din H.', nameAr: 'د. نور الدين حسام', facultyId: 'ain-shams', facultyNameEn: 'Ain Shams', facultyNameAr: 'عين شمس', questionsSolved: 495, accuracy: 96, streak: 18 },
-  { rank: 3, nameEn: 'Dr. Mariam Samir', nameAr: 'د. مريم سمير', facultyId: 'mansoura', facultyNameEn: 'Mansoura', facultyNameAr: 'المنصورة', questionsSolved: 460, accuracy: 97, streak: 16 },
-  { rank: 4, nameEn: 'Dr. Omar Khaled', nameAr: 'د. عمر خالد', facultyId: 'alexandria', facultyNameEn: 'Alexandria', facultyNameAr: 'الإسكندرية', questionsSolved: 420, accuracy: 94, streak: 14 },
-  { rank: 5, nameEn: 'Dr. Ziad Tarek', nameAr: 'د. زياد طارق', facultyId: 'azhar', facultyNameEn: 'Al-Azhar', facultyNameAr: 'الأزهر', questionsSolved: 395, accuracy: 93, streak: 12 },
-  { rank: 6, nameEn: 'Dr. Fatma Youssef', nameAr: 'د. فاطمة يوسف', facultyId: 'cairo', facultyNameEn: 'Kasr Al-Ainy', facultyNameAr: 'قصر العيني', questionsSolved: 375, accuracy: 95, streak: 11 },
-  { rank: 7, nameEn: 'Dr. Mahmoud Adel', nameAr: 'د. محمود عادل', facultyId: 'assiut', facultyNameEn: 'Assiut', facultyNameAr: 'أسيوط', questionsSolved: 350, accuracy: 92, streak: 10 },
-  { rank: 8, nameEn: 'Dr. Hoda Ibrahim', nameAr: 'د. هدى إبراهيم', facultyId: 'tanta', facultyNameEn: 'Tanta', facultyNameAr: 'طنطا', questionsSolved: 330, accuracy: 91, streak: 9 },
-  { rank: 9, nameEn: 'Dr. Youssef Nabil', nameAr: 'د. يوسف نبيل', facultyId: 'zagazig', facultyNameEn: 'Zagazig', facultyNameAr: 'الزقازيق', questionsSolved: 315, accuracy: 93, streak: 8 },
-  { rank: 10, nameEn: 'Dr. Sara Ashraf', nameAr: 'د. سارة أشرف', facultyId: 'minia', facultyNameEn: 'Minia', facultyNameAr: 'المنيا', questionsSolved: 295, accuracy: 90, streak: 8 },
-];
 
 export default function MedicalSchoolsLeaderboard({
   userSolvedQuestions = 0,
@@ -158,12 +68,44 @@ export default function MedicalSchoolsLeaderboard({
   const [activeTab, setActiveTab] = useState<'faculties' | 'students'>('faculties');
   const [selectedFaculty, setSelectedFaculty] = useState<string>('cairo');
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [facultiesList, setFacultiesList] = useState<FacultyItem[]>(INITIAL_FACULTIES);
+  const [rankedStudents, setRankedStudents] = useState<TopStudent[]>([]);
+
+  // Load live leaderboard data from API
+  useEffect(() => {
+    let isMounted = true;
+    async function loadLeaderboard() {
+      try {
+        const res = await fetch('/api/leaderboard', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && data.success) {
+            if (Array.isArray(data.faculties) && data.faculties.length > 0) {
+              setFacultiesList(data.faculties);
+            }
+            if (Array.isArray(data.students)) {
+              setRankedStudents(data.students);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load live leaderboard:', err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    }
+    loadLeaderboard();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Load saved faculty from localStorage
   useEffect(() => {
     try {
       const saved = localStorage.getItem('med_user_faculty');
-      if (saved && DEFAULT_FACULTIES.some((f) => f.id === saved)) {
+      if (saved && INITIAL_FACULTIES.some((f) => f.id === saved)) {
         setSelectedFaculty(saved);
       }
     } catch {}
@@ -176,20 +118,25 @@ export default function MedicalSchoolsLeaderboard({
     } catch {}
   };
 
-  const currentFaculty = DEFAULT_FACULTIES.find((f) => f.id === selectedFaculty) || DEFAULT_FACULTIES[0];
+  const currentFaculty = facultiesList.find((f) => f.id === selectedFaculty) || facultiesList[0] || INITIAL_FACULTIES[0];
 
-  // Calculate dynamic faculty questions including user contribution
-  const facultiesWithUserBonus = DEFAULT_FACULTIES.map((fac) => {
+  // Dynamic calculation including user's live session contribution
+  const facultiesWithUserBonus = facultiesList.map((fac) => {
     const isUserFaculty = fac.id === selectedFaculty;
-    const totalQuestions = fac.baseQuestions + (isUserFaculty ? userSolvedQuestions : 0);
+    const totalQuestions = fac.totalQuestions + (isUserFaculty ? userSolvedQuestions : 0);
     return {
       ...fac,
       totalQuestions,
       isUserFaculty,
     };
-  }).sort((a, b) => b.totalQuestions - a.totalQuestions);
+  }).sort((a, b) => {
+    if (b.totalQuestions !== a.totalQuestions) {
+      return b.totalQuestions - a.totalQuestions;
+    }
+    return b.activeStudents - a.activeStudents;
+  });
 
-  const maxQuestions = facultiesWithUserBonus[0]?.totalQuestions || 150000;
+  const maxQuestions = Math.max(1, facultiesWithUserBonus[0]?.totalQuestions || 0);
 
   const handleShare = () => {
     const facultyName = language === 'ar' ? currentFaculty.nameAr : currentFaculty.nameEn;
@@ -244,7 +191,7 @@ export default function MedicalSchoolsLeaderboard({
                 aria-label={language === 'ar' ? 'اختر كليتك الطبية' : 'Select your medical school'}
                 className="bg-transparent font-bold text-slate-900 dark:text-white text-xs pr-5 focus:outline-none cursor-pointer"
               >
-                {DEFAULT_FACULTIES.map((fac) => (
+                {INITIAL_FACULTIES.map((fac) => (
                   <option key={fac.id} value={fac.id} className="text-slate-900 bg-white dark:bg-slate-900 dark:text-white">
                     {language === 'ar' ? fac.nameAr : fac.nameEn}
                   </option>
@@ -278,11 +225,23 @@ export default function MedicalSchoolsLeaderboard({
         >
           <span>🥇</span>
           <span>{language === 'ar' ? 'أوائل الطلاب هذا الأسبوع' : 'Top Students This Week'}</span>
+          {rankedStudents.length > 0 && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 font-mono">
+              {rankedStudents.length}
+            </span>
+          )}
         </button>
       </div>
 
       {/* Content based on Active Tab */}
-      {activeTab === 'faculties' ? (
+      {loading ? (
+        <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+          <Loader2 className="w-6 h-6 animate-spin text-teal-600" />
+          <span className="text-xs font-semibold">
+            {language === 'ar' ? 'جاري تحديث لوحة المتصدرين من قاعدة البيانات...' : 'Syncing live leaderboard...'}
+          </span>
+        </div>
+      ) : activeTab === 'faculties' ? (
         <div className="space-y-3">
           {facultiesWithUserBonus.map((faculty, index) => {
             const rank = index + 1;
@@ -294,7 +253,9 @@ export default function MedicalSchoolsLeaderboard({
                 : rank === 3
                 ? '🥉 3rd'
                 : `#${rank}`;
-            const percentage = Math.round((faculty.totalQuestions / maxQuestions) * 100);
+            const percentage = maxQuestions > 0 && faculty.totalQuestions > 0
+              ? Math.round((faculty.totalQuestions / maxQuestions) * 100)
+              : 0;
 
             return (
               <div
@@ -310,11 +271,11 @@ export default function MedicalSchoolsLeaderboard({
                   <div className="flex items-center gap-3">
                     <span
                       className={`w-11 h-11 flex items-center justify-center rounded-xl font-black text-sm shrink-0 ${
-                        rank === 1
+                        rank === 1 && faculty.totalQuestions > 0
                           ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-300/50'
-                          : rank === 2
+                          : rank === 2 && faculty.totalQuestions > 0
                           ? 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
-                          : rank === 3
+                          : rank === 3 && faculty.totalQuestions > 0
                           ? 'bg-orange-100 text-orange-800 dark:bg-orange-950/70 dark:text-orange-300'
                           : 'bg-slate-100 dark:bg-slate-800/80 text-slate-500'
                       }`}
@@ -337,12 +298,16 @@ export default function MedicalSchoolsLeaderboard({
                       <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         <span className="flex items-center gap-1">
                           <Users className="w-3.5 h-3.5" />
-                          {faculty.activeStudents.toLocaleString()} {language === 'ar' ? 'طالب نشط' : 'active students'}
+                          {faculty.activeStudents.toLocaleString()} {language === 'ar' ? 'طالب مسجل' : 'registered students'}
                         </span>
-                        <span>•</span>
-                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                          {faculty.accuracy}% {language === 'ar' ? 'متوسط الدقة' : 'avg accuracy'}
-                        </span>
+                        {faculty.totalQuestions > 0 && faculty.accuracy > 0 && (
+                          <>
+                            <span>•</span>
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                              {faculty.accuracy}% {language === 'ar' ? 'متوسط الدقة' : 'avg accuracy'}
+                            </span>
+                          </>
+                        )}
                         {faculty.isUserFaculty && userSolvedQuestions > 0 && (
                           <>
                             <span>•</span>
@@ -372,7 +337,9 @@ export default function MedicalSchoolsLeaderboard({
                 <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-3 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-700 ${
-                      rank === 1
+                      faculty.totalQuestions === 0
+                        ? 'bg-transparent'
+                        : rank === 1
                         ? 'bg-gradient-to-r from-amber-500 to-teal-500'
                         : rank === 2
                         ? 'bg-gradient-to-r from-cyan-500 to-teal-500'
@@ -380,7 +347,7 @@ export default function MedicalSchoolsLeaderboard({
                         ? 'bg-teal-500'
                         : 'bg-slate-400 dark:bg-slate-600'
                     }`}
-                    style={{ width: `${Math.max(12, percentage)}%` }}
+                    style={{ width: faculty.totalQuestions > 0 ? `${Math.max(8, percentage)}%` : '0%' }}
                   />
                 </div>
               </div>
@@ -389,66 +356,86 @@ export default function MedicalSchoolsLeaderboard({
         </div>
       ) : (
         <div className="space-y-3">
-          {TOP_STUDENTS_MOCK.map((student) => {
-            const isFirst = student.rank === 1;
-            const isSecond = student.rank === 2;
-            const isThird = student.rank === 3;
-
-            return (
-              <div
-                key={student.rank}
-                className={`p-4 rounded-2xl transition-all border flex items-center justify-between gap-3 ${
-                  isFirst
-                    ? 'border-amber-400/60 bg-amber-50/30 dark:bg-amber-950/20'
-                    : 'border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60'
-                }`}
+          {rankedStudents.length === 0 ? (
+            <div className="py-12 px-6 text-center rounded-2xl bg-slate-50/60 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-800">
+              <span className="text-4xl mb-3 block">🏆</span>
+              <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-1.5">
+                {language === 'ar' ? 'لا يوجد طلاب مصنفون هذا الأسبوع بعد' : 'No ranked students yet this week'}
+              </h4>
+              <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-5 leading-relaxed">
+                {language === 'ar'
+                  ? 'أكمل اختبارك الأول لتكون أول من يتصدر قائمة الشرف الوطنية ويمثل كليتك في صدارة الترتيب! ⚡'
+                  : 'Complete your first quiz session to claim the #1 spot and represent your faculty on the national leaderboard! ⚡'}
+              </p>
+              <Link
+                href="/quiz"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md shadow-teal-600/20 transition-all active:scale-95"
               >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`w-10 h-10 flex items-center justify-center rounded-xl font-black text-sm shrink-0 ${
-                      isFirst
-                        ? 'bg-amber-500 text-white shadow-md shadow-amber-500/20'
-                        : isSecond
-                        ? 'bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-slate-100'
-                        : isThird
-                        ? 'bg-orange-300 dark:bg-orange-900 text-orange-950 dark:text-orange-200'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                    }`}
-                  >
-                    {isFirst ? '🥇' : isSecond ? '🥈' : isThird ? '🥉' : `#${student.rank}`}
-                  </span>
+                <span>{language === 'ar' ? 'ابدأ اختباراً الآن لتتصدر 🚀' : 'Start a Quiz Now to Rank 🚀'}</span>
+              </Link>
+            </div>
+          ) : (
+            rankedStudents.map((student) => {
+              const isFirst = student.rank === 1;
+              const isSecond = student.rank === 2;
+              const isThird = student.rank === 3;
 
-                  <div>
-                    <h3 className="font-extrabold text-sm md:text-base text-slate-900 dark:text-white">
-                      {language === 'ar' ? student.nameAr : student.nameEn}
-                    </h3>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
-                      <span className="font-medium text-teal-600 dark:text-teal-400">
-                        {language === 'ar' ? student.facultyNameAr : student.facultyNameEn}
+              return (
+                <div
+                  key={student.id || student.rank}
+                  className={`p-4 rounded-2xl transition-all border flex items-center justify-between gap-3 ${
+                    isFirst
+                      ? 'border-amber-400/60 bg-amber-50/30 dark:bg-amber-950/20'
+                      : 'border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`w-10 h-10 flex items-center justify-center rounded-xl font-black text-sm shrink-0 ${
+                        isFirst
+                          ? 'bg-amber-500 text-white shadow-md shadow-amber-500/20'
+                          : isSecond
+                          ? 'bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-slate-100'
+                          : isThird
+                          ? 'bg-orange-300 dark:bg-orange-900 text-orange-950 dark:text-orange-200'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                      }`}
+                    >
+                      {isFirst ? '🥇' : isSecond ? '🥈' : isThird ? '🥉' : `#${student.rank}`}
+                    </span>
+
+                    <div>
+                      <h3 className="font-extrabold text-sm md:text-base text-slate-900 dark:text-white">
+                        {language === 'ar' ? student.nameAr : student.nameEn}
+                      </h3>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+                        <span className="font-medium text-teal-600 dark:text-teal-400">
+                          {language === 'ar' ? student.facultyNameAr : student.facultyNameEn}
+                        </span>
+                        <span>•</span>
+                        <span className="flex items-center gap-0.5 text-orange-500 font-bold">
+                          <Flame className="w-3.5 h-3.5 fill-orange-500 text-orange-500" />
+                          {student.streak} {language === 'ar' ? 'يوم' : 'd streak'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <div className="text-sm md:text-base font-black text-slate-900 dark:text-white">
+                      {student.questionsSolved}{' '}
+                      <span className="text-xs font-normal text-slate-500">
+                        {language === 'ar' ? 'سؤال' : 'Q'}
                       </span>
-                      <span>•</span>
-                      <span className="flex items-center gap-0.5 text-orange-500 font-bold">
-                        <Flame className="w-3.5 h-3.5 fill-orange-500 text-orange-500" />
-                        {student.streak} {language === 'ar' ? 'يوم' : 'd streak'}
-                      </span>
+                    </div>
+                    <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      {student.accuracy}% {language === 'ar' ? 'دقة' : 'acc'}
                     </div>
                   </div>
                 </div>
-
-                <div className="text-right shrink-0">
-                  <div className="text-sm md:text-base font-black text-slate-900 dark:text-white">
-                    {student.questionsSolved}{' '}
-                    <span className="text-xs font-normal text-slate-500">
-                      {language === 'ar' ? 'سؤال' : 'Q'}
-                    </span>
-                  </div>
-                  <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                    {student.accuracy}% {language === 'ar' ? 'دقة' : 'acc'}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       )}
 

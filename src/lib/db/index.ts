@@ -234,81 +234,8 @@ function getSeededQuestions(): Question[] {
   });
 }
 
-// Initial Real Approved Testimonials (Non-generated)
-const initialRealTestimonials: Array<StudentTestimonial & { isGenerated?: boolean }> = [
-  {
-    id: 'test_1',
-    name: 'د. أحمد السيد',
-    nameEn: 'Dr. Ahmed El-Sayed',
-    university: 'طب قصر العيني - جامعة القاهرة',
-    universityEn: 'Kasr Al-Ainy Faculty of Medicine - Cairo University',
-    yearLevel: 6,
-    rating: 5,
-    scoreHighlight: 'امتياز في الباطنة والجراحة (94%)',
-    scoreHighlightEn: 'Honors in Medicine & Surgery (94%)',
-    quoteAr:
-      'المنصة كانت الركيزة الأساسية لمذاكرتي لفاينال الباطنة والجراحة. الأسئلة مطابقة تماماً لنمط امتحانات قصر العيني، والشرح الطبي لكل سؤال وفر عليّ ساعات من البحث في المراجع.',
-    quoteEn:
-      'This platform was the backbone of my Internal Medicine and Surgery prep. Questions strictly follow Kasr Al-Ainy exam format, and rationales saved me countless hours.',
-    isApproved: true,
-    isGenerated: false,
-    createdAt: '2026-09-15T12:00:00Z',
-  },
-  {
-    id: 'test_2',
-    name: 'د. سارة خليل',
-    nameEn: 'Dr. Sarah Khalil',
-    university: 'كلية الطب - جامعة عين شمس',
-    universityEn: 'Ain Shams Faculty of Medicine',
-    yearLevel: 5,
-    rating: 5,
-    scoreHighlight: 'الترتيب الخامس على الدفعة في الأطفال',
-    scoreHighlightEn: 'Ranked 5th in Cohort - Pediatrics',
-    quoteAr:
-      'تقسيم الأبواب والأسئلة وحالات الـ Clinical Scenario ساعدتني جداً في فهم أطفال ونساء وتوليد. ميزة سجل الأخطاء خلتني أركز على نقط ضعفي قبل الامتحان بأسبوع.',
-    quoteEn:
-      'The chapter breakdown and clinical scenarios made Pediatrics and OB/GYN crystal clear. The mistakes log helped me target my weak spots right before finals.',
-    isApproved: true,
-    isGenerated: false,
-    createdAt: '2026-09-20T14:30:00Z',
-  },
-  {
-    id: 'test_3',
-    name: 'د. عمر محمود',
-    nameEn: 'Dr. Omar Mahmoud',
-    university: 'كلية الطب - جامعة الإسكندرية',
-    universityEn: 'Alexandria Faculty of Medicine',
-    yearLevel: 4,
-    rating: 5,
-    scoreHighlight: 'درجة A+ في الفارما والباثولوجي',
-    scoreHighlightEn: 'Grade A+ in Pharma & Pathology',
-    quoteAr:
-      'المصطلحات الطبية بالإنجليزية مع الشرح العربي بتعمل توازن ممتاز. وضع الامتحان المؤقت علمني إزاي أدير وقتي في لجان الامتحانات الفعلية.',
-    quoteEn:
-      'English terminology paired with clear Arabic explanations is the ideal balance. The timed exam mode trained me to manage my exam time effectively.',
-    isApproved: true,
-    isGenerated: false,
-    createdAt: '2026-10-01T09:15:00Z',
-  },
-  {
-    id: 'test_4',
-    name: 'د. مريم يوسف',
-    nameEn: 'Dr. Mariam Youssef',
-    university: 'كلية الطب - جامعة المنصورة',
-    universityEn: 'Mansoura Faculty of Medicine',
-    yearLevel: 3,
-    rating: 5,
-    scoreHighlight: 'تقدير امتياز في الكيوبانك',
-    scoreHighlightEn: 'Highest Distinction in Q-Bank Scores',
-    quoteAr:
-      'اشتراك الباقة الشاملة يستحق كل جنيه، أسئلة التشريح والفسيولوجي مع الصور والرسومات التوضيحية رفعت مستواي بشكل ملحوظ في الموديولات المتكاملة.',
-    quoteEn:
-      'The All-Access Pass is worth every penny. Anatomy and Physiology questions with visual diagrams boosted my performance in integrated modules.',
-    isApproved: true,
-    isGenerated: false,
-    createdAt: '2026-10-05T18:00:00Z',
-  },
-];
+// Initial Real Approved Testimonials (Non-generated, Zero Fake Data Policy)
+const initialRealTestimonials: Array<StudentTestimonial & { isGenerated?: boolean }> = [];
 
 // Initial Admin User (Real user with role: 'admin')
 const adminInitialPass = process.env.INITIAL_ADMIN_PASSWORD || 'DevAdmin#2026@Pass';
@@ -331,8 +258,7 @@ const initialPromoCodes: ActivationCode[] = [];
 import { placeholderVideos } from '@/lib/video/sample-videos';
 
 // Production database seed has strictly ZERO videos. Development uses placeholder stubs.
-const initialPlaceholderVideos: Video[] =
-  process.env.NODE_ENV === 'production' ? [] : placeholderVideos;
+const initialPlaceholderVideos: Video[] = placeholderVideos.map((v) => ({ ...v, showVideo: Boolean(v.showVideo ?? false) }));
 
 function getInitialDatabase(): DatabaseSchema {
   return {
@@ -362,7 +288,8 @@ function getInitialDatabase(): DatabaseSchema {
       dailyAnswerLimitSubscribed: 400, // 400 answers/day for subscribed students
       dailyAnswerLimitTrial: 20, // 20 answers/day for trial guests
       maxDeviceSwitchesPerMonth: 5, // Raised to 5 switches per 30 days
-      refundMaxQuestionsThreshold: 100, // Max 100 answered questions for refund eligibility
+      refundMaxQuestionsThreshold: 100,
+      showVideosSection: false, // Max 100 answered questions for refund eligibility
       questionVisibilityMode: 'show_all_with_badge', // 'approved_only' | 'show_all_with_badge'
     },
   };
@@ -2659,6 +2586,7 @@ export const db = {
               isFreePreview: Boolean(data.is_free_preview),
               isPublished: Boolean(data.is_published),
               isPlaceholder: Boolean(data.is_placeholder),
+              showVideo: Boolean(data.show_video ?? false),
               linkedQuestionIds: Array.isArray(data.linked_question_ids) ? data.linked_question_ids : [],
               lectureNotes: data.lecture_notes || undefined,
               timestamps: Array.isArray(data.timestamps) ? data.timestamps : [],
@@ -2710,6 +2638,7 @@ export const db = {
             is_free_preview: Boolean(newVideo.isFreePreview),
             is_published: Boolean(newVideo.isPublished),
             is_placeholder: Boolean(newVideo.isPlaceholder),
+            show_video: Boolean(newVideo.showVideo ?? false),
             linked_question_ids: newVideo.linkedQuestionIds || [],
             lecture_notes: newVideo.lectureNotes || null,
             timestamps: newVideo.timestamps || [],
@@ -2780,6 +2709,7 @@ export const db = {
           if (updates.isFreePreview !== undefined) row.is_free_preview = updates.isFreePreview;
           if (updates.isPublished !== undefined) row.is_published = updates.isPublished;
           if (updates.isPlaceholder !== undefined) row.is_placeholder = updates.isPlaceholder;
+          if (updates.showVideo !== undefined) row.show_video = Boolean(updates.showVideo);
           if (updates.linkedQuestionIds !== undefined) row.linked_question_ids = updates.linkedQuestionIds;
           if (updates.lectureNotes !== undefined) row.lecture_notes = updates.lectureNotes || null;
           if (updates.timestamps !== undefined) row.timestamps = updates.timestamps;

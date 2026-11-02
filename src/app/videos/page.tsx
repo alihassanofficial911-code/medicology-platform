@@ -22,7 +22,7 @@ import { PublicVideoInfo } from '@/lib/types';
 import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
-import { placeholderVideos } from '@/lib/video/sample-videos';
+let videosCatalogCache: PublicVideoInfo[] | null = null;
 import TiltCard from '@/components/ui/TiltCard';
 
 interface SubjectMeta {
@@ -57,14 +57,8 @@ export default function VideosHubPage() {
   const { hasAccessToSubject, hasFullAccess } = useSubscription();
   const { isLoggedIn } = useAuth();
 
-  const [videos, setVideos] = useState<PublicVideoInfo[]>(() =>
-    placeholderVideos.map((v) => ({
-      ...v,
-      providerVideoId: v.isFreePreview ? v.providerVideoId : null,
-      hasAccess: v.isFreePreview,
-    }))
-  );
-  const [loading, setLoading] = useState(false);
+  const [videos, setVideos] = useState<PublicVideoInfo[]>(() => videosCatalogCache || []);
+  const [loading, setLoading] = useState(!videosCatalogCache);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedYear, setSelectedYear] = useState<number | 'all'>('all');
   const [selectedSubject, setSelectedSubject] = useState<string>('all');
@@ -79,6 +73,7 @@ export default function VideosHubPage() {
         if (res.ok) {
           const data = await res.json();
           if (data.success && !isCancelled && Array.isArray(data.videos) && data.videos.length > 0) {
+            videosCatalogCache = data.videos;
             setVideos(data.videos);
           }
         }

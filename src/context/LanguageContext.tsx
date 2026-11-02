@@ -118,41 +118,40 @@ const translations: Record<string, { ar: string; en: string }> = {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  // English is the default platform language
-  const [language, setLanguageState] = useState<Language>('en');
-
-  // Load language preference
-  useEffect(() => {
-    try {
-      let stored: Language | null = null;
-      if (typeof window !== 'undefined') {
-        const localVal =
-          localStorage.getItem('med-lang') ||
-          localStorage.getItem('med_lang') ||
-          localStorage.getItem('language');
-        if (localVal === 'ar' || localVal === 'en') {
-          stored = localVal as Language;
-        }
-      }
-      if (!stored && typeof document !== 'undefined') {
-        const match = document.cookie.match(/(?:^|;\s*)med-lang=([^;]+)/);
-        if (match && (match[1] === 'ar' || match[1] === 'en')) {
-          stored = match[1] as Language;
-        }
-      }
-      if (stored === 'ar' || stored === 'en') {
-        setLanguageState(stored);
-        applyDocumentLanguage(stored);
-      } else {
-        // Default to English LTR for any new visitor
-        setLanguageState('en');
-        applyDocumentLanguage('en');
-      }
-    } catch {
-      applyDocumentLanguage('en');
+export function LanguageProvider({
+  children,
+  initialLang = 'en',
+}: {
+  children: React.ReactNode;
+  initialLang?: Language;
+}) {
+  // Synchronous state initialization: prioritize initialLang (from SSR cookie), then DOM, then localStorage
+  const [language, setLanguageState] = useState<Language>(() => {
+    if (initialLang === 'ar' || initialLang === 'en') {
+      return initialLang;
     }
-  }, []);
+    if (typeof document !== 'undefined') {
+      const htmlLang = document.documentElement.getAttribute('lang');
+      if (htmlLang === 'ar' || htmlLang === 'en') return htmlLang as Language;
+      const match =
+        document.cookie.match(/(?:^|;\s*)med_lang=([^;]+)/) ||
+        document.cookie.match(/(?:^|;\s*)med-lang=([^;]+)/);
+      if (match && (match[1] === 'ar' || match[1] === 'en')) return match[1] as Language;
+      try {
+        const localVal =
+          localStorage.getItem('med_lang') ||
+          localStorage.getItem('med-lang') ||
+          localStorage.getItem('language');
+        if (localVal === 'ar' || localVal === 'en') return localVal as Language;
+      } catch {}
+    }
+    return 'en';
+  });
+
+  // Keep DOM attributes aligned on client
+  useEffect(() => {
+    applyDocumentLanguage(language);
+  }, [language]);
 
   const applyDocumentLanguage = (lang: Language) => {
     if (typeof document === 'undefined') return;
@@ -168,7 +167,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
     try {
+      localStorage.setItem('med_lang', lang);
       localStorage.setItem('med-lang', lang);
+      document.cookie = `med_lang=${lang}; path=/; max-age=31536000; SameSite=Lax`;
       document.cookie = `med-lang=${lang}; path=/; max-age=31536000; SameSite=Lax`;
     } catch {}
     applyDocumentLanguage(lang);
@@ -178,7 +179,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     setLanguageState((prev) => {
       const next = prev === 'ar' ? 'en' : 'ar';
       try {
+        localStorage.setItem('med_lang', next);
         localStorage.setItem('med-lang', next);
+        document.cookie = `med_lang=${next}; path=/; max-age=31536000; SameSite=Lax`;
         document.cookie = `med-lang=${next}; path=/; max-age=31536000; SameSite=Lax`;
       } catch {}
       applyDocumentLanguage(next);

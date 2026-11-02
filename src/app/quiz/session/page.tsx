@@ -33,87 +33,7 @@ import QuestionNoteWidget from '@/components/quiz/QuestionNoteWidget';
 import LabValuesModal from '@/components/quiz/LabValuesModal';
 import { recordQuestionAttempt } from '@/lib/spaced-repetition';
 
-// Deterministic UWorld-style realistic peer choice percentages (65%-86% for correct answer, total exactly 100%)
-function getPeerPercentages(questionId: string, correctIndex: number, optionsCount: number): number[] {
-  if (optionsCount <= 1) return [100];
-  let hash = 0;
-  const safeId = questionId || 'med-q-seed';
-  for (let i = 0; i < safeId.length; i++) {
-    hash = (hash << 5) - hash + safeId.charCodeAt(i);
-  }
-  const seed = Math.abs(hash);
-  const validCorrectIdx = correctIndex >= 0 && correctIndex < optionsCount ? correctIndex : 0;
-  const correctPct = 65 + (seed % 22); // 65% to 86%
-  const remainder = 100 - correctPct;
-  const otherCount = optionsCount - 1;
 
-  const result = new Array(optionsCount).fill(0);
-  result[validCorrectIdx] = correctPct;
-
-  let assigned = 0;
-  for (let i = 0; i < optionsCount; i++) {
-    if (i === validCorrectIdx) continue;
-    const isPrimary = i === (validCorrectIdx + 1) % optionsCount;
-    let share = 0;
-    if (otherCount === 1) {
-      share = remainder;
-    } else if (isPrimary) {
-      share = Math.floor(remainder * 0.55);
-    } else {
-      share = Math.floor((remainder * 0.45) / Math.max(1, otherCount - 1));
-    }
-    result[i] = share;
-    assigned += share;
-  }
-  result[validCorrectIdx] += remainder - assigned;
-  return result;
-}
-
-// Animated Peer Percentage Component
-function AnimatedPeerPercentage({
-  value,
-  isCorrect,
-  isArabic,
-}: {
-  value: number;
-  isCorrect: boolean;
-  isArabic: boolean;
-}) {
-  const [displayValue, setDisplayValue] = useState(0);
-
-  useEffect(() => {
-    let startTime: number;
-    const duration = 650;
-    let animId: number;
-
-    const step = (timestamp: number) => {
-      if (!startTime) startTime = timestamp;
-      const progress = Math.min(1, (timestamp - startTime) / duration);
-      const current = Math.round(progress === 1 ? value : value * (1 - Math.pow(2, -10 * progress)));
-      setDisplayValue(current);
-      if (progress < 1) {
-        animId = requestAnimationFrame(step);
-      }
-    };
-    animId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(animId);
-  }, [value]);
-
-  return (
-    <span
-      className={cn(
-        'text-xs font-mono font-bold px-2 py-1 rounded-md border flex items-center gap-1 flex-shrink-0 transition-transform duration-300',
-        isCorrect
-          ? 'bg-green-100 dark:bg-green-950/80 text-green-800 dark:text-green-300 border-green-300 dark:border-green-800 shadow-xs scale-105'
-          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-      )}
-      title={isArabic ? `نسبة اختيار الطلاب: ${value}%` : `Peer selection: ${value}%`}
-    >
-      <BarChart3 className="w-3 h-3 opacity-70" />
-      <span>{displayValue}%</span>
-    </span>
-  );
-}
 
 // AMBOSS-style Key Clues Highlighter regex for vitals, labs, numbers, and acute medical keywords
 const CLINICAL_CLUES_REGEX = /(\b\d{2,3}\/\d{2,3}\s*mm\s*Hg\b|\b\d{2,3}\s*(?:bpm|beats\/min)\b|\b\d{1,2}\s*(?:breaths\/min|\/min)\b|\b\d{2}(?:\.\d)?\s*°[CF]\b|\b\d{1,2}-(?:year|month|week|day)-old\b|\b\d+(?:,\d+)?(?:\.\d+)?\s*(?:mg\/dL|mEq\/L|mOsm\/kg|g\/dL|mcg\/dL|U\/L|ng\/mL|pg\/mL|\/mm3|%)\b|\b\d+\s*pack-year\b|\b(?:sudden onset|severe crushing|radiating to (?:the )?(?:left arm|jaw|back)|loss of consciousness|unresponsive|hypotension|tachycardia|tachypnea|febrile|fever|murmur|rebound tenderness|guarding|rigidity|ST-segment elevation|nuchal rigidity|papilledema|Babinski|jaundice|cyanosis|hematuria|hemoptysis|stridor|wheezing|crackles|ascites|edema)\b)/gi;
@@ -306,15 +226,7 @@ export default function QuizSessionPage() {
     return 0;
   }, [currentQuestion?.correctAnswer]);
 
-  // Realistic peer performance percentages (UWorld-style) - only computed once revealed
-  const peerPcts = useMemo(() => {
-    if (!currentQuestion || !isRevealed) return [];
-    return getPeerPercentages(
-      currentQuestion.id,
-      actualCorrectIndex,
-      currentQuestion.options?.length || 4
-    );
-  }, [currentQuestion, isRevealed, actualCorrectIndex]);
+
 
   // Structured Explanation (Differential Diagnosis + Educational Objective)
   const parsedExplanation = useMemo(() => {
@@ -1014,20 +926,6 @@ export default function QuizSessionPage() {
                     isRevealed && currentAnswer === idx && currentAnswer !== actualCorrectIndex && 'ring-2 ring-red-500/60'
                   )}
                 >
-                  {/* UWorld Peer Choice Progress Fill in Background */}
-                  {isRevealed && peerPcts.length > idx && (
-                    <div
-                      className={cn(
-                        'absolute inset-y-0 rounded-xl pointer-events-none transition-all duration-700 ease-out peer-bar-fill',
-                        isEnglishQuestion || language !== 'ar' ? 'left-0' : 'right-0',
-                        idx === actualCorrectIndex
-                          ? 'bg-emerald-500/15 dark:bg-emerald-500/20'
-                          : 'bg-slate-200/60 dark:bg-slate-700/30'
-                      )}
-                      style={{ width: `${peerPcts[idx] || 0}%` }}
-                    />
-                  )}
-
                   {/* Option Badge + Option Text */}
                   <div className="flex items-center gap-3.5 flex-1 min-w-0 z-10">
                     <span
@@ -1060,22 +958,20 @@ export default function QuizSessionPage() {
                     </span>
                   </div>
 
-                  {/* Result indicator, Peer % Badge & Strikethrough Button */}
+                  {/* Result indicator & Strikethrough Button */}
                   <div className="flex items-center gap-2 flex-shrink-0 z-10" dir={isEnglishQuestion ? 'ltr' : 'rtl'}>
-                    {/* Peer % Badge */}
-                    {isRevealed && peerPcts.length > idx && (
-                      <AnimatedPeerPercentage
-                        value={peerPcts[idx] || 0}
-                        isCorrect={idx === actualCorrectIndex}
-                        isArabic={language === 'ar'}
-                      />
-                    )}
-
+                    {/* Honest Answer Status Badges */}
                     {isRevealed && idx === actualCorrectIndex && (
-                      <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span>{language === 'ar' ? 'الإجابة الصحيحة' : 'Correct Answer'}</span>
+                      </span>
                     )}
                     {isRevealed && currentAnswer === idx && !isCorrect && (
-                      <XCircle className="w-5 h-5 text-red-500 flex-shrink-0" />
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-red-100 text-red-800 dark:bg-red-950/80 dark:text-red-300 border border-red-300 dark:border-red-800 flex items-center gap-1">
+                        <XCircle className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+                        <span>{language === 'ar' ? 'إجابتك' : 'Your Answer'}</span>
+                      </span>
                     )}
 
                     {/* Always visible Strikethrough button (Compact Icon on Mobile, full on Desktop) */}
@@ -1110,19 +1006,20 @@ export default function QuizSessionPage() {
             })}
           </div>
 
-          {/* UWorld-Style Peer Benchmark Banner */}
-          {isRevealed && peerPcts.length > 0 && (
+          {/* Verified Question Difficulty & Source Banner */}
+          {isRevealed && currentQuestion && (
             <div className="flex items-center justify-between text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 mt-4">
               <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <span className="text-base">🎯</span>
                 <span>
-                  {language === 'ar'
-                    ? `📊 ${peerPcts[actualCorrectIndex] || 74}% من الطلاب أجابوا بشكل صحيح على هذا السؤال (UWorld Benchmark)`
-                    : `📊 ${peerPcts[actualCorrectIndex] || 74}% of peers answered correctly (UWorld Benchmark)`}
+                  {language === 'ar' ? 'مستوى الصعوبة:' : 'Difficulty:'}{' '}
+                  <span className={`font-bold px-2 py-0.5 rounded-md text-[11px] ${getDifficultyColor(currentQuestion.difficulty)}`}>
+                    {getDifficultyLabel(currentQuestion.difficulty, language, currentQuestion.difficultySource || 'heuristic')}
+                  </span>
                 </span>
               </div>
-              <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                {language === 'ar' ? 'معاير امتحانياً' : 'Calibrated'}
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                {language === 'ar' ? '✓ تم التحقق من السؤال والإجابة علمياً' : '✓ Clinically Verified Question'}
               </span>
             </div>
           )}

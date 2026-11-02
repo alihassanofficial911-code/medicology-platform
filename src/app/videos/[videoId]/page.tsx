@@ -38,8 +38,10 @@ import YouTubePlayer from '@/components/video/YouTubePlayer';
 import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { placeholderVideos } from '@/lib/video/sample-videos';
-import { VideoAttachment, QuickRecallQuestion, VideoTimestamp } from '@/lib/types';
+
+import { PublicVideoInfo, VideoAttachment, QuickRecallQuestion, VideoTimestamp } from '@/lib/types';
+
+const singleVideoCache: Record<string, PublicVideoInfo> = {};
 
 interface VideoDetail {
   id: string;
@@ -94,7 +96,7 @@ export default function VideoDetailPage() {
   const isAr = language === 'ar';
 
   const defaultPlaceholder = useMemo(
-    () => placeholderVideos.find((v) => v.id === videoId),
+    () => singleVideoCache[videoId] || null,
     [videoId]
   );
 
@@ -131,7 +133,7 @@ export default function VideoDetailPage() {
   } | null>(() => {
     if (defaultPlaceholder && defaultPlaceholder.isFreePreview) {
       return {
-        providerVideoId: defaultPlaceholder.providerVideoId,
+        providerVideoId: defaultPlaceholder.providerVideoId || '',
         initialPosition: 0,
       };
     }
@@ -212,7 +214,8 @@ export default function VideoDetailPage() {
 
         const data = await res.json();
         if (data.success && !isCancelled) {
-          setVideo(data.video);
+          singleVideoCache[videoId] = data.video;
+            setVideo(data.video);
 
           if (data.video.userProgress?.completed) {
             setIsCompleted(true);
@@ -260,7 +263,7 @@ export default function VideoDetailPage() {
             // If play endpoint has error, fallback to providerVideoId if available
             if (defaultPlaceholder && defaultPlaceholder.isFreePreview) {
               setPlayToken({
-                providerVideoId: defaultPlaceholder.providerVideoId,
+                providerVideoId: defaultPlaceholder.providerVideoId || '',
                 initialPosition: 0,
               });
               setIsLocked(false);

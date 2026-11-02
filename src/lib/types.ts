@@ -371,6 +371,7 @@ export interface SiteSettings {
   refundMaxQuestionsThreshold: number;
   maintenanceMode?: boolean;
   questionVisibilityMode?: 'approved_only' | 'show_all_with_badge';
+  showVideosSection?: boolean;
 }
 
 // ============================================
@@ -432,6 +433,7 @@ export interface Video {
   isFreePreview: boolean; // Accessible for trial students / visitors
   isPublished: boolean;
   isPlaceholder?: boolean; // When true: placeholder video, shows "فيديو نائب – سيُضاف قريباً" without loading YouTube iframe
+  showVideo?: boolean; // When false: Video player is completely hidden from student, showing only notes, files, and recall MCQs!
   linkedQuestionIds?: string[]; // IDs of questions linked to this lecture
   lectureNotes?: string;
   lectureNotesEn?: string;
@@ -468,6 +470,7 @@ export interface PublicVideoInfo {
   isFreePreview: boolean;
   isPublished: boolean;
   isPlaceholder?: boolean;
+  showVideo?: boolean;
   linkedQuestionIds?: string[];
   providerVideoId?: string | null; // Withheld from non-subscribers unless isFreePreview is true
   hasAccess?: boolean;
@@ -480,6 +483,10 @@ export interface PublicVideoInfo {
   timestamps?: VideoTimestamp[];
   attachments?: VideoAttachment[];
   quickQuestions?: QuickRecallQuestion[];
+  transcriptAr?: string;
+  transcriptEn?: string;
+  userEmailWatermark?: string;
+  linkedQuestions?: any[];
 }
 
 

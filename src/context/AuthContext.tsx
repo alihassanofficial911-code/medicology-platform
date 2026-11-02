@@ -177,6 +177,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (session.access_token) {
             setClientAuthCookies(session.access_token);
           }
+          // Do not re-fetch profile on background token refreshes to avoid full app re-renders!
+          if (event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+            return;
+          }
           await syncUserProfile(session.user);
         } else if (event === 'SIGNED_OUT') {
           clearClientAuthCookies();
