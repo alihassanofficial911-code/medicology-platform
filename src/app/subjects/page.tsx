@@ -52,7 +52,7 @@ function SubjectsContent() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
+    <div className="max-w-6xl mx-auto px-4 py-8" dir={language === 'ar' ? 'rtl' : 'ltr'}>
       <div className="text-center mb-8 animate-sleek-in">
         <h1 className="text-3xl md:text-4xl font-black mb-2 text-slate-900 dark:text-white">
           {language === 'ar' ? '📚 المواد والمقررات الدراسية' : '📚 Medical Courses & Modules'}
@@ -142,16 +142,16 @@ function SubjectsContent() {
                           {subject.icon}
                         </span>
                         <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-bold text-lg text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
+                          <div className="flex items-center gap-2 flex-wrap mb-1">
+                            <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
                               {language === 'ar' ? subject.nameAr : subject.nameEn}
                             </h3>
                             {isSubscribed ? (
-                              <span className="text-[10px] bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300 px-2 py-0.5 rounded-full font-bold">
+                              <span className="text-[10px] bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300 px-2 py-0.5 rounded-full font-bold shrink-0">
                                 {language === 'ar' ? 'مفعلة ✅' : 'Active ✅'}
                               </span>
                             ) : (
-                              <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold">
+                              <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold shrink-0">
                                 {language === 'ar' ? 'تجربة مجانية ⭐' : 'Free Trial ⭐'}
                               </span>
                             )}

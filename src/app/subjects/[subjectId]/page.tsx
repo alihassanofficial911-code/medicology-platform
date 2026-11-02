@@ -183,7 +183,7 @@ export default function SubjectDetailPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8 space-y-8 animate-fade-in">
+    <div className="max-w-5xl mx-auto px-4 py-8 space-y-8 animate-fade-in" dir={isAr ? 'rtl' : 'ltr'}>
       {/* Subscription Banner */}
       {isSubscribed ? (
         <div className="p-4 rounded-2xl bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 flex items-center justify-between gap-3 text-xs">

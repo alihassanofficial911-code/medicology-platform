@@ -128,7 +128,7 @@ export default function StatsPage() {
   const isEmpty = history.length === 0;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="max-w-5xl mx-auto px-4 py-8" dir={language === 'ar' ? 'rtl' : 'ltr'}>
       <div className="text-center mb-8">
         <h1 className="text-3xl font-bold mb-2">
           {language === 'ar' ? '📊 الإحصائيات' : '📊 Analytics & Progress'}
@@ -174,9 +174,9 @@ export default function StatsPage() {
             </div>
             <div className="card p-5 text-center">
               <Target className="w-8 h-8 text-green-500 mx-auto mb-2" />
-              <div className="text-2xl font-extrabold">{stats.accuracy}%</div>
+              <div className="text-2xl font-extrabold" dir="ltr">{stats.accuracy}%</div>
               <div className="text-xs text-slate-500">
-                {language === 'ar' ? 'نسبة الصح' : 'Accuracy Rate'}
+                {language === 'ar' ? 'نسبة الدقة' : 'Accuracy Rate'}
               </div>
             </div>
             <div className="card p-5 text-center">
@@ -243,12 +243,15 @@ export default function StatsPage() {
                   <div key={subjectId} className="flex items-center gap-3">
                     <span className="text-2xl">{sub?.icon || '📖'}</span>
                     <div className="flex-1">
-                      <div className="flex justify-between mb-1">
+                      <div className="flex justify-between items-center mb-1 gap-2 flex-wrap" dir={language === 'ar' ? 'rtl' : 'ltr'}>
                         <span className="font-semibold text-sm">
                           {language === 'ar' ? (sub?.nameAr || subjectId) : (sub?.nameEn || subjectId)}
                         </span>
-                        <span className="text-sm text-slate-500">
-                          {data.total}/{totalAvailable} {language === 'ar' ? 'سؤال' : 'Questions'} · {accuracy}%
+                        <span className="text-xs sm:text-sm text-slate-500 flex items-center gap-1.5" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+                          <bdi>{data.total}/{totalAvailable}</bdi>
+                          <span>{language === 'ar' ? 'سؤال' : 'Questions'}</span>
+                          <span>·</span>
+                          <bdi dir="ltr" className="font-bold text-teal-600 dark:text-teal-400">{accuracy}%</bdi>
                         </span>
                       </div>
                       <ProgressBar
@@ -282,14 +285,24 @@ export default function StatsPage() {
                       <div className="font-semibold text-sm">
                         {language === 'ar' ? (h.subjectNameAr || sub?.nameAr) : (sub?.nameEn || h.subjectNameAr)}
                       </div>
-                      <div className="text-xs text-slate-500">
-                        {h.mode === 'practice' ? (language === 'ar' ? 'تدريب' : 'Practice') : (language === 'ar' ? 'امتحان' : 'Exam')} · {h.totalQuestions} {language === 'ar' ? 'سؤال' : 'Questions'}
-                        {h.date && ` · ${new Date(h.date).toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US')}`}
+                      <div className="text-xs text-slate-500 flex items-center gap-1.5 flex-wrap" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+                        <span>{h.mode === 'practice' ? (language === 'ar' ? 'تدريب' : 'Practice') : (language === 'ar' ? 'امتحان' : 'Exam')}</span>
+                        <span>·</span>
+                        <bdi>{h.totalQuestions} {language === 'ar' ? 'سؤال' : 'Questions'}</bdi>
+                        {h.date && (
+                          <>
+                            <span>·</span>
+                            <span>{new Date(h.date).toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US')}</span>
+                          </>
+                        )}
                       </div>
                     </div>
-                    <div className={`text-lg font-bold ${
-                      h.score >= 70 ? 'text-green-500' : h.score >= 50 ? 'text-yellow-500' : 'text-red-500'
-                    }`}>
+                    <div
+                      className={`text-lg font-bold shrink-0 ${
+                        h.score >= 70 ? 'text-green-500' : h.score >= 50 ? 'text-yellow-500' : 'text-red-500'
+                      }`}
+                      dir="ltr"
+                    >
                       {h.score}%
                     </div>
                   </div>
