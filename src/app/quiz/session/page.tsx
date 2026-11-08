@@ -347,6 +347,24 @@ export default function QuizSessionPage() {
 
   const progressPercent = totalQuestions > 0 ? ((currentQuestionIndex + 1) / totalQuestions) * 100 : 0;
 
+  // Consecutive correct answers streak in practice mode
+  const practiceStreak = useMemo(() => {
+    if (!isPracticeMode || !session?.answers) return 0;
+    let streak = 0;
+    for (let i = 0; i < totalQuestions; i++) {
+      const ans = session.answers[i];
+      if (ans === null) continue;
+      const q = questions[i];
+      if (!q || typeof q.correctAnswer !== 'number' || q.correctAnswer < 0) continue;
+      if (ans === q.correctAnswer) {
+        streak++;
+      } else {
+        streak = 0;
+      }
+    }
+    return streak;
+  }, [isPracticeMode, session?.answers, questions, totalQuestions]);
+
   const showPracticeResult = isPracticeMode && isAnswered;
   const isRevealed = showPracticeResult || showExplanation;
   const isCorrect = Boolean(
@@ -954,6 +972,19 @@ export default function QuizSessionPage() {
                   {language === 'ar' ? 'تدريب' : 'Practice'}
                 </span>
               )}
+              {isPracticeMode && practiceStreak >= 2 && (
+                <div
+                  key={`streak-${practiceStreak}`}
+                  className="animate-3d-pop inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 via-orange-500/20 to-red-500/15 border border-orange-500/40 text-orange-600 dark:text-orange-400 font-extrabold text-[11px] sm:text-xs shadow-xs select-none"
+                  title={language === 'ar' ? `${practiceStreak} إجابات صحيحة متتالية!` : `${practiceStreak} in a row!`}
+                >
+                  <span className="text-xs sm:text-sm animate-bounce-subtle">🔥</span>
+                  <span className="font-mono font-black">{practiceStreak}</span>
+                  <span className="hidden sm:inline font-bold">
+                    {language === 'ar' ? 'متتالية!' : 'Streak!'}
+                  </span>
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2">
               {/* USMLE Prometric Interactive Highlighter Tool (Desktop Only) */}
@@ -1108,12 +1139,13 @@ export default function QuizSessionPage() {
         </div>
       </div>
 
-      {/* Question Area */}
-      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+      {/* Question Area (3D Perspective Viewport) */}
+      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6" style={{ perspective: '1200px' }}>
         <div
           key={currentQuestion.id}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
+          style={{ transformStyle: 'preserve-3d' }}
           className={cn(
             'card p-4 sm:p-6 mb-4 transition-all',
             slideDirection === 'next'

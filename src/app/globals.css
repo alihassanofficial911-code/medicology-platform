@@ -306,24 +306,24 @@ body {
 }
 
 @keyframes questionSlideNext {
-  from {
+  0% {
     opacity: 0;
-    transform: translateX(18px);
+    transform: perspective(1200px) rotateY(-6deg) translateZ(-35px) translateX(24px);
   }
-  to {
+  100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: perspective(1200px) rotateY(0deg) translateZ(0) translateX(0);
   }
 }
 
 @keyframes questionSlidePrev {
-  from {
+  0% {
     opacity: 0;
-    transform: translateX(-18px);
+    transform: perspective(1200px) rotateY(6deg) translateZ(-35px) translateX(-24px);
   }
-  to {
+  100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: perspective(1200px) rotateY(0deg) translateZ(0) translateX(0);
   }
 }
 
@@ -543,11 +543,50 @@ body {
 }
 
 .animate-question-next {
-  animation: questionSlideNext 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: questionSlideNext 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
 }
 
 .animate-question-prev {
-  animation: questionSlidePrev 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: questionSlidePrev 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+@keyframes pop3D {
+  0% {
+    opacity: 0;
+    transform: perspective(600px) scale(0.6) rotateX(25deg) translateZ(-30px);
+  }
+  60% {
+    transform: perspective(600px) scale(1.15) rotateX(-8deg) translateZ(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) scale(1) rotateX(0deg) translateZ(0);
+  }
+}
+
+.animate-3d-pop {
+  animation: pop3D 380ms cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+@keyframes bounceSubtle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.08);
+  }
+}
+
+.animate-bounce-subtle {
+  animation: bounceSubtle 1.8s ease-in-out infinite;
 }
 
 .animate-slide-down {
@@ -613,6 +652,8 @@ body {
   .animate-question-switch,
   .animate-question-next,
   .animate-question-prev,
+  .animate-3d-pop,
+  .animate-bounce-subtle,
   .animate-slide-down,
   .animate-stagger,
   .animate-pulse-subtle,
@@ -648,6 +689,19 @@ body {
 /* 3D Flip Card Utilities for Flashcards */
 .perspective-1000 {
   perspective: 1000px;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+/* 3D Depth element lifter inside TiltCard */
+.tilt-pop,
+.tilt-icon,
+[data-tilt-pop] {
+  transform: translateZ(18px);
+  transform-style: preserve-3d;
+  transition: transform 300ms ease-out;
 }
 
 .transform-style-3d {

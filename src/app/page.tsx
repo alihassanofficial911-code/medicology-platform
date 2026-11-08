@@ -159,6 +159,12 @@ export default function HomePage() {
       {/* 1. Calm, Modern Hero Section (AMBOSS & Linear Inspired)   */}
       {/* ======================================================== */}
       <section className="relative overflow-hidden bg-slate-50/50 dark:bg-slate-900/40 text-slate-900 dark:text-white border-b border-slate-200/80 dark:border-slate-800">
+        {/* 3D Ambient Glowing Mesh Background */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden -z-10" aria-hidden="true">
+          <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[700px] h-[380px] bg-gradient-to-tr from-teal-500/15 via-emerald-400/10 to-indigo-500/15 rounded-full blur-3xl opacity-80 dark:opacity-50 animate-float-slow" />
+          <div className="absolute top-1/4 -right-24 w-[360px] h-[360px] bg-teal-400/10 dark:bg-teal-500/15 rounded-full blur-3xl animate-float-slow-reverse" />
+          <div className="absolute bottom-4 -left-20 w-[340px] h-[340px] bg-indigo-400/10 dark:bg-indigo-600/15 rounded-full blur-3xl animate-float-slow" />
+        </div>
         <div className="relative max-w-5xl mx-auto px-4 pt-6 pb-8 md:py-16 text-center">
           {/* Subtle Top Badge (Staggered 0ms) */}
           <div className="animate-sleek-in inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/70 text-teal-800 dark:text-teal-300 text-xs font-bold mb-4 sm:mb-6 shadow-xs">
@@ -247,7 +253,7 @@ export default function HomePage() {
       {/* ========================================================================= */}
       <section className="block max-w-4xl mx-auto px-4 -mt-6 sm:-mt-8 mb-12 relative z-20">
         <ScrollReveal>
-          <div className="card p-5 sm:p-8 border-2 border-teal-500/50 bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-teal-500/5">
+          <div className="card p-5 sm:p-8 border-2 border-teal-500/50 bg-white dark:bg-slate-900 rounded-3xl shadow-xl shadow-teal-500/15 dark:shadow-teal-950/40 ring-1 ring-teal-500/30 hover:shadow-teal-500/25 transition-all duration-300">
             {/* Header Badge */}
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -520,7 +526,7 @@ export default function HomePage() {
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <span className="text-2xl p-2 rounded-xl bg-slate-100 dark:bg-slate-800 inline-block">
+                      <span className="text-2xl p-2 rounded-xl bg-slate-100 dark:bg-slate-800 inline-block tilt-icon">
                         {subject.icon || '🩺'}
                       </span>
                       <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/50 dark:border-teal-800/50">
@@ -669,160 +675,166 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-8 pt-6">
             {/* Plan 1: Single Subject */}
-            <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xs relative">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-slate-500">
-                    {language === 'ar' ? 'مادة واحدة 🎯' : 'Single Course 🎯'}
-                  </span>
-                  <span className="text-xs text-slate-400 font-medium">
-                    {language === 'ar' ? 'صلاحية 90 يوم' : '90-Day Pass'}
-                  </span>
+            <TiltCard maxTilt={5} scale={1.02} className="rounded-2xl h-full">
+              <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xs relative h-full">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-slate-500">
+                      {language === 'ar' ? 'مادة واحدة 🎯' : 'Single Course 🎯'}
+                    </span>
+                    <span className="text-xs text-slate-400 font-medium">
+                      {language === 'ar' ? 'صلاحية 90 يوم' : '90-Day Pass'}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">
+                    {language === 'ar' ? 'اشتراك المادة الواحدة' : 'Single Subject Pass'}
+                  </h3>
+                  <div className="flex items-baseline gap-2 my-3">
+                    <span className="text-3xl font-black text-slate-900 dark:text-white">
+                      {singleSubjectPrice}
+                    </span>
+                    <span className="text-sm font-bold text-slate-500">
+                      {language === 'ar' ? 'ج.م / 90 يوم' : 'EGP / 90 days'}
+                    </span>
+                    <span className="text-xs line-through text-slate-400">
+                      100 {language === 'ar' ? 'ج.م' : 'EGP'}
+                    </span>
+                  </div>
+                  <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400 mb-6">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <span>{language === 'ar' ? 'وصول كامل لمادة واحدة بجميع فصولها' : 'Full access to 1 chosen course'}</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <span>{language === 'ar' ? '+300 سؤال إكلينيكي وشروحات تفصيلية' : '+300 vignettes with rationales'}</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <span>{language === 'ar' ? 'صلاحية تدريب وتتبع لمدة 90 يوماً' : 'Full access for 90 days'}</span>
+                    </li>
+                  </ul>
                 </div>
-                <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">
-                  {language === 'ar' ? 'اشتراك المادة الواحدة' : 'Single Subject Pass'}
-                </h3>
-                <div className="flex items-baseline gap-2 my-3">
-                  <span className="text-3xl font-black text-slate-900 dark:text-white">
-                    {singleSubjectPrice}
-                  </span>
-                  <span className="text-sm font-bold text-slate-500">
-                    {language === 'ar' ? 'ج.م / 90 يوم' : 'EGP / 90 days'}
-                  </span>
-                  <span className="text-xs line-through text-slate-400">
-                    100 {language === 'ar' ? 'ج.م' : 'EGP'}
-                  </span>
-                </div>
-                <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400 mb-6">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? 'وصول كامل لمادة واحدة بجميع فصولها' : 'Full access to 1 chosen course'}</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? '+300 سؤال إكلينيكي وشروحات تفصيلية' : '+300 vignettes with rationales'}</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? 'صلاحية تدريب وتتبع لمدة 90 يوماً' : 'Full access for 90 days'}</span>
-                  </li>
-                </ul>
+                <Link
+                  href="/pricing?plan=single_subject"
+                  className="w-full text-center py-2.5 px-4 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all active:scale-[0.97] duration-200"
+                >
+                  {language === 'ar' ? 'اختر مادتك واشترك' : 'Select Subject'}
+                </Link>
               </div>
-              <Link
-                href="/pricing?plan=single_subject"
-                className="w-full text-center py-2.5 px-4 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all active:scale-[0.97] duration-200"
-              >
-                {language === 'ar' ? 'اختر مادتك واشترك' : 'Select Subject'}
-              </Link>
-            </div>
+            </TiltCard>
 
             {/* Plan 2: All-Access Monthly (Featured) */}
-            <div className="card-sleek bg-white dark:bg-slate-900 border-2 border-teal-600 rounded-2xl p-6 relative shadow-xs flex flex-col justify-between">
-              {/* Top Badge centered without clipping */}
-              <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-teal-600 text-white font-bold text-xs px-3.5 py-1 rounded-full shadow-sm flex items-center gap-1.5 whitespace-nowrap z-20">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{language === 'ar' ? 'الأكثر طلباً بين الطلاب ⭐' : 'Most Popular Choice ⭐'}</span>
-              </div>
-              <div>
-                <div className="flex items-center justify-between mb-2 mt-1">
-                  <span className="text-xs font-bold text-teal-600">
-                    {language === 'ar' ? 'جميع المواد الـ 16 🌟' : 'All 16 Subjects 🌟'}
-                  </span>
-                  <span className="text-xs text-teal-600 font-bold">
-                    {language === 'ar' ? 'تجديد شهري مرن' : 'Monthly Pass'}
-                  </span>
+            <TiltCard maxTilt={5} scale={1.03} className="rounded-2xl h-full">
+              <div className="card-sleek bg-white dark:bg-slate-900 border-2 border-teal-500 rounded-2xl p-6 relative shadow-xl shadow-teal-500/20 ring-1 ring-teal-400/30 flex flex-col justify-between h-full">
+                {/* Top Badge centered without clipping */}
+                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-teal-600 text-white font-bold text-xs px-3.5 py-1 rounded-full shadow-sm flex items-center gap-1.5 whitespace-nowrap z-20">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{language === 'ar' ? 'الأكثر طلباً بين الطلاب ⭐' : 'Most Popular Choice ⭐'}</span>
                 </div>
-                <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">
-                  {language === 'ar' ? 'الباقة الشهرية الشاملة' : 'All-Access Monthly Pass'}
-                </h3>
-                <div className="flex items-baseline gap-2 my-3">
-                  <span className="text-3xl font-black text-teal-600 dark:text-teal-400">
-                    {monthlyPlan?.price || 149}
-                  </span>
-                  <span className="text-sm font-bold text-slate-500">
-                    {language === 'ar' ? 'ج.م / شهر' : 'EGP / month'}
-                  </span>
-                  {monthlyPlan?.originalPrice && (
-                    <span className="text-xs line-through text-slate-400">
-                      {monthlyPlan.originalPrice} {language === 'ar' ? 'ج.م' : 'EGP'}
+                <div>
+                  <div className="flex items-center justify-between mb-2 mt-1">
+                    <span className="text-xs font-bold text-teal-600">
+                      {language === 'ar' ? 'جميع المواد الـ 16 🌟' : 'All 16 Subjects 🌟'}
                     </span>
-                  )}
+                    <span className="text-xs text-teal-600 font-bold">
+                      {language === 'ar' ? 'تجديد شهري مرن' : 'Monthly Pass'}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">
+                    {language === 'ar' ? 'الباقة الشهرية الشاملة' : 'All-Access Monthly Pass'}
+                  </h3>
+                  <div className="flex items-baseline gap-2 my-3">
+                    <span className="text-3xl font-black text-teal-600 dark:text-teal-400">
+                      {monthlyPlan?.price || 149}
+                    </span>
+                    <span className="text-sm font-bold text-slate-500">
+                      {language === 'ar' ? 'ج.م / شهر' : 'EGP / month'}
+                    </span>
+                    {monthlyPlan?.originalPrice && (
+                      <span className="text-xs line-through text-slate-400">
+                        {monthlyPlan.originalPrice} {language === 'ar' ? 'ج.م' : 'EGP'}
+                      </span>
+                    )}
+                  </div>
+                  <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400 mb-6">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <span>{language === 'ar' ? 'وصول غير محدود لجميع المواد الـ 16' : 'Unlimited access to all 16 subjects'}</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <span>{language === 'ar' ? 'بنك الأسئلة بالكامل (+4,800 حالة)' : 'Full question bank (+4,800 cases)'}</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <span>{language === 'ar' ? 'محاكاة لا محدودة للامتحانات وتتبع الأداء' : 'Unlimited timed mock exams'}</span>
+                    </li>
+                  </ul>
                 </div>
-                <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400 mb-6">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? 'وصول غير محدود لجميع المواد الـ 16' : 'Unlimited access to all 16 subjects'}</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? 'بنك الأسئلة بالكامل (+4,800 حالة)' : 'Full question bank (+4,800 cases)'}</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? 'محاكاة لا محدودة للامتحانات وتتبع الأداء' : 'Unlimited timed mock exams'}</span>
-                  </li>
-                </ul>
+                <Link
+                  href="/pricing?plan=monthly_all"
+                  className="w-full text-center py-2.5 px-4 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-all active:scale-[0.97] duration-200"
+                >
+                  {language === 'ar' ? 'اشترك في الباقة الشاملة' : 'Get All-Access Pass'}
+                </Link>
               </div>
-              <Link
-                href="/pricing?plan=monthly_all"
-                className="w-full text-center py-2.5 px-4 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-all active:scale-[0.97] duration-200"
-              >
-                {language === 'ar' ? 'اشترك في الباقة الشاملة' : 'Get All-Access Pass'}
-              </Link>
-            </div>
+            </TiltCard>
 
             {/* Plan 3: Full Academic Year */}
-            <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xs relative">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-teal-700 dark:text-teal-300">
-                    {language === 'ar' ? 'أعلى توفير 💰 (365 يوم)' : 'Best Value 💰 (365 Days)'}
-                  </span>
-                  <span className="text-xs text-slate-400 font-medium">
-                    {language === 'ar' ? 'سنة كاملة' : 'Full Year'}
-                  </span>
-                </div>
-                <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">
-                  {language === 'ar' ? 'باقة العام الدراسي' : 'Academic Year Pass'}
-                </h3>
-                <div className="flex items-baseline gap-2 my-3">
-                  <span className="text-3xl font-black text-slate-900 dark:text-white">
-                    {yearlyPlan?.price || 499}
-                  </span>
-                  <span className="text-sm font-bold text-slate-500">
-                    {language === 'ar' ? 'ج.م / سنة' : 'EGP / year'}
-                  </span>
-                  {yearlyPlan?.originalPrice && (
-                    <span className="text-xs line-through text-slate-400">
-                      {yearlyPlan.originalPrice} {language === 'ar' ? 'ج.م' : 'EGP'}
+            <TiltCard maxTilt={5} scale={1.02} className="rounded-2xl h-full">
+              <div className="card-sleek bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between shadow-xs relative h-full">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-teal-700 dark:text-teal-300">
+                      {language === 'ar' ? 'أعلى توفير 💰 (365 يوم)' : 'Best Value 💰 (365 Days)'}
                     </span>
-                  )}
+                    <span className="text-xs text-slate-400 font-medium">
+                      {language === 'ar' ? 'سنة كاملة' : 'Full Year'}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-slate-900 dark:text-white">
+                    {language === 'ar' ? 'باقة العام الدراسي' : 'Academic Year Pass'}
+                  </h3>
+                  <div className="flex items-baseline gap-2 my-3">
+                    <span className="text-3xl font-black text-slate-900 dark:text-white">
+                      {yearlyPlan?.price || 499}
+                    </span>
+                    <span className="text-sm font-bold text-slate-500">
+                      {language === 'ar' ? 'ج.م / سنة' : 'EGP / year'}
+                    </span>
+                    {yearlyPlan?.originalPrice && (
+                      <span className="text-xs line-through text-slate-400">
+                        {yearlyPlan.originalPrice} {language === 'ar' ? 'ج.م' : 'EGP'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] font-bold text-teal-600 dark:text-teal-400 mb-2">
+                    {language === 'ar' ? 'توفير أكثر من 60% مقارنة بالاشتراك الشهري!' : 'Save over 60% compared to monthly plan!'}
+                  </p>
+                  <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400 mb-6">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <span>{language === 'ar' ? 'جميع مواد فرقتك الدراسية لمدة 365 يوماً' : 'All your year subjects for 365 days'}</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <span>{language === 'ar' ? 'مراجعات الميدتيرم والفاينال والزمالة' : 'Midterm, final, and board reviews'}</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <span>{language === 'ar' ? 'تحديثات مجانية مستمرة للأسئلة' : 'Continuous question updates'}</span>
+                    </li>
+                  </ul>
                 </div>
-                <p className="text-[11px] font-bold text-teal-600 dark:text-teal-400 mb-2">
-                  {language === 'ar' ? 'توفير أكثر من 60% مقارنة بالاشتراك الشهري!' : 'Save over 60% compared to monthly plan!'}
-                </p>
-                <ul className="space-y-2.5 text-xs text-slate-600 dark:text-slate-400 mb-6">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? 'جميع مواد فرقتك الدراسية لمدة 365 يوماً' : 'All your year subjects for 365 days'}</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? 'مراجعات الميدتيرم والفاينال والزمالة' : 'Midterm, final, and board reviews'}</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                    <span>{language === 'ar' ? 'تحديثات مجانية مستمرة للأسئلة' : 'Continuous question updates'}</span>
-                  </li>
-                </ul>
+                <Link
+                  href="/pricing?plan=yearly_year"
+                  className="w-full text-center py-2.5 px-4 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all active:scale-[0.97] duration-200"
+                >
+                  {language === 'ar' ? 'اشترك في باقة السنة' : 'Get Full Year Pass'}
+                </Link>
               </div>
-              <Link
-                href="/pricing?plan=yearly_year"
-                className="w-full text-center py-2.5 px-4 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all active:scale-[0.97] duration-200"
-              >
-                {language === 'ar' ? 'اشترك في باقة السنة' : 'Get Full Year Pass'}
-              </Link>
-            </div>
+            </TiltCard>
           </div>
 
           <div className="text-center">

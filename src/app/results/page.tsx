@@ -23,6 +23,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { getQuestionById } from '@/lib/sample-data';
 import { subjects } from '@/lib/data/subjects';
+import ConfettiBurst from '@/components/ui/ConfettiBurst';
 import {
   formatTime,
   getScoreColor,
@@ -171,22 +172,60 @@ export default function ResultsPage() {
     });
   };
 
+  const isHighScore = results.score >= 70;
+  const isMidScore = results.score >= 50 && results.score < 70;
+
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
+    <div className="max-w-3xl mx-auto px-4 py-8 relative">
+      {/* Celebration Confetti on High Score */}
+      {isHighScore && <ConfettiBurst durationMs={2600} />}
+
       {/* Score Header */}
-      <div className="card p-8 text-center mb-6">
-        <div className="relative w-32 h-32 mx-auto mb-4">
-          <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
-            <circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" strokeWidth="8"
-              className="text-slate-200 dark:text-slate-700" />
-            <circle cx="60" cy="60" r="50" fill="none" strokeWidth="8" strokeLinecap="round"
-              className={scoreColor.replace('text-', 'stroke-')}
-              strokeDasharray={`${animatedScore * 3.14} ${314 - animatedScore * 3.14}`}
+      <div className="card p-8 text-center mb-6 relative overflow-hidden">
+        {/* 3D Animated Score Ring with Gradient and Depth Glow */}
+        <div className="relative w-36 h-36 mx-auto mb-4 perspective-600">
+          <svg className="w-full h-full -rotate-90 drop-shadow-md" viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="scoreRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor={isHighScore ? '#34d399' : isMidScore ? '#fbbf24' : '#f87171'} />
+                <stop offset="100%" stopColor={isHighScore ? '#0d9488' : isMidScore ? '#ea580c' : '#dc2626'} />
+              </linearGradient>
+              <filter id="ringGlow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="2.5" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+            </defs>
+            {/* Background Ring Track */}
+            <circle
+              cx="60"
+              cy="60"
+              r="50"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="9"
+              className="text-slate-100 dark:text-slate-800"
+            />
+            {/* Animated Gradient Progress Ring */}
+            <circle
+              cx="60"
+              cy="60"
+              r="50"
+              fill="none"
+              stroke="url(#scoreRingGrad)"
+              strokeWidth="9"
+              strokeLinecap="round"
+              filter="url(#ringGlow)"
+              strokeDasharray={`${(animatedScore / 100) * 314.16} 314.16`}
               style={{ transition: 'stroke-dasharray 0.05s linear' }}
             />
           </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className={`text-3xl font-extrabold ${scoreColor}`}>{animatedScore}%</span>
+          <div className="absolute inset-0 flex flex-col items-center justify-center animate-3d-pop">
+            <span className={`text-3xl sm:text-4xl font-black tracking-tight ${scoreColor} drop-shadow-xs`}>
+              {animatedScore}%
+            </span>
+            <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mt-0.5">
+              {language === 'ar' ? 'الدرجة' : 'Score'}
+            </span>
           </div>
         </div>
 
