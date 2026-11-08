@@ -31,6 +31,7 @@ import {
   getDifficultyColor,
   getFromStorage,
   saveToStorage,
+  cleanQuestionText,
 } from '@/lib/utils';
 
 export default function ResultsPage() {
@@ -385,8 +386,16 @@ export default function ResultsPage() {
               if (!question) return null;
               const isExpanded = expandedQuestion === idx;
 
+              const qText = cleanQuestionText(
+                (language === 'en' ? (question.question_en || question.textEn) : (question.question_ar || question.textAr)) || question.text
+              );
+              const qOptions = (language === 'en' ? (question.options_en || question.optionsEn) : (question.options_ar || question.optionsAr)) || question.options;
+              const qExplanation = (language === 'en' ? (question.explanation_en || question.explanationEn) : (question.explanation_ar || question.explanationAr)) || question.explanation;
+              const isEn = language === 'en' || /^[A-Za-z0-9]/.test(qText.trim());
+              const itemLetterMap = isEn || language !== 'ar' ? ['A', 'B', 'C', 'D', 'E', 'F'] : ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+
               return (
-                <div key={qr.questionId} className={`card p-4 border-r-4 ${
+                <div key={qr.questionId} dir={isEn ? 'ltr' : 'rtl'} className={`card p-4 border-r-4 ${
                   qr.isCorrect ? 'border-r-green-500' : qr.userAnswer === null ? 'border-r-slate-300' : 'border-r-red-500'
                 }`}>
                   <button
@@ -402,8 +411,8 @@ export default function ResultsPage() {
                         <XCircle className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
                       )}
                       <div className="flex-1">
-                        <p className="text-sm font-semibold leading-relaxed line-clamp-2">
-                          {question.text}
+                        <p className={`text-sm font-semibold leading-relaxed line-clamp-2 ${isEn ? 'text-left' : 'text-right'}`}>
+                          {qText}
                         </p>
                         <div className="flex items-center gap-2 mt-1">
                           <span className={`text-xs px-2 py-0.5 rounded-full ${getDifficultyColor(question.difficulty)}`}>
@@ -419,7 +428,7 @@ export default function ResultsPage() {
                   {isExpanded && (
                     <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700 animate-fade-in-up">
                       <div className="space-y-2 mb-4">
-                        {question.options.map((opt, optIdx) => (
+                        {qOptions.map((opt, optIdx) => (
                           <div
                             key={optIdx}
                             className={`p-3 rounded-lg text-sm flex items-center gap-2 ${
@@ -430,20 +439,22 @@ export default function ResultsPage() {
                                   : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400'
                             }`}
                           >
-                            <span className="font-bold text-xs">{letterMap[optIdx]}</span>
-                            <span className="flex-1">{opt}</span>
+                            <span className="font-bold text-xs">{itemLetterMap[optIdx]}</span>
+                            <span className={`flex-1 ${isEn ? 'text-left' : 'text-right'}`}>{opt}</span>
                             {optIdx === question.correctAnswer && <CheckCircle2 className="w-4 h-4 text-green-500" />}
                             {qr.userAnswer === optIdx && optIdx !== question.correctAnswer && <XCircle className="w-4 h-4 text-red-500" />}
                           </div>
                         ))}
                       </div>
 
-                      <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 text-sm text-blue-800 dark:text-blue-200">
-                        <strong>{language === 'ar' ? 'الشرح:' : 'Explanation:'}</strong> {question.explanation}
-                      </div>
+                      {qExplanation && (
+                        <div className={`bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 text-sm text-blue-800 dark:text-blue-200 ${isEn ? 'text-left' : 'text-right'}`}>
+                          <strong>{language === 'ar' ? 'الشرح:' : 'Explanation:'}</strong> {qExplanation}
+                        </div>
+                      )}
 
                       {question.reference && (
-                        <p className="text-xs text-slate-400 mt-2">
+                        <p className={`text-xs text-slate-400 mt-2 ${isEn ? 'text-left' : 'text-right'}`}>
                           {language === 'ar' ? '📚 المرجع: ' : '📚 Reference: '}
                           {question.reference}
                         </p>

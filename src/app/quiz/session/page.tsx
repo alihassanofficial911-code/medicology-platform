@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   ChevronRight,
@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useQuiz } from '@/context/QuizContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { formatTime, getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel, cn } from '@/lib/utils';
+import { formatTime, getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel, cn, cleanQuestionText } from '@/lib/utils';
 import ProgressBar from '@/components/ui/ProgressBar';
 import ImageLightbox from '@/components/ui/ImageLightbox';
 import ReportQuestionModal from '@/components/quiz/ReportQuestionModal';
@@ -33,10 +33,42 @@ import QuestionNoteWidget from '@/components/quiz/QuestionNoteWidget';
 import LabValuesModal from '@/components/quiz/LabValuesModal';
 import { recordQuestionAttempt } from '@/lib/spaced-repetition';
 
+// Clinical Vitals and Lab Values Regex for neat chip badges
+const CLINICAL_VITALS_LABS_REGEX = /(\b(?:BP|blood pressure)\s*[:=]?\s*\d{2,3}\/\d{2,3}\s*(?:mm\s*Hg)?\b|\b\d{2,3}\/\d{2,3}\s*mm\s*Hg\b|\b(?:HR|pulse|heart rate)\s*[:=]?\s*\d{2,3}\s*(?:bpm|beats\/min|\/min)?\b|\b\d{2,3}\s*(?:bpm|beats\/min)\b|\b(?:RR|respiratory rate)\s*[:=]?\s*\d{1,2}\s*(?:breaths\/min|\/min)?\b|\b\d{1,2}\s*(?:breaths\/min)\b|\b(?:Temp|temperature)\s*[:=]?\s*\d{2}(?:\.\d)?\s*°[CF]\b|\b\d{2}(?:\.\d)?\s*°[CF]\b|\b(?:SpO2|SaO2|O2 sat(?:uration)?)\s*[:=]?\s*\d{2,3}%\b|\b(?:Hb|hemoglobin)\s*[:=]?\s*\d+(?:\.\d+)?\s*g\/dL\b|\b(?:WBC|white blood cells?)\s*[:=]?\s*[\d,]+(?:\s*\/\s*(?:mm3|μL|uL))?\b|\b(?:platelets)\s*[:=]?\s*[\d,]+(?:\s*\/\s*(?:mm3|μL|uL))?\b|\b(?:pH)\s*[:=]?\s*\d+\.\d{1,2}\b|\b\d+(?:,\d+)?(?:\.\d+)?\s*(?:mg\/dL|mEq\/L|mOsm\/kg|g\/dL|mcg\/dL|U\/L|ng\/mL|pg\/mL|\/mm3)\b)/gi;
 
+// AMBOSS-style Key Clues Highlighter regex for acute medical symptoms & physical exam findings
+const CLINICAL_CLUES_REGEX = /(\b\d{1,2}-(?:year|month|week|day)-old\b|\b\d+\s*pack-year\b|\b(?:sudden onset|severe crushing|radiating to (?:the )?(?:left arm|jaw|back)|loss of consciousness|unresponsive|hypotension|tachycardia|tachypnea|febrile|fever|murmur|rebound tenderness|guarding|rigidity|ST-segment elevation|nuchal rigidity|papilledema|Babinski|jaundice|cyanosis|hematuria|hemoptysis|stridor|wheezing|crackles|ascites|edema)\b)/gi;
 
-// AMBOSS-style Key Clues Highlighter regex for vitals, labs, numbers, and acute medical keywords
-const CLINICAL_CLUES_REGEX = /(\b\d{2,3}\/\d{2,3}\s*mm\s*Hg\b|\b\d{2,3}\s*(?:bpm|beats\/min)\b|\b\d{1,2}\s*(?:breaths\/min|\/min)\b|\b\d{2}(?:\.\d)?\s*°[CF]\b|\b\d{1,2}-(?:year|month|week|day)-old\b|\b\d+(?:,\d+)?(?:\.\d+)?\s*(?:mg\/dL|mEq\/L|mOsm\/kg|g\/dL|mcg\/dL|U\/L|ng\/mL|pg\/mL|\/mm3|%)\b|\b\d+\s*pack-year\b|\b(?:sudden onset|severe crushing|radiating to (?:the )?(?:left arm|jaw|back)|loss of consciousness|unresponsive|hypotension|tachycardia|tachypnea|febrile|fever|murmur|rebound tenderness|guarding|rigidity|ST-segment elevation|nuchal rigidity|papilledema|Babinski|jaundice|cyanosis|hematuria|hemoptysis|stridor|wheezing|crackles|ascites|edema)\b)/gi;
+// Split vignette body from final interrogative lead-in stem
+function splitQuestionLeadIn(rawText: string) {
+  if (!rawText) return { body: '', leadIn: '' };
+  const trimmed = rawText.trim();
+  const match = trimmed.match(/(?:(?<=[.!?؟\n])\s*|^)([^.!?؟\n]*[?؟])\s*$/);
+  if (match && typeof match.index === 'number' && match.index > 0) {
+    const body = trimmed.slice(0, match.index).trim();
+    const leadIn = match[1].trim();
+    if (body.length > 20 && leadIn.length > 5) {
+      return { body, leadIn };
+    }
+  }
+  return { body: trimmed, leadIn: '' };
+}
+
+// Format medical terms and parenthesized drugs/enzymes in bold
+function formatMedicalKeywords(text: string) {
+  if (!text) return null;
+  const parts = text.split(/(\([^)]+\))/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('(') && part.endsWith(')')) {
+      return (
+        <span key={idx} className="font-bold text-teal-900 dark:text-teal-200 bg-teal-500/10 dark:bg-teal-500/20 px-1 py-0.2 rounded">
+          {part}
+        </span>
+      );
+    }
+    return part;
+  });
+}
 
 function renderVignetteWithHighlights(
   text: string,
@@ -47,10 +79,6 @@ function renderVignetteWithHighlights(
 ) {
   if (!text) return '';
   const validUserPhrases = (userPhrases || []).filter((p) => p && p.trim().length > 0);
-  if (validUserPhrases.length === 0 && !isAttendingTip) {
-    return text;
-  }
-
   const escapeRegex = (s: string) => s.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
   const sortedUserPhrases = [...validUserPhrases].sort((a, b) => b.length - a.length);
 
@@ -58,16 +86,16 @@ function renderVignetteWithHighlights(
   if (sortedUserPhrases.length > 0) {
     patterns.push(`(${sortedUserPhrases.map(escapeRegex).join('|')})`);
   }
+  patterns.push(`(${CLINICAL_VITALS_LABS_REGEX.source})`);
   if (isAttendingTip) {
     patterns.push(`(${CLINICAL_CLUES_REGEX.source})`);
   }
-
-  if (patterns.length === 0) return text;
 
   const combinedRegex = new RegExp(patterns.join('|'), 'gi');
   const parts = text.split(combinedRegex).filter((p) => p !== undefined && p !== '');
 
   return parts.map((part, idx) => {
+    // 1. User manual highlight
     const isUserHl = sortedUserPhrases.some((u) => u.toLowerCase() === part.toLowerCase());
     if (isUserHl) {
       return (
@@ -85,6 +113,20 @@ function renderVignetteWithHighlights(
       );
     }
 
+    // 2. Vital signs & lab value chips
+    if (CLINICAL_VITALS_LABS_REGEX.test(part)) {
+      CLINICAL_VITALS_LABS_REGEX.lastIndex = 0;
+      return (
+        <span
+          key={`vital-${idx}`}
+          className="font-semibold text-teal-800 dark:text-teal-300 bg-teal-500/10 dark:bg-teal-500/20 px-1.5 py-0.5 rounded border border-teal-500/20 inline-block mx-0.5 whitespace-nowrap shadow-xs"
+        >
+          {part}
+        </span>
+      );
+    }
+
+    // 3. Attending tip clues
     if (isAttendingTip && CLINICAL_CLUES_REGEX.test(part)) {
       CLINICAL_CLUES_REGEX.lastIndex = 0;
       return (
@@ -101,25 +143,102 @@ function renderVignetteWithHighlights(
   });
 }
 
-function renderHighlightedText(text: string, isActive: boolean) {
-  if (!isActive || !text) return text;
-  const parts = text.split(CLINICAL_CLUES_REGEX);
-  if (parts.length <= 1) return text;
+// Render structured reasoning with option rationale cards
+function renderStructuredReasoning(
+  reasoning: string,
+  actualCorrectIndex: number,
+  letterMap: string[],
+  language: string
+) {
+  if (!reasoning) return null;
 
-  return parts.map((part, i) => {
-    if (CLINICAL_CLUES_REGEX.test(part)) {
-      CLINICAL_CLUES_REGEX.lastIndex = 0; // reset stateful regex
-      return (
-        <mark
-          key={i}
-          className="bg-amber-300/40 dark:bg-amber-400/25 text-amber-950 dark:text-amber-100 px-1 py-0.5 rounded border-b-2 border-amber-500 font-semibold mx-0.5 inline-block"
-        >
-          {part}
-        </mark>
+  const optionBlockRegex = /(?:^|\n+)(?:(?:Choice|Option|الخيار)\s*([A-Fa-fأ-و0-9]|\([A-Fa-fأ-و0-9]\))[:\s.-]+|(?:([A-Fa-fأ-و])\.\s+)|(?:\(([A-Fa-fأ-و])\)\s+))/i;
+  const lines = reasoning.split(/\n\s*\n/);
+  const blocks: { isOption: boolean; letter?: string; title?: string; text: string; isCorrectOption?: boolean }[] = [];
+
+  for (const paragraph of lines) {
+    const trimmed = paragraph.trim();
+    if (!trimmed) continue;
+
+    const optMatch = trimmed.match(optionBlockRegex);
+    if (optMatch) {
+      const rawLetter = (optMatch[1] || optMatch[2] || optMatch[3] || '').replace(/[()]/g, '').trim().toUpperCase();
+      const letterIndex = letterMap.findIndex(
+        (l) => l.toUpperCase() === rawLetter || (rawLetter === 'A' && l === 'أ') || (rawLetter === 'B' && l === 'ب')
       );
+      const isCorrectOption = letterIndex === actualCorrectIndex;
+
+      blocks.push({
+        isOption: true,
+        letter: rawLetter,
+        title: optMatch[0].trim(),
+        text: trimmed.slice(optMatch[0].length).trim(),
+        isCorrectOption,
+      });
+    } else {
+      blocks.push({
+        isOption: false,
+        text: trimmed,
+      });
     }
-    return part;
-  });
+  }
+
+  const hasOptionBlocks = blocks.some((b) => b.isOption);
+
+  if (!hasOptionBlocks) {
+    return (
+      <div className="space-y-3">
+        {lines.map((p, i) => (
+          <p key={i} className="leading-relaxed text-sm md:text-base text-slate-800 dark:text-slate-200">
+            {formatMedicalKeywords(p)}
+          </p>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {blocks.map((b, i) => {
+        if (!b.isOption) {
+          return (
+            <p key={i} className="leading-relaxed text-sm md:text-base text-slate-800 dark:text-slate-200">
+              {formatMedicalKeywords(b.text)}
+            </p>
+          );
+        }
+
+        return (
+          <div
+            key={i}
+            className={cn(
+              'p-3.5 rounded-xl border transition-all',
+              b.isCorrectOption
+                ? 'bg-emerald-500/10 dark:bg-emerald-950/20 border-emerald-500/40 text-emerald-950 dark:text-emerald-100'
+                : 'bg-slate-50/70 dark:bg-slate-900/40 border-slate-200/80 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+            )}
+          >
+            <div className="flex items-center gap-2 mb-1.5 font-bold text-xs sm:text-sm">
+              {b.isCorrectOption ? (
+                <span className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                  <span>{b.title || `${language === 'ar' ? 'الخيار' : 'Option'} ${b.letter}`} ({language === 'ar' ? 'صحيح' : 'Correct'})</span>
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+                  <XCircle className="w-4 h-4 text-rose-500/80 flex-shrink-0" />
+                  <span>{b.title || `${language === 'ar' ? 'الخيار' : 'Option'} ${b.letter}`} ({language === 'ar' ? 'غير صحيح' : 'Incorrect'})</span>
+                </span>
+              )}
+            </div>
+            <div className="text-sm leading-relaxed">
+              {formatMedicalKeywords(b.text)}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function QuizSessionPage() {
@@ -155,6 +274,34 @@ export default function QuizSessionPage() {
   const [showAttendingTip, setShowAttendingTip] = useState(false);
   const [savedFlashcardIds, setSavedFlashcardIds] = useState<string[]>([]);
   const [showFlashcardToast, setShowFlashcardToast] = useState(false);
+  const [slideDirection, setSlideDirection] = useState<'next' | 'prev' | 'none'>('none');
+  const [questionSeconds, setQuestionSeconds] = useState(0);
+
+  const navButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const explanationRef = useRef<HTMLDivElement | null>(null);
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  // Per-question pacing timer
+  useEffect(() => {
+    setQuestionSeconds(0);
+  }, [currentQuestionIndex]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setQuestionSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [currentQuestionIndex]);
+
+  // Auto-scroll active question in navigator strip
+  useEffect(() => {
+    navButtonRefs.current[currentQuestionIndex]?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [currentQuestionIndex]);
 
   useEffect(() => {
     try {
@@ -209,10 +356,31 @@ export default function QuizSessionPage() {
     currentAnswer === currentQuestion.correctAnswer
   );
 
+  const activeText = useMemo(() => {
+    if (!currentQuestion) return '';
+    const raw = language === 'en'
+      ? (currentQuestion.question_en || currentQuestion.textEn || currentQuestion.text)
+      : (currentQuestion.question_ar || currentQuestion.textAr || currentQuestion.text);
+    return cleanQuestionText(raw || '');
+  }, [currentQuestion, language]);
+
+  const activeOptions = useMemo(() => {
+    if (!currentQuestion) return [];
+    if (language === 'en') {
+      const opts = currentQuestion.options_en || currentQuestion.optionsEn;
+      if (Array.isArray(opts) && opts.length > 0) return opts;
+      return currentQuestion.options || [];
+    }
+    const opts = currentQuestion.options_ar || currentQuestion.optionsAr;
+    if (Array.isArray(opts) && opts.length > 0) return opts;
+    return currentQuestion.options || [];
+  }, [currentQuestion, language]);
+
   const isEnglishQuestion = useMemo(() => {
-    if (!currentQuestion?.text) return false;
-    return /^[A-Za-z0-9\s"'(]/.test(currentQuestion.text.trim());
-  }, [currentQuestion?.text]);
+    if (language === 'en') return true;
+    if (!activeText) return false;
+    return /^[A-Za-z0-9\s"'(]/.test(activeText.trim());
+  }, [language, activeText]);
 
   // Use Latin letters (A, B, C, D) for English medical questions as standard in Egyptian medical schools
   const letterMap = isEnglishQuestion || language !== 'ar'
@@ -226,12 +394,17 @@ export default function QuizSessionPage() {
     return 0;
   }, [currentQuestion?.correctAnswer]);
 
-
-
   // Structured Explanation (Differential Diagnosis + Educational Objective)
   const parsedExplanation = useMemo(() => {
-    const raw = currentQuestion?.explanation || '';
-    if (!raw) {
+    const raw = language === 'en'
+      ? (currentQuestion?.explanation_en || currentQuestion?.explanationEn || currentQuestion?.explanation || '')
+      : (currentQuestion?.explanation_ar || currentQuestion?.explanationAr || currentQuestion?.explanation || '');
+
+    const explicitObjective = language === 'en'
+      ? (currentQuestion?.educational_objective_en || currentQuestion?.educationalObjectiveEn)
+      : (currentQuestion?.educational_objective_ar || currentQuestion?.educationalObjectiveAr);
+
+    if (!raw && !explicitObjective) {
       return {
         reasoning: isCheckingExplanation
           ? (language === 'ar' ? '⏳ جارٍ استرجاع الشرح السريري المعتمد من بنك الأسئلة...' : '⏳ Retrieving verified clinical explanation...')
@@ -239,6 +412,13 @@ export default function QuizSessionPage() {
         educationalObjective: language === 'ar'
           ? 'الخلاصة السريرية: احرص دائماً على ربط العلامات الحيوية بالفحص الإكلينيكي والاستجابة للعلاج لتأكيد التشخيص التفريقي بدقة.'
           : 'High-Yield Objective: Correlate key vitals with physical exam and pathophysiology to deduce the optimal clinical diagnosis.',
+      };
+    }
+
+    if (explicitObjective) {
+      return {
+        reasoning: raw || (language === 'ar' ? 'التفسير السريري متاح وفق المراجع الطبية المعتمدة.' : 'Verified clinical reasoning according to accredited medical guidelines.'),
+        educationalObjective: explicitObjective,
       };
     }
 
@@ -260,7 +440,7 @@ export default function QuizSessionPage() {
         ? 'الخلاصة السريرية: احرص دائماً على ربط العلامات الحيوية بالفحص الإكلينيكي والاستجابة للعلاج لتأكيد التشخيص التفريقي بدقة.'
         : 'High-Yield Objective: Correlate key vitals with physical exam and pathophysiology to deduce the optimal clinical diagnosis.',
     };
-  }, [currentQuestion?.explanation, language, isCheckingExplanation]);
+  }, [currentQuestion, language, isCheckingExplanation]);
 
   const isFlashcardSaved = useMemo(() => {
     if (!currentQuestion) return false;
@@ -314,10 +494,10 @@ export default function QuizSessionPage() {
       const existing = raw ? JSON.parse(raw) : [];
       const item = {
         id: currentQuestion.id,
-        title: currentQuestion.text?.slice(0, 100) || '',
+        title: activeText?.slice(0, 100) || currentQuestion.text?.slice(0, 100) || '',
         subjectId: session.subjectId,
-        correctAnswer: currentQuestion.options?.[currentQuestion.correctAnswer] || '',
-        educationalObjective: parsedExplanation.educationalObjective || currentQuestion.explanation || '',
+        correctAnswer: activeOptions?.[currentQuestion.correctAnswer] || currentQuestion.options?.[currentQuestion.correctAnswer] || '',
+        educationalObjective: parsedExplanation.educationalObjective || parsedExplanation.reasoning || currentQuestion.explanation || '',
         mnemonic: currentQuestion.mnemonic || '',
         reference: currentQuestion.reference || '',
         createdAt: new Date().toISOString(),
@@ -416,6 +596,10 @@ export default function QuizSessionPage() {
         updateQuestionAnswer(currentQuestionIndex, {
           correctAnswer: data.correctAnswer,
           explanation: data.explanation,
+          explanationEn: data.explanationEn,
+          explanationAr: data.explanationAr,
+          educationalObjectiveEn: data.educationalObjectiveEn,
+          educationalObjectiveAr: data.educationalObjectiveAr,
           reference: data.reference,
           mnemonic: data.mnemonic,
           source: data.source,
@@ -428,10 +612,16 @@ export default function QuizSessionPage() {
         answerQuestion(currentQuestionIndex, targetAnswer);
         setShowExplanation(true);
       }
+      setTimeout(() => {
+        explanationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
     } catch (err) {
       console.error('Failed to submit answer:', err);
       answerQuestion(currentQuestionIndex, targetAnswer);
       setShowExplanation(true);
+      setTimeout(() => {
+        explanationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
     } finally {
       setIsCheckingExplanation(false);
     }
@@ -444,7 +634,7 @@ export default function QuizSessionPage() {
     }
     if (!session || !currentQuestion) return;
 
-    if (!currentQuestion.explanation) {
+    if (!currentQuestion.explanation && !currentQuestion.explanation_en) {
       setIsCheckingExplanation(true);
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('med_token') : null;
@@ -465,6 +655,10 @@ export default function QuizSessionPage() {
           updateQuestionAnswer(currentQuestionIndex, {
             correctAnswer: data.correctAnswer,
             explanation: data.explanation,
+            explanationEn: data.explanationEn,
+            explanationAr: data.explanationAr,
+            educationalObjectiveEn: data.educationalObjectiveEn,
+            educationalObjectiveAr: data.educationalObjectiveAr,
             reference: data.reference,
             mnemonic: data.mnemonic,
             source: data.source,
@@ -482,7 +676,7 @@ export default function QuizSessionPage() {
 
   // Auto-fetch explanation from Supabase whenever answer is revealed if explanation is missing
   useEffect(() => {
-    if (session && isRevealed && currentQuestion && !currentQuestion.explanation && !isCheckingExplanation) {
+    if (session && isRevealed && currentQuestion && !currentQuestion.explanation && !currentQuestion.explanation_en && !isCheckingExplanation) {
       let isCancelled = false;
       const fetchExpl = async () => {
         try {
@@ -500,10 +694,14 @@ export default function QuizSessionPage() {
             }),
           });
           const data = await res.json();
-          if (!isCancelled && data && typeof data.correctAnswer === 'number' && data.explanation) {
+          if (!isCancelled && data && typeof data.correctAnswer === 'number' && (data.explanation || data.explanationEn)) {
             updateQuestionAnswer(currentQuestionIndex, {
               correctAnswer: data.correctAnswer,
               explanation: data.explanation,
+              explanationEn: data.explanationEn,
+              explanationAr: data.explanationAr,
+              educationalObjectiveEn: data.educationalObjectiveEn,
+              educationalObjectiveAr: data.educationalObjectiveAr,
               reference: data.reference,
               mnemonic: data.mnemonic,
               source: data.source,
@@ -517,13 +715,79 @@ export default function QuizSessionPage() {
         isCancelled = true;
       };
     }
-  }, [isRevealed, currentQuestionIndex, currentQuestion?.id, currentQuestion?.explanation]);
+  }, [isRevealed, currentQuestionIndex, currentQuestion?.id, currentQuestion?.explanation, currentQuestion?.explanation_en]);
+
+  const handleNavigateToQuestion = (targetIndex: number) => {
+    if (targetIndex === currentQuestionIndex || isPacing) return;
+    setIsPacing(true);
+    setTimeout(() => setIsPacing(false), 240);
+    setSlideDirection(targetIndex > currentQuestionIndex ? 'next' : 'prev');
+    goToQuestion(targetIndex);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   const handleNextQuestion = () => {
     if (isPacing) return;
     setIsPacing(true);
-    setTimeout(() => setIsPacing(false), 300);
+    setTimeout(() => setIsPacing(false), 240);
+    setSlideDirection('next');
     nextQuestion();
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handlePreviousQuestion = () => {
+    if (isPacing || currentQuestionIndex === 0) return;
+    setIsPacing(true);
+    setTimeout(() => setIsPacing(false), 240);
+    setSlideDirection('prev');
+    previousQuestion();
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null) return;
+    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
+
+    if (Math.abs(deltaX) > 65 && Math.abs(deltaY) < 40) {
+      const isRtl = language === 'ar';
+      if (deltaX < 0) {
+        // Swipe left
+        if (isRtl) {
+          handlePreviousQuestion();
+        } else {
+          if (currentQuestionIndex < totalQuestions - 1) {
+            handleNextQuestion();
+          } else {
+            handleFinish();
+          }
+        }
+      } else {
+        // Swipe right
+        if (isRtl) {
+          if (currentQuestionIndex < totalQuestions - 1) {
+            handleNextQuestion();
+          } else {
+            handleFinish();
+          }
+        } else {
+          handlePreviousQuestion();
+        }
+      }
+    }
+    touchStartX.current = null;
+    touchStartY.current = null;
   };
 
   const handleFinish = () => {
@@ -560,28 +824,28 @@ export default function QuizSessionPage() {
       const key = e.key;
 
       // 1 or a / A -> Option 0
-      if ((key === '1' || key.toLowerCase() === 'a') && currentQuestion?.options?.length > 0) {
+      if ((key === '1' || key.toLowerCase() === 'a') && activeOptions.length > 0) {
         e.preventDefault();
         if (!isRevealed) {
           handleSelectDraftOption(0);
         }
       }
       // 2 or b / B -> Option 1
-      else if ((key === '2' || key.toLowerCase() === 'b') && currentQuestion?.options?.length > 1) {
+      else if ((key === '2' || key.toLowerCase() === 'b') && activeOptions.length > 1) {
         e.preventDefault();
         if (!isRevealed) {
           handleSelectDraftOption(1);
         }
       }
       // 3 or c / C -> Option 2
-      else if ((key === '3' || key.toLowerCase() === 'c') && currentQuestion?.options?.length > 2) {
+      else if ((key === '3' || key.toLowerCase() === 'c') && activeOptions.length > 2) {
         e.preventDefault();
         if (!isRevealed) {
           handleSelectDraftOption(2);
         }
       }
       // 4 or d / D -> Option 3
-      else if ((key === '4' || key.toLowerCase() === 'd') && currentQuestion?.options?.length > 3) {
+      else if ((key === '4' || key.toLowerCase() === 'd') && activeOptions.length > 3) {
         e.preventDefault();
         if (!isRevealed) {
           handleSelectDraftOption(3);
@@ -615,20 +879,29 @@ export default function QuizSessionPage() {
         e.preventDefault();
         setShowAttendingTip((prev) => !prev);
       }
-      // ArrowRight -> Next question
+      // Arrow navigation (direction-aware based on language RTL / LTR)
       else if (key === 'ArrowRight') {
         e.preventDefault();
-        if (currentQuestionIndex < totalQuestions - 1) {
-          handleNextQuestion();
+        if (language === 'ar') {
+          handlePreviousQuestion();
         } else {
-          handleFinish();
+          if (currentQuestionIndex < totalQuestions - 1) {
+            handleNextQuestion();
+          } else {
+            handleFinish();
+          }
         }
       }
-      // ArrowLeft -> Previous question
       else if (key === 'ArrowLeft') {
         e.preventDefault();
-        if (currentQuestionIndex > 0) {
-          previousQuestion();
+        if (language === 'ar') {
+          if (currentQuestionIndex < totalQuestions - 1) {
+            handleNextQuestion();
+          } else {
+            handleFinish();
+          }
+        } else {
+          handlePreviousQuestion();
         }
       }
     };
@@ -645,8 +918,10 @@ export default function QuizSessionPage() {
     showReportModal,
     showLabModal,
     showAttendingTip,
+    activeOptions,
     isPacing,
     isCheckingExplanation,
+    language,
   ]);
 
   if (!isSessionLoaded || !session || !currentQuestion) {
@@ -779,12 +1054,75 @@ export default function QuizSessionPage() {
             </div>
           </div>
           <ProgressBar value={progressPercent} size="sm" />
+
+          {/* Interactive Question Navigator Strip */}
+          <div className="mt-2.5 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+            <div className="no-scrollbar overflow-x-auto flex items-center gap-1.5 py-1 px-0.5 scroll-smooth">
+              {questions.map((q, idx) => {
+                const isActive = idx === currentQuestionIndex;
+                const answer = session?.answers?.[idx] ?? null;
+                const isAns = answer !== null;
+                const isFlag = Boolean(session?.flagged?.[idx]);
+                const isPractice = session?.mode === 'practice';
+                const isCorrectPractice = isPractice && isAns && typeof q.correctAnswer === 'number' && answer === q.correctAnswer;
+                const isWrongPractice = isPractice && isAns && typeof q.correctAnswer === 'number' && answer !== q.correctAnswer;
+
+                return (
+                  <button
+                    key={idx}
+                    ref={(el) => {
+                      navButtonRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    onClick={() => handleNavigateToQuestion(idx)}
+                    className={cn(
+                      'relative flex-shrink-0 min-w-[32px] h-8 px-2 rounded-lg text-xs font-semibold flex items-center justify-center transition-all duration-200 select-none cursor-pointer',
+                      isActive
+                        ? 'ring-2 ring-teal-500 bg-teal-600 text-white font-bold scale-105 shadow-sm shadow-teal-600/30 z-10'
+                        : isPractice && isCorrectPractice
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25'
+                          : isPractice && isWrongPractice
+                            ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/40 hover:bg-rose-500/25'
+                            : isAns
+                              ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30 hover:bg-teal-500/25'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/80 dark:hover:bg-slate-700'
+                    )}
+                    title={
+                      language === 'ar'
+                        ? `الانتقال إلى السؤال ${idx + 1}${isFlag ? ' (معلّم 🚩)' : ''}${isAns ? ' (تمت الإجابة)' : ''}`
+                        : `Jump to Question ${idx + 1}${isFlag ? ' (Flagged 🚩)' : ''}${isAns ? ' (Answered)' : ''}`
+                    }
+                  >
+                    <span>{idx + 1}</span>
+                    {isFlag && (
+                      <span
+                        className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full ring-1 ring-white dark:ring-slate-900 shadow-xs"
+                        title={language === 'ar' ? 'سؤال معلّم' : 'Flagged Question'}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
 
       {/* Question Area */}
       <div className="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
-        <div key={currentQuestion.id} className="card p-4 sm:p-6 mb-4 animate-sleek-question">
+        <div
+          key={currentQuestion.id}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className={cn(
+            'card p-4 sm:p-6 mb-4 transition-all',
+            slideDirection === 'next'
+              ? 'animate-question-next'
+              : slideDirection === 'prev'
+                ? 'animate-question-prev'
+                : 'animate-sleek-question'
+          )}
+        >
           {/* Badges */}
           <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-4 items-center">
             {currentQuestion.reviewStatus === 'approved' ? (
@@ -805,35 +1143,69 @@ export default function QuizSessionPage() {
             <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400">
               {getQuestionTypeLabel(currentQuestion.type, language)}
             </span>
-            {currentQuestion.university && (
-              <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300">
-                {language === 'ar'
-                  ? `جامعة ${currentQuestion.university === 'cairo' ? 'القاهرة' : currentQuestion.university === 'ain-shams' ? 'عين شمس' : currentQuestion.university === 'alexandria' ? 'الإسكندرية' : currentQuestion.university === 'mansoura' ? 'المنصورة' : currentQuestion.university}`
-                  : `${currentQuestion.university === 'cairo' ? 'Cairo Univ.' : currentQuestion.university === 'ain-shams' ? 'Ain Shams Univ.' : currentQuestion.university === 'alexandria' ? 'Alexandria Univ.' : currentQuestion.university === 'mansoura' ? 'Mansoura Univ.' : currentQuestion.university}`}
+            {/* Per-Question Pacing Timer */}
+            <div
+              className={cn(
+                'text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-mono font-semibold flex items-center gap-1 border transition-colors',
+                questionSeconds > 90
+                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 animate-pulse'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200/80 dark:border-slate-700'
+              )}
+              title={
+                questionSeconds > 90
+                  ? (language === 'ar' ? 'تجاوزت سرعة الحل الموصى بها (90 ثانية لكل سؤال)' : 'Exceeded recommended pacing (90s per question)')
+                  : (language === 'ar' ? 'الوقت المستغرق في هذا السؤال' : 'Time spent on this question')
+              }
+            >
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <span>
+                ⏱️ {Math.floor(questionSeconds / 60).toString().padStart(2, '0')}:{(questionSeconds % 60).toString().padStart(2, '0')}
               </span>
-            )}
+              {questionSeconds > 90 && (
+                <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                  {language === 'ar' ? 'بطيء (>90s)' : '>90s pace'}
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* Question Text with Auto LTR / RTL and USMLE Prometric Interactive Highlighter */}
-          <h2
-            dir={isEnglishQuestion ? 'ltr' : 'rtl'}
-            onMouseUp={handleVignetteMouseUp}
-            className={`text-[15px] leading-[1.65] sm:text-base md:text-lg lg:text-xl font-bold leading-relaxed mb-6 select-text ${
-              isEnglishQuestion ? 'text-left font-sans' : 'text-right'
-            } ${
-              isHighlighterActive
-                ? 'cursor-text selection:bg-yellow-300 selection:text-slate-950'
-                : ''
-            }`}
-          >
-            {renderVignetteWithHighlights(
-              currentQuestion.text,
-              userHighlights[currentQuestion?.id] || [],
-              showAttendingTip,
-              handleRemoveHighlight,
-              language
-            )}
-          </h2>
+          {/* Question Vignette Body & Distinct Lead-in Prompt */}
+          {(() => {
+            const { body, leadIn } = splitQuestionLeadIn(activeText || currentQuestion.text || '');
+            return (
+              <div
+                dir={isEnglishQuestion ? 'ltr' : 'rtl'}
+                onMouseUp={handleVignetteMouseUp}
+                className={`mb-6 select-text ${isEnglishQuestion ? 'text-left font-sans' : 'text-right'} ${
+                  isHighlighterActive ? 'cursor-text selection:bg-yellow-300 selection:text-slate-950' : ''
+                }`}
+              >
+                {/* Patient Story / Vignette Body */}
+                <div className="text-[15px] leading-[1.75] sm:text-base md:text-[17px] font-normal text-slate-900 dark:text-slate-100">
+                  {renderVignetteWithHighlights(
+                    body,
+                    userHighlights[currentQuestion?.id] || [],
+                    showAttendingTip,
+                    handleRemoveHighlight,
+                    language
+                  )}
+                </div>
+
+                {/* Bold Question Stem Lead-in */}
+                {leadIn && (
+                  <div className="mt-3.5 pt-3 border-t border-slate-200/80 dark:border-slate-800 font-extrabold text-slate-900 dark:text-white text-[15px] sm:text-base md:text-lg lg:text-xl leading-relaxed">
+                    {renderVignetteWithHighlights(
+                      leadIn,
+                      userHighlights[currentQuestion?.id] || [],
+                      showAttendingTip,
+                      handleRemoveHighlight,
+                      language
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* AMBOSS Attending Tip Box */}
           {showAttendingTip && (
@@ -877,7 +1249,7 @@ export default function QuizSessionPage() {
 
           {/* Options with Strikethrough, Peer Percentages (UWorld-Style) & Direction Support */}
           <div className="space-y-3">
-            {currentQuestion.options.map((option, idx) => {
+            {activeOptions.map((option, idx) => {
               const isEliminated = Boolean(eliminatedOptions[currentQuestionIndex]?.[idx]);
 
               return (
@@ -1071,8 +1443,8 @@ export default function QuizSessionPage() {
                   <Lightbulb className="w-4 h-4 text-amber-500" />
                   <span>
                     {showExplanation
-                      ? (language === 'ar' ? '💡 إخفاء الشرح' : '💡 Hide Explanation')
-                      : (language === 'ar' ? '💡 عرض الشرح' : '💡 Show Explanation')}
+                      ? (language === 'ar' ? 'إخفاء الشرح' : 'Hide Explanation')
+                      : (language === 'ar' ? 'عرض الشرح' : 'Show Explanation')}
                   </span>
                   <span className="text-[10px] bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded font-mono font-bold hidden md:inline">
                     E
@@ -1129,11 +1501,14 @@ export default function QuizSessionPage() {
 
         {/* Structured Explanation (4 Visual Sections: Clinical Reasoning, Educational Objective, Mnemonic, Reference) */}
         {(showPracticeResult || showExplanation) && (
-          <div className={`card p-5 mb-4 animate-sleek-in border-2 ${
-            isCorrect
-              ? 'border-green-500/80 bg-green-50/15 dark:bg-green-950/10'
-              : 'border-amber-500/80 bg-amber-50/15 dark:bg-amber-950/10'
-          }`}>
+          <div
+            ref={explanationRef}
+            className={`card p-5 mb-4 animate-sleek-in border-2 ${
+              isCorrect
+                ? 'border-green-500/80 bg-green-50/15 dark:bg-green-950/10'
+                : 'border-amber-500/80 bg-amber-50/15 dark:bg-amber-950/10'
+            }`}
+          >
             {/* Header + Correct Answer Title + Save Flashcard Button */}
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-200/80 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -1148,8 +1523,8 @@ export default function QuizSessionPage() {
                       ? (language === 'ar' ? 'إجابة صحيحة! ✨' : 'Correct Answer! ✨')
                       : typeof currentQuestion.correctAnswer === 'number' && currentQuestion.correctAnswer >= 0
                         ? (language === 'ar'
-                            ? `الإجابة الصحيحة: (${letterMap[currentQuestion.correctAnswer]}) ${currentQuestion.options[currentQuestion.correctAnswer] || ''}`
-                            : `Correct Answer: (${letterMap[currentQuestion.correctAnswer]}) ${currentQuestion.options[currentQuestion.correctAnswer] || ''}`)
+                            ? `الإجابة الصحيحة: (${letterMap[currentQuestion.correctAnswer]}) ${activeOptions[currentQuestion.correctAnswer] || ''}`
+                            : `Correct Answer: (${letterMap[currentQuestion.correctAnswer]}) ${activeOptions[currentQuestion.correctAnswer] || ''}`)
                         : (language === 'ar' ? 'إجابة غير صحيحة' : 'Incorrect Answer')}
                   </span>
                 </div>
@@ -1176,14 +1551,14 @@ export default function QuizSessionPage() {
               </button>
             </div>
 
-            {/* Section 1: Clinical Reasoning & Differential Diagnosis */}
+            {/* Section 1: Clinical Reasoning & Differential Diagnosis (UWorld Structured Option Cards & Paragraphs) */}
             <div className="mb-4 animate-slide-down" style={{ animationDelay: '80ms' }}>
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
                 <BookOpen className="w-4 h-4 text-primary-500" />
                 <span>{language === 'ar' ? '1. التفسير السريري والتشخيص التفريقي (Clinical Reasoning):' : '1. Clinical Reasoning & Differential Diagnosis:'}</span>
               </div>
-              <div className="text-sm md:text-base leading-relaxed text-slate-800 dark:text-slate-200 whitespace-pre-line bg-white/70 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/70 dark:border-slate-800 shadow-xs">
-                {parsedExplanation.reasoning}
+              <div className="bg-white/70 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/70 dark:border-slate-800 shadow-xs">
+                {renderStructuredReasoning(parsedExplanation.reasoning, actualCorrectIndex, letterMap, language)}
               </div>
             </div>
 
@@ -1277,7 +1652,7 @@ export default function QuizSessionPage() {
                   return (
                     <button
                       key={idx}
-                      onClick={() => goToQuestion(idx)}
+                      onClick={() => handleNavigateToQuestion(idx)}
                       className={cn(
                         'w-9 h-9 rounded-lg text-sm font-semibold transition-all relative',
                         isActive && 'ring-2 ring-primary-500 ring-offset-2 dark:ring-offset-slate-800',
@@ -1313,7 +1688,7 @@ export default function QuizSessionPage() {
       <div className="fixed bottom-0 inset-x-0 glass border-t border-slate-200 dark:border-slate-700 safe-bottom z-30">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <button
-            onClick={previousQuestion}
+            onClick={handlePreviousQuestion}
             disabled={currentQuestionIndex === 0}
             className="btn-ghost flex items-center gap-1 disabled:opacity-30 active:scale-[0.97] transition-all duration-200"
           >

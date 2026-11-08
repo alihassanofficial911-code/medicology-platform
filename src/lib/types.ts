@@ -33,6 +33,22 @@ export interface Question {
   calibratedDifficulty?: Difficulty;
   difficultySource?: 'heuristic' | 'calibrated';
   mnemonic?: string;
+  question_en?: string;
+  options_en?: string[];
+  explanation_en?: string;
+  educational_objective_en?: string;
+  question_ar?: string;
+  options_ar?: string[];
+  explanation_ar?: string;
+  educational_objective_ar?: string;
+  textEn?: string;
+  optionsEn?: string[];
+  explanationEn?: string;
+  textAr?: string;
+  optionsAr?: string[];
+  explanationAr?: string;
+  educationalObjectiveEn?: string;
+  educationalObjectiveAr?: string;
 }
 
 export interface Chapter {

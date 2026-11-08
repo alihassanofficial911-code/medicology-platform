@@ -920,7 +920,7 @@ export const db = {
         try {
           const columns = filters.includeAnswers
             ? '*'
-            : 'id, subject_id, chapter_id, type, text, options, difficulty, review_status, reference, university, year, image_url, source, reviewed_by, reviewed_at, mnemonic';
+            : 'id, subject_id, chapter_id, type, text, options, question_en, options_en, explanation_en, educational_objective_en, question_ar, options_ar, explanation_ar, educational_objective_ar, difficulty, review_status, reference, university, year, image_url, source, reviewed_by, reviewed_at, mnemonic';
 
           let query = supabaseAdmin
             .from('questions')
@@ -969,12 +969,26 @@ export const db = {
                   reviewStatus: q.review_status || 'unreviewed',
                   reference: q.reference || '',
                   mnemonic: q.mnemonic || '',
-                  university: q.university || '',
+                  university: undefined,
                   year: q.year || 2024,
                   imageUrl: q.image_url || undefined,
                   source: isApprovedHumanReview ? q.source : undefined,
                   reviewedBy: isApprovedHumanReview ? q.reviewed_by : undefined,
                   reviewedAt: isApprovedHumanReview ? q.reviewed_at : undefined,
+                  question_en: q.question_en || undefined,
+                  options_en: Array.isArray(q.options_en) ? q.options_en : undefined,
+                  explanation_en: q.explanation_en || undefined,
+                  educational_objective_en: q.educational_objective_en || undefined,
+                  question_ar: q.question_ar || undefined,
+                  options_ar: Array.isArray(q.options_ar) ? q.options_ar : undefined,
+                  explanation_ar: q.explanation_ar || undefined,
+                  educational_objective_ar: q.educational_objective_ar || undefined,
+                  textEn: q.question_en || (q.text && /^[A-Za-z]/.test(q.text) ? q.text : undefined),
+                  optionsEn: Array.isArray(q.options_en) ? q.options_en : (Array.isArray(q.options) && /^[A-Za-z]/.test(q.options[0] || '') ? q.options : undefined),
+                  explanationEn: q.explanation_en || undefined,
+                  textAr: q.question_ar || q.text || '',
+                  optionsAr: Array.isArray(q.options_ar) ? q.options_ar : q.options,
+                  explanationAr: q.explanation_ar || q.explanation || '',
                 };
               }
 
@@ -991,12 +1005,24 @@ export const db = {
                 reviewStatus: q.review_status || 'unreviewed',
                 reference: q.reference || '',
                 mnemonic: q.mnemonic || '',
-                university: q.university || '',
+                university: undefined,
                 year: q.year || 2024,
                 imageUrl: q.image_url || undefined,
                 source: isApprovedHumanReview ? q.source : undefined,
                 reviewedBy: isApprovedHumanReview ? q.reviewed_by : undefined,
                 reviewedAt: isApprovedHumanReview ? q.reviewed_at : undefined,
+                question_en: q.question_en || undefined,
+                options_en: Array.isArray(q.options_en) ? q.options_en : undefined,
+                explanation_en: q.explanation_en || undefined,
+                educational_objective_en: q.educational_objective_en || undefined,
+                question_ar: q.question_ar || undefined,
+                options_ar: Array.isArray(q.options_ar) ? q.options_ar : undefined,
+                explanation_ar: q.explanation_ar || undefined,
+                educational_objective_ar: q.educational_objective_ar || undefined,
+                textEn: q.question_en || (q.text && /^[A-Za-z]/.test(q.text) ? q.text : undefined),
+                optionsEn: Array.isArray(q.options_en) ? q.options_en : (Array.isArray(q.options) && /^[A-Za-z]/.test(q.options[0] || '') ? q.options : undefined),
+                textAr: q.question_ar || q.text || '',
+                optionsAr: Array.isArray(q.options_ar) ? q.options_ar : q.options,
               };
             });
 
@@ -1117,6 +1143,20 @@ export const db = {
               reviewStatus: sbQ.review_status || 'approved',
               reviewerTitle: sbQ.reviewer_title,
               allowPublicReviewerName: sbQ.allow_public_reviewer_name,
+              question_en: sbQ.question_en || undefined,
+              options_en: Array.isArray(sbQ.options_en) ? sbQ.options_en : undefined,
+              explanation_en: sbQ.explanation_en || undefined,
+              educational_objective_en: sbQ.educational_objective_en || undefined,
+              question_ar: sbQ.question_ar || undefined,
+              options_ar: Array.isArray(sbQ.options_ar) ? sbQ.options_ar : undefined,
+              explanation_ar: sbQ.explanation_ar || undefined,
+              educational_objective_ar: sbQ.educational_objective_ar || undefined,
+              textEn: sbQ.question_en || (sbQ.text && /^[A-Za-z]/.test(sbQ.text) ? sbQ.text : undefined),
+              optionsEn: Array.isArray(sbQ.options_en) ? sbQ.options_en : (Array.isArray(sbQ.options) && /^[A-Za-z]/.test(sbQ.options[0] || '') ? sbQ.options : undefined),
+              explanationEn: sbQ.explanation_en || undefined,
+              textAr: sbQ.question_ar || sbQ.text || '',
+              optionsAr: Array.isArray(sbQ.options_ar) ? sbQ.options_ar : sbQ.options,
+              explanationAr: sbQ.explanation_ar || sbQ.explanation || '',
             };
             return base;
           }
@@ -1170,6 +1210,10 @@ export const db = {
       isCorrect?: boolean;
       correctAnswer?: number;
       explanation?: string;
+      explanationEn?: string;
+      explanationAr?: string;
+      educationalObjectiveEn?: string;
+      educationalObjectiveAr?: string;
       reference?: string;
       mnemonic?: string;
       source?: string;
@@ -1195,14 +1239,18 @@ export const db = {
               subjectId: sbQ.subject_id || sbQ.module_id || 'general',
               chapterId: sbQ.chapter_id || 'chapter_1',
               year: sbQ.year_level || 1,
-              textAr: sbQ.text || sbQ.question_text || '',
-              textEn: sbQ.question_text || '',
+              textAr: sbQ.question_ar || sbQ.text || sbQ.question_text || '',
+              textEn: sbQ.question_en || (sbQ.text && /^[A-Za-z]/.test(sbQ.text) ? sbQ.text : ''),
               text: sbQ.text || sbQ.question_text || '',
               options: sbQ.options || [],
+              optionsEn: sbQ.options_en || [],
+              optionsAr: sbQ.options_ar || sbQ.options || [],
               correctAnswer: sbQ.correct_option ?? sbQ.correct_answer ?? 0,
               explanation: sbQ.explanation || '',
-              explanationAr: sbQ.explanation || '',
-              explanationEn: sbQ.explanation || '',
+              explanationAr: sbQ.explanation_ar || sbQ.explanation || '',
+              explanationEn: sbQ.explanation_en || sbQ.explanation || '',
+              educationalObjectiveEn: sbQ.educational_objective_en || '',
+              educationalObjectiveAr: sbQ.educational_objective_ar || '',
               difficulty: sbQ.difficulty || 'medium',
               type: sbQ.type || 'mcq',
               reference: sbQ.reference || '',
@@ -1305,6 +1353,10 @@ export const db = {
             isCorrect: existingAttempt.isCorrect,
             correctAnswer: q.correctAnswer,
             explanation: q.explanation || (q as any).explanationAr || '',
+            explanationEn: (q as any).explanationEn || (q as any).explanation_en || '',
+            explanationAr: (q as any).explanationAr || (q as any).explanation_ar || q.explanation || '',
+            educationalObjectiveEn: (q as any).educationalObjectiveEn || (q as any).educational_objective_en || '',
+            educationalObjectiveAr: (q as any).educationalObjectiveAr || (q as any).educational_objective_ar || '',
             reference: q.reference,
             mnemonic: q.mnemonic,
             source: q.source,
@@ -1324,6 +1376,10 @@ export const db = {
             isCorrect: existingSessionAttempt.isCorrect,
             correctAnswer: q.correctAnswer,
             explanation: q.explanation || (q as any).explanationAr || '',
+            explanationEn: (q as any).explanationEn || (q as any).explanation_en || '',
+            explanationAr: (q as any).explanationAr || (q as any).explanation_ar || q.explanation || '',
+            educationalObjectiveEn: (q as any).educationalObjectiveEn || (q as any).educational_objective_en || '',
+            educationalObjectiveAr: (q as any).educationalObjectiveAr || (q as any).educational_objective_ar || '',
             reference: q.reference,
             mnemonic: q.mnemonic,
             source: q.source,
@@ -1344,6 +1400,10 @@ export const db = {
         isCorrect,
         correctAnswer: q.correctAnswer,
         explanation: q.explanation || (q as any).explanationAr || '',
+        explanationEn: (q as any).explanationEn || (q as any).explanation_en || '',
+        explanationAr: (q as any).explanationAr || (q as any).explanation_ar || q.explanation || '',
+        educationalObjectiveEn: (q as any).educationalObjectiveEn || (q as any).educational_objective_en || '',
+        educationalObjectiveAr: (q as any).educationalObjectiveAr || (q as any).educational_objective_ar || '',
         reference: q.reference,
         mnemonic: q.mnemonic,
         source: q.source,

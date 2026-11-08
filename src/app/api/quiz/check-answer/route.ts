@@ -152,9 +152,14 @@ export async function POST(request: NextRequest) {
 
     const response = NextResponse.json({
       success: true,
+      allowed: true,
       isCorrect: result.isCorrect,
       correctAnswer: result.correctAnswer,
       explanation: result.explanation,
+      explanationEn: (result as any).explanationEn,
+      explanationAr: (result as any).explanationAr,
+      educationalObjectiveEn: (result as any).educationalObjectiveEn,
+      educationalObjectiveAr: (result as any).educationalObjectiveAr,
       reference: result.reference,
       mnemonic: result.mnemonic,
       source: result.source,

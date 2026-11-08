@@ -138,6 +138,14 @@ export function getFromStorage<T>(key: string, defaultValue: T): T {
   }
 }
 
+export function cleanQuestionText(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/^\s*(?:\[[^\]]*\]\s*)+/, '')
+    .replace(/^\[.*?\]\s*/, '')
+    .trim();
+}
+
 export function saveToStorage<T>(key: string, value: T): void {
   if (typeof window === 'undefined') return;
   try {

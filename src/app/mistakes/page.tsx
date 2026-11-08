@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { Trash2, BookOpen, ChevronDown, ChevronUp, Filter, Play, Clock, Sparkles, Brain, CheckCircle2, Printer, FileText } from 'lucide-react';
-import { getFromStorage, saveToStorage, getDifficultyLabel, getDifficultyColor } from '@/lib/utils';
+import { getFromStorage, saveToStorage, getDifficultyLabel, getDifficultyColor, cleanQuestionText } from '@/lib/utils';
 import { getQuestionById, subjects } from '@/lib/sample-data';
 import { Question } from '@/lib/types';
 import { useLanguage } from '@/context/LanguageContext';
@@ -569,20 +569,29 @@ export default function MistakesPage() {
                 const subject = subjects.find((s) => s.id === q.subjectId);
                 const item = spacedItems[q.id];
 
+                const qText = cleanQuestionText(
+                  (language === 'en' ? (q.question_en || q.textEn) : (q.question_ar || q.textAr)) || q.text
+                );
+                const qOptions = (language === 'en' ? (q.options_en || q.optionsEn) : (q.options_ar || q.optionsAr)) || q.options;
+                const qExplanation = (language === 'en' ? (q.explanation_en || q.explanationEn) : (q.explanation_ar || q.explanationAr)) || q.explanation;
+                const isEn = language === 'en' || /^[A-Za-z0-9]/.test(qText.trim());
+                const itemLetterMap = isEn || language !== 'ar' ? ['A', 'B', 'C', 'D', 'E', 'F'] : ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+
                 return (
                   <div
                     key={q.id}
+                    dir={isEn ? 'ltr' : 'rtl'}
                     className="card p-5 border border-slate-200 dark:border-slate-800 rounded-2xl transition-all hover:shadow-md"
                   >
                     <button
                       type="button"
                       onClick={() => setExpandedId(isExpanded ? null : q.id)}
-                      className="w-full text-right cursor-pointer"
+                      className="w-full text-start cursor-pointer"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex-1">
-                          <p className="font-semibold text-sm leading-relaxed mb-2 text-slate-900 dark:text-white">
-                            {q.text}
+                          <p className={`font-semibold text-sm leading-relaxed mb-2 text-slate-900 dark:text-white ${isEn ? 'text-left' : 'text-right'}`}>
+                            {qText}
                           </p>
                           <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span className="font-medium text-slate-500 dark:text-slate-400">
@@ -617,13 +626,13 @@ export default function MistakesPage() {
                         {/* Image Lightbox if question has an image */}
                         {q.imageUrl && (
                           <div className="my-2">
-                            <ImageLightbox src={q.imageUrl} alt={q.text} />
+                            <ImageLightbox src={q.imageUrl} alt={qText} />
                           </div>
                         )}
 
                         {/* Options */}
                         <div className="space-y-2">
-                          {q.options.map((opt, idx) => (
+                          {qOptions.map((opt, idx) => (
                             <div
                               key={idx}
                               className={`p-3 rounded-xl text-xs flex items-center gap-2 ${
@@ -632,22 +641,24 @@ export default function MistakesPage() {
                                   : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300'
                               }`}
                             >
-                              <span className="font-bold text-xs">{letterMap[idx]}</span>
-                              <span className="flex-1">{opt}</span>
+                              <span className="font-bold text-xs">{itemLetterMap[idx]}</span>
+                              <span className={`flex-1 ${isEn ? 'text-left' : 'text-right'}`}>{opt}</span>
                               {idx === q.correctAnswer && <span className="text-green-500 font-bold">✓ {language === 'ar' ? 'الإجابة الصحيحة' : 'Correct'}</span>}
                             </div>
                           ))}
                         </div>
 
                         {/* Explanation */}
-                        <div className="bg-blue-50 dark:bg-blue-900/20 rounded-xl p-3.5 text-xs text-blue-900 dark:text-blue-200 leading-relaxed">
-                          <strong>{language === 'ar' ? '💡 الشرح الطبي المعتمد:' : '💡 Medical Rationale:'}</strong> {q.explanation}
-                          {q.reference && (
-                            <p className="text-[11px] text-blue-700 dark:text-blue-300 mt-2">
-                              {language === 'ar' ? '📚 المرجع: ' : '📚 Reference: '} {q.reference}
-                            </p>
-                          )}
-                        </div>
+                        {qExplanation && (
+                          <div className={`bg-blue-50 dark:bg-blue-900/20 rounded-xl p-3.5 text-xs text-blue-900 dark:text-blue-200 leading-relaxed ${isEn ? 'text-left' : 'text-right'}`}>
+                            <strong>{language === 'ar' ? '💡 الشرح الطبي المعتمد:' : '💡 Medical Rationale:'}</strong> {qExplanation}
+                            {q.reference && (
+                              <p className="text-[11px] text-blue-700 dark:text-blue-300 mt-2">
+                                {language === 'ar' ? '📚 المرجع: ' : '📚 Reference: '} {q.reference}
+                              </p>
+                            )}
+                          </div>
+                        )}
 
                         {/* Personal Note Widget */}
                         <QuestionNoteWidget questionId={q.id} />

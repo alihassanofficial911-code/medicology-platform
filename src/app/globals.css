@@ -305,6 +305,28 @@ body {
   }
 }
 
+@keyframes questionSlideNext {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes questionSlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 /* Slide down reveal (explanations, tips) */
 @keyframes slideDown {
   from {
@@ -520,6 +542,14 @@ body {
   animation: questionSwitch 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.animate-question-next {
+  animation: questionSlideNext 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-question-prev {
+  animation: questionSlidePrev 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-slide-down {
   animation: slideDown 300ms ease-out both;
 }
@@ -581,6 +611,8 @@ body {
   .animate-sleek-in,
   .animate-sleek-question,
   .animate-question-switch,
+  .animate-question-next,
+  .animate-question-prev,
   .animate-slide-down,
   .animate-stagger,
   .animate-pulse-subtle,

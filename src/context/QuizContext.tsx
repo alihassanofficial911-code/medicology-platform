@@ -36,6 +36,10 @@ interface QuizContextType {
   updateQuestionAnswer: (questionIndex: number, answerData: {
     correctAnswer: number;
     explanation?: string;
+    explanationEn?: string;
+    explanationAr?: string;
+    educationalObjectiveEn?: string;
+    educationalObjectiveAr?: string;
     reference?: string;
     mnemonic?: string;
     source?: string;
@@ -154,6 +158,10 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
   const updateQuestionAnswer = useCallback((questionIndex: number, answerData: {
     correctAnswer: number;
     explanation?: string;
+    explanationEn?: string;
+    explanationAr?: string;
+    educationalObjectiveEn?: string;
+    educationalObjectiveAr?: string;
     reference?: string;
     mnemonic?: string;
     source?: string;
@@ -166,6 +174,10 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
           ...copy[questionIndex],
           correctAnswer: answerData.correctAnswer,
           explanation: answerData.explanation ?? copy[questionIndex].explanation,
+          explanationEn: answerData.explanationEn ?? copy[questionIndex].explanationEn,
+          explanationAr: answerData.explanationAr ?? copy[questionIndex].explanationAr,
+          educational_objective_en: answerData.educationalObjectiveEn ?? copy[questionIndex].educational_objective_en,
+          educational_objective_ar: answerData.educationalObjectiveAr ?? copy[questionIndex].educational_objective_ar,
           reference: answerData.reference ?? copy[questionIndex].reference,
           mnemonic: answerData.mnemonic ?? copy[questionIndex].mnemonic,
           source: answerData.source ?? copy[questionIndex].source,
