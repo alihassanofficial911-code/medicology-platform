@@ -281,6 +281,16 @@ export default function QuizSessionPage() {
   const explanationRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
+  const [touchDragX, setTouchDragX] = useState(0);
+  const [isTouchDragging, setIsTouchDragging] = useState(false);
+
+  const triggerHaptic = (ms: number = 10) => {
+    if (typeof window !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate(ms);
+      } catch {}
+    }
+  };
 
   // Per-question pacing timer
   useEffect(() => {
@@ -572,6 +582,7 @@ export default function QuizSessionPage() {
 
   const handleSelectDraftOption = (idx: number) => {
     if (!session || !currentQuestion || isRevealed) return;
+    triggerHaptic(8);
 
     if (session.mode === 'exam') {
       setDraftAnswer(idx);
@@ -585,6 +596,7 @@ export default function QuizSessionPage() {
     const targetAnswer = typeof overrideAnswer === 'number' ? overrideAnswer : draftAnswer;
     if (!session || !currentQuestion || targetAnswer === null || isPacing || isCheckingExplanation || isRevealed) return;
 
+    triggerHaptic(14);
     if (draftAnswer !== targetAnswer) {
       setDraftAnswer(targetAnswer);
     }
@@ -769,16 +781,39 @@ export default function QuizSessionPage() {
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
-    touchStartY.current = e.touches[0].clientY;
+    if (e.touches.length > 0) {
+      touchStartX.current = e.touches[0].clientX;
+      touchStartY.current = e.touches[0].clientY;
+      setIsTouchDragging(true);
+      setTouchDragX(0);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null || e.touches.length === 0) return;
+    const deltaX = e.touches[0].clientX - touchStartX.current;
+    const deltaY = e.touches[0].clientY - touchStartY.current;
+
+    // Only drag horizontally if predominantly horizontal
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 8) {
+      const dampedDragX = Math.max(-160, Math.min(160, deltaX));
+      setTouchDragX(dampedDragX);
+    }
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || touchStartY.current === null) return;
+    if (touchStartX.current === null || touchStartY.current === null) {
+      setIsTouchDragging(false);
+      setTouchDragX(0);
+      return;
+    }
     const deltaX = e.changedTouches[0].clientX - touchStartX.current;
     const deltaY = e.changedTouches[0].clientY - touchStartY.current;
 
-    if (Math.abs(deltaX) > 65 && Math.abs(deltaY) < 40) {
+    setIsTouchDragging(false);
+
+    if (Math.abs(deltaX) > 70 && Math.abs(deltaY) < 65) {
+      triggerHaptic(12);
       const isRtl = language === 'ar';
       if (deltaX < 0) {
         // Swipe left
@@ -804,6 +839,7 @@ export default function QuizSessionPage() {
         }
       }
     }
+    setTouchDragX(0);
     touchStartX.current = null;
     touchStartY.current = null;
   };
@@ -1144,15 +1180,30 @@ export default function QuizSessionPage() {
         <div
           key={currentQuestion.id}
           onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          style={{ transformStyle: 'preserve-3d' }}
+          onTouchCancel={() => {
+            setIsTouchDragging(false);
+            setTouchDragX(0);
+            touchStartX.current = null;
+          }}
+          style={{
+            transformStyle: 'preserve-3d',
+            transform: isTouchDragging
+              ? `perspective(1000px) translate3d(${touchDragX}px, 0, 0) rotateY(${(touchDragX * 0.06).toFixed(2)}deg) rotateZ(${(touchDragX * 0.02).toFixed(2)}deg)`
+              : undefined,
+            transition: isTouchDragging ? 'none' : 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
+            willChange: isTouchDragging ? 'transform' : undefined,
+          }}
           className={cn(
             'card p-4 sm:p-6 mb-4 transition-all',
-            slideDirection === 'next'
+            !isTouchDragging && slideDirection === 'next'
               ? 'animate-question-next'
-              : slideDirection === 'prev'
+              : !isTouchDragging && slideDirection === 'prev'
                 ? 'animate-question-prev'
-                : 'animate-sleek-question'
+                : !isTouchDragging
+                  ? 'animate-sleek-question'
+                  : ''
           )}
         >
           {/* Badges */}
@@ -1324,10 +1375,11 @@ export default function QuizSessionPage() {
                   className={cn(
                     getOptionClass(idx),
                     'relative overflow-hidden flex items-center justify-between gap-3 cursor-pointer select-none transition-all duration-150',
+                    'shadow-[0_4px_0_0_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_0_rgba(0,0,0,0.35)] active:translate-y-[2px] active:shadow-none',
                     draftAnswer === idx && !isRevealed && 'shadow-sm',
                     isEliminated && 'opacity-50 grayscale bg-slate-100/60 dark:bg-slate-800/40 border-dashed',
-                    isRevealed && idx === actualCorrectIndex && 'ring-2 ring-emerald-500/60',
-                    isRevealed && currentAnswer === idx && currentAnswer !== actualCorrectIndex && 'ring-2 ring-red-500/60'
+                    isRevealed && idx === actualCorrectIndex && 'ring-2 ring-emerald-500/60 shadow-[0_4px_0_0_rgba(16,185,129,0.35)]',
+                    isRevealed && currentAnswer === idx && currentAnswer !== actualCorrectIndex && 'ring-2 ring-red-500/60 shadow-[0_4px_0_0_rgba(239,68,68,0.35)]'
                   )}
                 >
                   {/* Option Badge + Option Text */}
@@ -1445,7 +1497,7 @@ export default function QuizSessionPage() {
                     type="button"
                     onClick={() => handleConfirmAnswer()}
                     disabled={isCheckingExplanation}
-                    className="w-full md:w-auto flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/25 active:scale-[0.98] transition-all"
+                    className="w-full md:w-auto flex items-center justify-center gap-2 px-6 py-3 md:py-2.5 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-[0_4px_0_0_rgba(5,150,105,0.4)] active:translate-y-[2px] active:shadow-none transition-all"
                   >
                     {isCheckingExplanation ? (
                       <>

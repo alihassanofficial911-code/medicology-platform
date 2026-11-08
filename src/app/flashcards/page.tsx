@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   Brain,
@@ -257,6 +257,10 @@ export default function FlashcardsPage() {
   const [masteredIds, setMasteredIds] = useState<string[]>([]);
   const [reviewIds, setReviewIds] = useState<string[]>([]);
   const [swipeState, setSwipeState] = useState<'idle' | 'swipe-left' | 'swipe-right' | 'swipe-up'>('idle');
+  const [touchDragX, setTouchDragX] = useState(0);
+  const [isTouchDragging, setIsTouchDragging] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
 
   // Load user saved cards from localStorage
   useEffect(() => {
@@ -332,6 +336,52 @@ export default function FlashcardsPage() {
 
   const handlePrevious = () => {
     transitionToPrev();
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (swipeState !== 'idle' || e.touches.length === 0) return;
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+    setIsTouchDragging(true);
+    setTouchDragX(0);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || touchStartY.current === null || swipeState !== 'idle' || e.touches.length === 0) return;
+    const deltaX = e.touches[0].clientX - touchStartX.current;
+    const deltaY = e.touches[0].clientY - touchStartY.current;
+
+    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 8) {
+      const dampedDragX = Math.max(-170, Math.min(170, deltaX));
+      setTouchDragX(dampedDragX);
+    }
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current === null || swipeState !== 'idle') {
+      setIsTouchDragging(false);
+      setTouchDragX(0);
+      return;
+    }
+    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+    setIsTouchDragging(false);
+
+    if (deltaX > 70) {
+      // Swiped right -> Mastered
+      handleMarkMastered();
+      if (typeof window !== 'undefined' && 'vibrate' in navigator) {
+        try { navigator.vibrate(12); } catch {}
+      }
+    } else if (deltaX < -70) {
+      // Swiped left -> Need Review
+      handleMarkReview();
+      if (typeof window !== 'undefined' && 'vibrate' in navigator) {
+        try { navigator.vibrate(12); } catch {}
+      }
+    }
+    setTouchDragX(0);
+    touchStartX.current = null;
+    touchStartY.current = null;
   };
 
   const handleShuffle = () => {
@@ -524,8 +574,10 @@ export default function FlashcardsPage() {
                 transform:
                   swipeState !== 'idle'
                     ? 'translateY(0px) scale(1) translateZ(0)'
+                    : isTouchDragging
+                    ? `translateY(${Math.max(0, 13 - Math.abs(touchDragX) * 0.08)}px) scale(${Math.min(1, 0.96 + Math.abs(touchDragX) * 0.0003)}) translateZ(-25px)`
                     : 'translateY(13px) scale(0.96) translateZ(-25px)',
-                opacity: swipeState !== 'idle' ? 0.95 : 0.65,
+                opacity: swipeState !== 'idle' ? 0.95 : isTouchDragging ? 0.65 + Math.min(0.3, Math.abs(touchDragX) * 0.002) : 0.65,
                 zIndex: 1,
               }}
               aria-hidden="true"
@@ -548,10 +600,18 @@ export default function FlashcardsPage() {
             </div>
           )}
 
-          {/* Active Top Card */}
+          {/* Active Top Card with Real-time 3D Touch Drag Physics */}
           <div
             onClick={() => {
-              if (swipeState === 'idle') setIsFlipped((prev) => !prev);
+              if (swipeState === 'idle' && !isTouchDragging) setIsFlipped((prev) => !prev);
+            }}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={() => {
+              setIsTouchDragging(false);
+              setTouchDragX(0);
+              touchStartX.current = null;
             }}
             className={`relative w-full h-[380px] sm:h-[420px] rounded-3xl cursor-pointer ${
               swipeState === 'swipe-left'
@@ -560,12 +620,19 @@ export default function FlashcardsPage() {
                 ? 'translate-x-[110%] rotate-12 opacity-0'
                 : swipeState === 'swipe-up'
                 ? '-translate-y-[110%] scale-90 opacity-0'
-                : 'translate-x-0 rotate-0 opacity-100'
+                : !isTouchDragging
+                ? 'translate-x-0 rotate-0 opacity-100'
+                : ''
             }`}
             style={{
               zIndex: 10,
               transformStyle: 'preserve-3d',
-              transition: 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease-out',
+              transform: isTouchDragging
+                ? `perspective(1000px) translate3d(${touchDragX}px, 0, 0) rotateY(${(touchDragX * 0.06).toFixed(2)}deg) rotateZ(${(touchDragX * 0.02).toFixed(2)}deg)`
+                : undefined,
+              transition: isTouchDragging
+                ? 'none'
+                : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease-out',
             }}
           >
             {/* 3D Flip Inner Container */}

@@ -664,11 +664,18 @@ body {
   .animate-success-pop,
   .animate-error-shake,
   .animate-wave-in,
-  .animate-spring-reveal {
+  .animate-spring-reveal,
+  .mobile-3d-scroll-enter,
+  .animate-float-3d {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
     filter: none !important;
+  }
+
+  .shimmer-sheen-beam::after {
+    animation: none !important;
+    display: none !important;
   }
 
   .card-interactive,
@@ -693,6 +700,113 @@ body {
 
 .perspective-1200 {
   perspective: 1200px;
+}
+
+/* Mobile 3D Scroll Perspective Entrance */
+@keyframes mobile3DScrollEnter {
+  0% {
+    opacity: 0.85;
+    transform: perspective(900px) rotateX(7deg) translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) translateY(0);
+  }
+}
+
+.mobile-3d-scroll-enter {
+  animation: mobile3DScrollEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+/* Auto-Floating 3D Animation for Mobile / Hero */
+@keyframes float3D {
+  0%, 100% {
+    transform: perspective(1000px) translateY(0px) rotateX(0deg) rotateY(0deg);
+  }
+  33% {
+    transform: perspective(1000px) translateY(-5px) rotateX(1.8deg) rotateY(-1.2deg);
+  }
+  66% {
+    transform: perspective(1000px) translateY(3px) rotateX(-1.2deg) rotateY(1.8deg);
+  }
+}
+
+.animate-float-3d {
+  animation: float3D 6.5s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+/* 3D Shimmer Sheen Beam */
+@keyframes shimmerSheen {
+  0% {
+    transform: translateX(-150%) skewX(-25deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.6;
+  }
+  40% {
+    transform: translateX(250%) skewX(-25deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(250%) skewX(-25deg);
+    opacity: 0;
+  }
+}
+
+.shimmer-sheen-beam {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-sheen-beam::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: shimmerSheen 5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dark .shimmer-sheen-beam::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(20, 184, 166, 0.16) 50%,
+    transparent 100%
+  );
+}
+
+/* Tactile 3D Buttons & Options for Mobile & Desktop */
+.btn-tactile-3d {
+  box-shadow: 0 4px 0 0 rgba(15, 23, 42, 0.08);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.dark .btn-tactile-3d {
+  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.4);
+}
+
+.btn-tactile-3d:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 rgba(15, 23, 42, 0.08);
+}
+
+.dark .btn-tactile-3d:active {
+  box-shadow: 0 1px 0 0 rgba(0, 0, 0, 0.4);
 }
 
 /* 3D Depth element lifter inside TiltCard */

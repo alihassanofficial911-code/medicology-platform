@@ -221,9 +221,9 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* Horizontal Stats Bar (AMBOSS Style) — Staggered 280ms */}
+          {/* Horizontal Stats Bar (AMBOSS Style) — Staggered 280ms with 3D Float & Shimmer */}
           <div
-            className="animate-sleek-in max-w-2xl mx-auto mt-7 md:mt-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-3 sm:p-5 md:p-6 grid grid-cols-3 divide-x divide-x-reverse divide-slate-200 dark:divide-slate-800"
+            className="animate-sleek-in max-w-2xl mx-auto mt-7 md:mt-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-lg shadow-teal-500/5 p-3 sm:p-5 md:p-6 grid grid-cols-3 divide-x divide-x-reverse divide-slate-200 dark:divide-slate-800 animate-float-3d shimmer-sheen-beam"
             style={{ animationDelay: '280ms' }}
           >
             <div className="text-center px-1 sm:px-2" ref={stat1.ref}>
@@ -635,17 +635,21 @@ export default function HomePage() {
               ].map((f, idx) => {
                 const Icon = f.icon;
                 return (
-                  <div key={idx} className="card card-interactive p-6 border border-slate-200/80 dark:border-slate-800 hover:shadow-xl hover:shadow-slate-200/40 dark:hover:shadow-slate-950/40 hover:-translate-y-2 transition-all duration-300 animate-stagger" style={{ animationDelay: `${idx * 80}ms` }}>
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${f.iconBg}`}>
-                      <Icon className="w-6 h-6" />
+                  <TiltCard key={idx} maxTilt={6} scale={1.02} className="h-full rounded-2xl">
+                    <div className="card card-interactive p-6 border border-slate-200/80 dark:border-slate-800 hover:shadow-xl hover:shadow-slate-200/40 dark:hover:shadow-slate-950/40 transition-all duration-300 animate-stagger h-full flex flex-col justify-between" style={{ animationDelay: `${idx * 80}ms` }}>
+                      <div>
+                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${f.iconBg} tilt-icon shadow-xs`}>
+                          <Icon className="w-6 h-6" />
+                        </div>
+                        <h3 className="font-bold text-base text-slate-900 dark:text-white mb-2">
+                          {f.title}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          {f.desc}
+                        </p>
+                      </div>
                     </div>
-                    <h3 className="font-bold text-base text-slate-900 dark:text-white mb-2">
-                      {f.title}
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                      {f.desc}
-                    </p>
-                  </div>
+                  </TiltCard>
                 );
               })}
             </div>
