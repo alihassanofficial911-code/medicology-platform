@@ -191,11 +191,9 @@ export default function DailyGoalWidget({
           </span>
 
           {isComplete ? (
-            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-0.5">
-              <span>🛡️</span>
-            </span>
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <Target className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+            <Target className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
           )}
         </button>
 
@@ -304,15 +302,18 @@ export default function DailyGoalWidget({
               {isComplete && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 animate-pulse">
                   <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                  <span>{isArabic ? '🛡️ درع الـ Streak مفعل!' : '🛡️ Streak Shield Active!'}</span>
+                  <span>{isArabic ? 'درع الـ Streak مفعل!' : 'Streak Shield Active!'}</span>
                 </span>
               )}
             </div>
 
-            <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-              {isArabic
-                ? `هدف اليوم: ${goal.completed} / ${goal.target} سؤالاً 🎯`
-                : `Daily Goal: ${goal.completed} / ${goal.target} Questions 🎯`}
+            <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <Target className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+              <span>
+                {isArabic
+                  ? `هدف اليوم: ${goal.completed} / ${goal.target} سؤالاً`
+                  : `Daily Goal: ${goal.completed} / ${goal.target} Questions`}
+              </span>
             </h3>
 
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">

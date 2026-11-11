@@ -31,7 +31,6 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import GlobalSearchModal from './GlobalSearchModal';
 import InstallAppPrompt from './InstallAppPrompt';
-import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -193,11 +192,8 @@ export default function Navbar() {
               })}
             </div>
 
-            {/* Desktop Right Side (Daily Goal, Search, Language, Theme, User Dropdown) */}
+            {/* Desktop Right Side (Search, Language, Theme, User Dropdown) */}
             <div className="hidden lg:flex items-center gap-2 shrink-0">
-              {/* Daily Goal & Streak Shield Pill */}
-              <DailyGoalWidget mode="pill" />
-
               {/* Global Search Button (AMBOSS-Style Ctrl+K) */}
               <button
                 onClick={() => setSearchModalOpen(true)}
@@ -343,9 +339,8 @@ export default function Navbar() {
               )}
             </div>
 
-            {/* Mobile Controls: Daily Goal Pill & circular buttons for Search, Language, Theme, Menu */}
+            {/* Mobile Controls: circular buttons for Search, Language, Theme, Menu */}
             <div className="flex lg:hidden items-center gap-1.5 shrink-0">
-              <DailyGoalWidget mode="pill" />
               <button
                 onClick={() => setSearchModalOpen(true)}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"

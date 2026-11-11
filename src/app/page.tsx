@@ -31,7 +31,6 @@ import ScrollReveal from '@/components/ui/ScrollReveal';
 import TiltCard from '@/components/ui/TiltCard';
 import SubjectIcon from '@/components/ui/SubjectIcon';
 import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
-import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
 import { DAILY_CLINICAL_QUESTIONS } from '@/lib/data/dailyQuestions';
 
 
@@ -154,8 +153,8 @@ export default function HomePage() {
   return (
     <div className="min-h-screen">
       {/* Resume Active Quiz Banner if student has an incomplete session */}
-      <div className="max-w-5xl mx-auto px-4 pt-4 sm:pt-6">
-        <ResumeQuizBanner />
+      <div className="max-w-5xl mx-auto px-4">
+        <ResumeQuizBanner className="mb-3 sm:mb-4" />
       </div>
       {/* ======================================================== */}
       {/* 1. Calm, Modern Hero Section (AMBOSS & Linear Inspired)   */}
@@ -167,7 +166,7 @@ export default function HomePage() {
           <div className="absolute top-1/4 -right-24 w-[360px] h-[360px] bg-teal-400/10 dark:bg-teal-500/15 rounded-full blur-3xl animate-float-slow-reverse" />
           <div className="absolute bottom-4 -left-20 w-[340px] h-[340px] bg-indigo-400/10 dark:bg-indigo-600/15 rounded-full blur-3xl animate-float-slow" />
         </div>
-        <div className="relative max-w-5xl mx-auto px-4 pt-4 pb-6 md:py-16 text-center">
+        <div className="relative max-w-5xl mx-auto px-4 pt-28 sm:pt-32 md:pt-36 pb-10 md:pb-16 text-center">
           {/* Subtle Top Badge (Staggered 0ms) */}
           <div className="animate-sleek-in inline-flex items-center gap-1.5 md:gap-2 px-2.5 py-1 md:px-3.5 md:py-1.5 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/70 text-teal-800 dark:text-teal-300 text-[11px] md:text-xs font-bold mb-3 md:mb-6 shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
@@ -248,11 +247,6 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Daily Study Goal & Streak Shield Tracker Widget */}
-      <section className="max-w-4xl mx-auto px-4 -mt-4 mb-8 relative z-20">
-        <DailyGoalWidget mode="full" />
       </section>
 
       {/* ========================================================================= */}
@@ -522,7 +516,7 @@ export default function HomePage() {
             {currentYearSubjects.map((subject, idx) => (
               <TiltCard
                 key={subject.id}
-                maxTilt={8}
+                maxTilt={5}
                 scale={1.02}
                 className="rounded-xl md:rounded-2xl h-full"
               >

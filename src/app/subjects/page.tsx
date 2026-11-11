@@ -127,7 +127,7 @@ function SubjectsContent() {
             return (
               <TiltCard
                 key={subject.id}
-                maxTilt={8}
+                maxTilt={5}
                 scale={1.02}
                 className="rounded-xl md:rounded-2xl h-full"
               >

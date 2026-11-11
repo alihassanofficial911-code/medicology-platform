@@ -23,6 +23,7 @@ import { useAuth } from '@/context/AuthContext';
 import StreakAndCountdownWidget from '@/components/stats/StreakAndCountdownWidget';
 import StudyPlanWidget from '@/components/stats/StudyPlanWidget';
 import MedicalSchoolsLeaderboard from '@/components/stats/MedicalSchoolsLeaderboard';
+import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
 import dynamic from 'next/dynamic';
 
 // Dynamically import Recharts to avoid SSR issues
@@ -147,6 +148,9 @@ export default function StatsPage() {
           {language === 'ar' ? 'تابع تقدمك وحسّن مستواك' : 'Track your study milestones, performance and accuracy'}
         </p>
       </div>
+
+      {/* Daily Study Goal & Streak Shield Tracker Widget */}
+      <DailyGoalWidget mode="full" className="mb-8" />
 
       {/* Guest Welcome Banner for Visitors */}
       {!user && (
