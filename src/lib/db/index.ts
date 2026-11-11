@@ -257,8 +257,8 @@ const initialPromoCodes: ActivationCode[] = [];
 
 import { placeholderVideos } from '@/lib/video/sample-videos';
 
-// Production database seed has strictly ZERO videos. Development uses placeholder stubs.
-const initialPlaceholderVideos: Video[] = placeholderVideos.map((v) => ({ ...v, showVideo: Boolean(v.showVideo ?? false) }));
+// Production database seed has strictly ZERO videos by default. Real lectures are managed by admin.
+const initialPlaceholderVideos: Video[] = [];
 
 function getInitialDatabase(): DatabaseSchema {
   return {
@@ -310,7 +310,7 @@ function loadDatabase(): DatabaseSchema {
       if (!inMemoryDb!.refunds) inMemoryDb!.refunds = [];
       if (!inMemoryDb!.suspensionAlerts) inMemoryDb!.suspensionAlerts = [];
       if (!inMemoryDb!.videos) {
-        inMemoryDb!.videos = process.env.NODE_ENV === 'production' ? [] : placeholderVideos;
+        inMemoryDb!.videos = [];
       }
       if (!inMemoryDb!.videoProgress) inMemoryDb!.videoProgress = [];
       if (!inMemoryDb!.siteSettings) {
@@ -2567,7 +2567,7 @@ export const db = {
             query = query.eq('chapter_id', options.chapterId);
           }
           const { data, error } = await query.order('display_order', { ascending: true });
-          if (!error && data && data.length > 0) {
+          if (!error && Array.isArray(data)) {
             return data.map((row: any) => ({
               id: row.id,
               subjectId: row.subject_id,
@@ -2601,9 +2601,7 @@ export const db = {
       }
 
       const state = loadDatabase();
-      let list = (state as any).videosInitialized
-        ? (state.videos || [])
-        : (state.videos && state.videos.length > 0 ? state.videos : placeholderVideos);
+      let list = state.videos || [];
 
       if (options?.publishedOnly) {
         list = list.filter((v) => v.isPublished);
@@ -2662,8 +2660,8 @@ export const db = {
       }
 
       const state = loadDatabase();
-      const video = (state.videos || []).find((v) => v.id === id) || placeholderVideos.find((v) => v.id === id);
-      return video || null;
+      const video = (state.videos || []).find((v) => v.id === id) || null;
+      return video;
     },
 
     async create(data: Omit<Video, 'id' | 'createdAt'> & { id?: string }): Promise<Video> {

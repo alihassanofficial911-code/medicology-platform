@@ -116,23 +116,23 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Persist active session changes to localStorage
+  // Persist active session changes to localStorage & sessionStorage
   useEffect(() => {
     if (session && !session.completed && !isFinished && quizQuestions.length > 0) {
       try {
-        localStorage.setItem(
-          'med_active_quiz_session',
-          JSON.stringify({
-            session,
-            quizQuestions,
-            currentQuestionIndex,
-            timeRemaining,
-          })
-        );
+        const payload = JSON.stringify({
+          session,
+          quizQuestions,
+          currentQuestionIndex,
+          timeRemaining,
+        });
+        localStorage.setItem('med_active_quiz_session', payload);
+        sessionStorage.setItem('medicology_active_quiz_session', payload);
       } catch (e) {}
     } else if (session?.completed || isFinished) {
       try {
         localStorage.removeItem('med_active_quiz_session');
+        sessionStorage.removeItem('medicology_active_quiz_session');
       } catch (e) {}
     }
   }, [session, quizQuestions, currentQuestionIndex, timeRemaining, isFinished]);
@@ -236,7 +236,20 @@ export function QuizProvider({ children }: { children: React.ReactNode }) {
     setSession(newSession);
     setCurrentQuestionIndex(0);
     setIsFinished(false);
-    setTimeRemaining(config.mode === 'exam' && config.timeLimit ? config.timeLimit * 60 : 0);
+    const initialTimeRemaining = config.mode === 'exam' && config.timeLimit ? config.timeLimit * 60 : 0;
+    setTimeRemaining(initialTimeRemaining);
+
+    // Immediate offline & reload resilience cache
+    try {
+      const immediatePayload = JSON.stringify({
+        session: newSession,
+        quizQuestions: filtered,
+        currentQuestionIndex: 0,
+        timeRemaining: initialTimeRemaining,
+      });
+      localStorage.setItem('med_active_quiz_session', immediatePayload);
+      sessionStorage.setItem('medicology_active_quiz_session', immediatePayload);
+    } catch {}
 
     return true;
   }, [getQuestionsByChapter, getQuestionsBySubject]);

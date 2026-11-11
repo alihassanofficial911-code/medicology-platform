@@ -67,7 +67,7 @@ export const subjects: Subject[] = [
   // --- YEAR 1 ---
   {
     id: 'anatomy',
-    nameAr: 'التشريح البشري (Anatomy)',
+    nameAr: 'التشريح البشري',
     nameEn: 'Human Anatomy',
     yearLevel: 1,
     icon: '🦴',
@@ -86,7 +86,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'physiology',
-    nameAr: 'علم وظائف الأعضاء (Physiology)',
+    nameAr: 'علم وظائف الأعضاء',
     nameEn: 'Medical Physiology',
     yearLevel: 1,
     icon: '🫀',
@@ -105,7 +105,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'biochemistry',
-    nameAr: 'الكيمياء الحيوية (Biochemistry)',
+    nameAr: 'الكيمياء الحيوية',
     nameEn: 'Medical Biochemistry & Molecular Biology',
     yearLevel: 1,
     icon: '🧬',
@@ -123,7 +123,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'histology',
-    nameAr: 'علم الأنسجة (Histology)',
+    nameAr: 'علم الأنسجة',
     nameEn: 'Medical Histology & Cell Biology',
     yearLevel: 1,
     icon: '🔬',
@@ -142,7 +142,7 @@ export const subjects: Subject[] = [
   // --- YEAR 2 ---
   {
     id: 'pathology',
-    nameAr: 'علم الأمراض (Pathology)',
+    nameAr: 'علم الأمراض',
     nameEn: 'General & Systemic Pathology',
     yearLevel: 2,
     icon: '🦠',
@@ -160,7 +160,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'pharmacology',
-    nameAr: 'علم الأدوية (Pharmacology)',
+    nameAr: 'علم الأدوية',
     nameEn: 'Medical Pharmacology & Therapeutics',
     yearLevel: 2,
     icon: '💊',
@@ -178,7 +178,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'microbiology',
-    nameAr: 'الأحياء الدقيقة والمناعة (Microbiology & Immunology)',
+    nameAr: 'الأحياء الدقيقة والمناعة',
     nameEn: 'Medical Microbiology & Immunology',
     yearLevel: 2,
     icon: '🧫',
@@ -195,7 +195,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'parasitology',
-    nameAr: 'الطفيليات الطبية (Parasitology)',
+    nameAr: 'الطفيليات الطبية',
     nameEn: 'Medical Parasitology',
     yearLevel: 2,
     icon: '🪱',
@@ -214,7 +214,7 @@ export const subjects: Subject[] = [
   // --- YEAR 3 ---
   {
     id: 'community-medicine',
-    nameAr: 'طب المجتمع والصحة العامة (Community Medicine)',
+    nameAr: 'طب المجتمع والصحة العامة',
     nameEn: 'Community Medicine & Public Health',
     yearLevel: 3,
     icon: '🌐',
@@ -231,7 +231,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'forensic-toxicology',
-    nameAr: 'الطب الشرعي والسموم (Forensic Medicine & Toxicology)',
+    nameAr: 'الطب الشرعي والسموم',
     nameEn: 'Forensic Medicine & Clinical Toxicology',
     yearLevel: 3,
     icon: '⚖️',
@@ -250,7 +250,7 @@ export const subjects: Subject[] = [
   // --- YEAR 4 ---
   {
     id: 'ophthalmology',
-    nameAr: 'طب وجراحة العيون (Ophthalmology)',
+    nameAr: 'طب وجراحة العيون',
     nameEn: 'Ophthalmology',
     yearLevel: 4,
     icon: '👁️',
@@ -267,7 +267,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'ent',
-    nameAr: 'الأنف والأذن والحنجرة (ENT)',
+    nameAr: 'الأنف والأذن والحنجرة',
     nameEn: 'Otorhinolaryngology (ENT)',
     yearLevel: 4,
     icon: '👂',
@@ -286,7 +286,7 @@ export const subjects: Subject[] = [
   // --- YEAR 5 ---
   {
     id: 'pediatrics',
-    nameAr: 'طب الأطفال وحديثي الولادة (Pediatrics)',
+    nameAr: 'طب الأطفال وحديثي الولادة',
     nameEn: 'Pediatrics & Neonatology',
     yearLevel: 5,
     icon: '👶',
@@ -304,7 +304,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'obgyn',
-    nameAr: 'التوليد وأمراض النساء (OB/GYN)',
+    nameAr: 'التوليد وأمراض النساء',
     nameEn: 'Obstetrics & Gynecology (OB/GYN)',
     yearLevel: 5,
     icon: '🤰',
@@ -325,7 +325,7 @@ export const subjects: Subject[] = [
   // --- YEAR 6 ---
   {
     id: 'internal-medicine',
-    nameAr: 'الباطنة العامة والتخصصية (Internal Medicine)',
+    nameAr: 'الباطنة العامة والتخصصية',
     nameEn: 'Internal Medicine',
     yearLevel: 6,
     icon: '🩺',
@@ -344,7 +344,7 @@ export const subjects: Subject[] = [
   },
   {
     id: 'general-surgery',
-    nameAr: 'الجراحة العامة والتخصصات (General Surgery)',
+    nameAr: 'الجراحة العامة والتخصصات',
     nameEn: 'General Surgery',
     yearLevel: 6,
     icon: '🔪',

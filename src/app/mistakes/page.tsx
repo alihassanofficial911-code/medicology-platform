@@ -7,6 +7,7 @@ import { getFromStorage, saveToStorage, getDifficultyLabel, getDifficultyColor, 
 import { getQuestionById, subjects } from '@/lib/sample-data';
 import { Question } from '@/lib/types';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAuth } from '@/context/AuthContext';
 import { getSpacedRepetitionItems, isItemDue } from '@/lib/spaced-repetition';
 import ImageLightbox from '@/components/ui/ImageLightbox';
 import QuestionNoteWidget from '@/components/quiz/QuestionNoteWidget';
@@ -138,6 +139,7 @@ const TOP_10_EXAM_TRAPS: ExamTrap[] = [
 
 export default function MistakesPage() {
   const { language } = useLanguage();
+  const { user } = useAuth();
   const [mistakeIds, setMistakeIds] = useState<string[]>(() => getFromStorage<string[]>('mistakes', []));
   const [filterSubject, setFilterSubject] = useState('all');
   const [filterDifficulty, setFilterDifficulty] = useState('all');
@@ -220,23 +222,29 @@ export default function MistakesPage() {
       {/* PRINTABLE REVIEW NOTES (Visible ONLY when printing / Save as PDF) */}
       {/* ============================================================== */}
       <div id="printable-review-notes" className="hidden print:block text-slate-900 bg-white p-8 font-sans leading-relaxed">
-        {/* Print Header */}
+        {/* Academic Print Header */}
         <div className="border-b-2 border-teal-600 pb-4 mb-6">
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-black text-teal-800">
-                {language === 'ar'
-                  ? 'مذكرة مراجعة ليلة الامتحان الطبية (High-Yield Mistakes & Pearls)'
-                  : 'High-Yield Medical Review Sheet (Exam Pearls & Mistakes)'}
-              </h1>
-              <p className="text-xs text-slate-600 mt-1 font-medium">
-                {language === 'ar'
-                  ? 'منصة Medicology الطبية الذكية — معايير EMLE & USMLE'
-                  : 'Medicology — Comprehensive EMLE & USMLE High-Yield Clinical Review'}
-              </p>
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-2xl shadow-sm">
+                🩺
+              </div>
+              <div>
+                <h1 className="text-xl sm:text-2xl font-black text-teal-800">
+                  {language === 'ar'
+                    ? 'مذكرة مراجعة الأخطاء الطبية (Mistakes & Pearls Revision Sheet)'
+                    : 'Medical Mistakes & Pearls Revision Sheet'}
+                </h1>
+                <p className="text-xs text-slate-600 mt-0.5 font-medium">
+                  {language === 'ar'
+                    ? 'منصة Medicology الطبية الذكية — معايير EMLE & USMLE'
+                    : 'Medicology — Comprehensive EMLE & USMLE High-Yield Clinical Review'}
+                </p>
+              </div>
             </div>
-            <div className="text-left text-xs text-slate-500 font-mono">
-              <div>{todayFormatted}</div>
+            <div className="text-left text-xs text-slate-600 font-mono">
+              <div className="font-bold text-slate-900">{user?.name || (language === 'ar' ? 'طالب منصة Medicology' : 'Medicology Medical Student')}</div>
+              <div className="text-slate-500">{todayFormatted}</div>
               <div className="text-teal-700 font-bold">
                 {isPrintingTraps || mistakeQuestions.length === 0
                   ? (language === 'ar' ? 'أهم 10 فخاخ امتحانية شائعة' : 'Top 10 High-Yield Exam Traps')
@@ -327,6 +335,15 @@ export default function MistakesPage() {
                     <strong>{language === 'ar' ? '💡 الشرح الطبي المعتمد:' : '💡 Explanation:'}</strong> {q.explanation}
                   </div>
 
+                  {(q.educationalObjective || q.educationalObjectiveAr || q.educationalObjectiveEn) && (
+                    <div className="p-2 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-900 leading-relaxed">
+                      <strong className="text-blue-800">
+                        {language === 'ar' ? '🎯 الخلاصة الامتحانية (Educational Objective):' : '🎯 Educational Objective:'}
+                      </strong>{' '}
+                      {language === 'ar' ? (q.educationalObjective || q.educationalObjectiveAr || q.educationalObjectiveEn) : (q.educationalObjectiveEn || q.educationalObjective || q.educationalObjectiveAr)}
+                    </div>
+                  )}
+
                   {q.mnemonic && (
                     <div className="text-[10px] font-mono text-purple-900 bg-purple-50 p-1.5 rounded border border-purple-200">
                       <strong>🧠 وسيلة الحفظ (Mnemonic):</strong> {q.mnemonic}
@@ -347,8 +364,8 @@ export default function MistakesPage() {
         {/* Print Footer */}
         <div className="border-t border-slate-300 pt-3 mt-8 text-center text-[10px] text-slate-500">
           {language === 'ar'
-            ? 'تم إنشاء هذا المستند تلقائياً من منصة Medicology — https://med-question-bank.vercel.app'
-            : 'Generated automatically from Medicology — https://med-question-bank.vercel.app'}
+            ? 'تم إنشاء هذا المستند تلقائياً من منصة Medicology — https://medicology-eg.vercel.app'
+            : 'Generated automatically from Medicology — https://medicology-eg.vercel.app'}
         </div>
       </div>
 
@@ -383,8 +400,8 @@ export default function MistakesPage() {
                   ? '🖨️ تصدير أخطائي كمذكرة مراجعة (PDF)'
                   : '🖨️ طباعة أهم 10 فخاخ امتحانية (PDF)'
                 : mistakeQuestions.length > 0
-                ? 'Export Mistakes as PDF'
-                : 'Print Top 10 High-Yield Traps'}
+                ? '🖨️ Export Mistakes Revision Sheet (PDF)'
+                : '🖨️ Export Top 10 High-Yield Traps (PDF)'}
             </span>
           </button>
         </div>

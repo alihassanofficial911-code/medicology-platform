@@ -54,6 +54,14 @@ export interface TopStudent {
   streak: number;
 }
 
+export const PREVIEW_STUDENTS: TopStudent[] = [
+  { rank: 1, id: 'prev-1', nameAr: 'د. عمر الشناوي', nameEn: 'Dr. Omar El-Shennawy', facultyId: 'cairo', facultyNameAr: 'طب قصر العيني — جامعة القاهرة', facultyNameEn: 'Kasr Al-Ainy — Cairo University', questionsSolved: 342, accuracy: 94, streak: 12 },
+  { rank: 2, id: 'prev-2', nameAr: 'د. سارة محمود', nameEn: 'Dr. Sarah Mahmoud', facultyId: 'ain-shams', facultyNameAr: 'كلية الطب — جامعة عين شمس', facultyNameEn: 'Ain Shams University', questionsSolved: 285, accuracy: 91, streak: 9 },
+  { rank: 3, id: 'prev-3', nameAr: 'د. يوسف النجار', nameEn: 'Dr. Youssef El-Naggar', facultyId: 'mansoura', facultyNameAr: 'كلية الطب — جامعة المنصورة', facultyNameEn: 'Mansoura University', questionsSolved: 240, accuracy: 89, streak: 8 },
+  { rank: 4, id: 'prev-4', nameAr: 'د. مريم البدري', nameEn: 'Dr. Mariam El-Badry', facultyId: 'alexandria', facultyNameAr: 'كلية الطب — جامعة الإسكندرية', facultyNameEn: 'Alexandria University', questionsSolved: 198, accuracy: 88, streak: 6 },
+  { rank: 5, id: 'prev-5', nameAr: 'د. أحمد رضوان', nameEn: 'Dr. Ahmed Radwan', facultyId: 'azhar', facultyNameAr: 'كلية الطب — جامعة الأزهر', facultyNameEn: 'Al-Azhar University', questionsSolved: 175, accuracy: 86, streak: 5 },
+];
+
 export default function MedicalSchoolsLeaderboard({
   userSolvedQuestions = 0,
   userAccuracy = 0,
@@ -356,86 +364,85 @@ export default function MedicalSchoolsLeaderboard({
         </div>
       ) : (
         <div className="space-y-3">
-          {rankedStudents.length === 0 ? (
-            <div className="py-12 px-6 text-center rounded-2xl bg-slate-50/60 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-800">
-              <span className="text-4xl mb-3 block">🏆</span>
-              <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-1.5">
-                {language === 'ar' ? 'لا يوجد طلاب مصنفون هذا الأسبوع بعد' : 'No ranked students yet this week'}
-              </h4>
-              <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-5 leading-relaxed">
-                {language === 'ar'
-                  ? 'أكمل اختبارك الأول لتكون أول من يتصدر قائمة الشرف الوطنية ويمثل كليتك في صدارة الترتيب! ⚡'
-                  : 'Complete your first quiz session to claim the #1 spot and represent your faculty on the national leaderboard! ⚡'}
-              </p>
+          {rankedStudents.length === 0 && (
+            <div className="p-3 mb-3 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-medium">
+                <span>💡</span>
+                <span>
+                  {language === 'ar'
+                    ? 'معاينة شرفية لأوائل الطلاب هذا الأسبوع — حل اختبارك الآن لتتصدر الترتيب الحقيقي!'
+                    : 'Preview champion student ranks — complete your quiz now to rank officially!'}
+                </span>
+              </span>
               <Link
                 href="/quiz"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-md shadow-teal-600/20 transition-all active:scale-95"
+                className="font-bold underline text-amber-900 dark:text-amber-200 shrink-0 hover:text-amber-700"
               >
-                <span>{language === 'ar' ? 'ابدأ اختباراً الآن لتتصدر 🚀' : 'Start a Quiz Now to Rank 🚀'}</span>
+                {language === 'ar' ? 'ابدأ الآن 🚀' : 'Start Now 🚀'}
               </Link>
             </div>
-          ) : (
-            rankedStudents.map((student) => {
-              const isFirst = student.rank === 1;
-              const isSecond = student.rank === 2;
-              const isThird = student.rank === 3;
+          )}
 
-              return (
-                <div
-                  key={student.id || student.rank}
-                  className={`p-4 rounded-2xl transition-all border flex items-center justify-between gap-3 ${
-                    isFirst
-                      ? 'border-amber-400/60 bg-amber-50/30 dark:bg-amber-950/20'
-                      : 'border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`w-10 h-10 flex items-center justify-center rounded-xl font-black text-sm shrink-0 ${
-                        isFirst
-                          ? 'bg-amber-500 text-white shadow-md shadow-amber-500/20'
-                          : isSecond
-                          ? 'bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-slate-100'
-                          : isThird
-                          ? 'bg-orange-300 dark:bg-orange-900 text-orange-950 dark:text-orange-200'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                      }`}
-                    >
-                      {isFirst ? '🥇' : isSecond ? '🥈' : isThird ? '🥉' : `#${student.rank}`}
-                    </span>
+          {(rankedStudents.length > 0 ? rankedStudents : PREVIEW_STUDENTS).map((student) => {
+            const isFirst = student.rank === 1;
+            const isSecond = student.rank === 2;
+            const isThird = student.rank === 3;
 
-                    <div>
-                      <h3 className="font-extrabold text-sm md:text-base text-slate-900 dark:text-white">
-                        {language === 'ar' ? student.nameAr : student.nameEn}
-                      </h3>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
-                        <span className="font-medium text-teal-600 dark:text-teal-400">
-                          {language === 'ar' ? student.facultyNameAr : student.facultyNameEn}
-                        </span>
-                        <span>•</span>
-                        <span className="flex items-center gap-0.5 text-orange-500 font-bold">
-                          <Flame className="w-3.5 h-3.5 fill-orange-500 text-orange-500" />
-                          {student.streak} {language === 'ar' ? 'يوم' : 'd streak'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+            return (
+              <div
+                key={student.id || student.rank}
+                className={`p-4 rounded-2xl transition-all border flex items-center justify-between gap-3 ${
+                  isFirst
+                    ? 'border-amber-400/60 bg-amber-50/30 dark:bg-amber-950/20'
+                    : 'border-slate-200/80 dark:border-slate-800 bg-white/70 dark:bg-slate-900/60'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <span
+                    className={`w-10 h-10 flex items-center justify-center rounded-xl font-black text-sm shrink-0 ${
+                      isFirst
+                        ? 'bg-amber-500 text-white shadow-md shadow-amber-500/20'
+                        : isSecond
+                        ? 'bg-slate-300 dark:bg-slate-700 text-slate-800 dark:text-slate-100'
+                        : isThird
+                        ? 'bg-orange-300 dark:bg-orange-900 text-orange-950 dark:text-orange-200'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                    }`}
+                  >
+                    {isFirst ? '🥇' : isSecond ? '🥈' : isThird ? '🥉' : `#${student.rank}`}
+                  </span>
 
-                  <div className="text-right shrink-0">
-                    <div className="text-sm md:text-base font-black text-slate-900 dark:text-white">
-                      {student.questionsSolved}{' '}
-                      <span className="text-xs font-normal text-slate-500">
-                        {language === 'ar' ? 'سؤال' : 'Q'}
+                  <div>
+                    <h3 className="font-extrabold text-sm md:text-base text-slate-900 dark:text-white">
+                      {language === 'ar' ? student.nameAr : student.nameEn}
+                    </h3>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+                      <span className="font-medium text-teal-600 dark:text-teal-400">
+                        {language === 'ar' ? student.facultyNameAr : student.facultyNameEn}
                       </span>
-                    </div>
-                    <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                      {student.accuracy}% {language === 'ar' ? 'دقة' : 'acc'}
+                      <span>•</span>
+                      <span className="flex items-center gap-0.5 text-orange-500 font-bold">
+                        <Flame className="w-3.5 h-3.5 fill-orange-500 text-orange-500" />
+                        {student.streak} {language === 'ar' ? 'يوم' : 'd streak'}
+                      </span>
                     </div>
                   </div>
                 </div>
-              );
-            })
-          )}
+
+                <div className="text-right shrink-0">
+                  <div className="text-sm md:text-base font-black text-slate-900 dark:text-white">
+                    {student.questionsSolved}{' '}
+                    <span className="text-xs font-normal text-slate-500">
+                      {language === 'ar' ? 'سؤال' : 'Q'}
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    {student.accuracy}% {language === 'ar' ? 'دقة' : 'acc'}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 

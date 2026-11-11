@@ -17,13 +17,18 @@ import {
   ChevronUp,
   Bookmark,
   ArrowRight,
+  Printer,
+  Camera,
+  Sparkles,
 } from 'lucide-react';
 import { useQuiz } from '@/context/QuizContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useAuth } from '@/context/AuthContext';
 import { getQuestionById } from '@/lib/sample-data';
 import { subjects } from '@/lib/data/subjects';
 import ConfettiBurst from '@/components/ui/ConfettiBurst';
+import StoryShareModal from '@/components/quiz/StoryShareModal';
 import {
   formatTime,
   getScoreColor,
@@ -39,12 +44,14 @@ export default function ResultsPage() {
   const router = useRouter();
   const { session, getResults, getQuestions, resetQuiz, startQuiz } = useQuiz();
   const { language, t } = useLanguage();
+  const { user } = useAuth();
   const { hasAccessToSubject } = useSubscription();
   const [showQuestions, setShowQuestions] = useState(true);
   const [filter, setFilter] = useState<'all' | 'correct' | 'wrong' | 'unanswered' | 'flagged'>('all');
   const [expandedQuestion, setExpandedQuestion] = useState<number | null>(null);
   const [copiedChallenge, setCopiedChallenge] = useState(false);
   const [animatedScore, setAnimatedScore] = useState(0);
+  const [showStoryModal, setShowStoryModal] = useState(false);
 
   const handleChallengeFriend = () => {
     if (!results || !results.questionResults.length || !session) return;
@@ -175,8 +182,120 @@ export default function ResultsPage() {
   const isHighScore = results.score >= 70;
   const isMidScore = results.score >= 50 && results.score < 70;
 
+  // Prepare Printable Review Questions for Print-to-PDF
+  const printableMistakes = useMemo(() => {
+    if (!results || !questions) return [];
+    const wrongList = results.questionResults.filter((qr) => !qr.isCorrect && qr.userAnswer !== null);
+    const targetQRs = wrongList.length > 0 ? wrongList : results.questionResults;
+    return targetQRs
+      .map((qr) => {
+        const q = questions.find((item) => item.id === qr.questionId);
+        return { qr, q };
+      })
+      .filter((item): item is { qr: typeof item.qr; q: NonNullable<typeof item.q> } => Boolean(item.q));
+  }, [results, questions]);
+
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8 relative">
+    <>
+      {/* ============================================================== */}
+      {/* PRINTABLE MISTAKES REVISION SHEET (Hidden on screen, visible in Print) */}
+      {/* ============================================================== */}
+      <div id="printable-results-revision-sheet" className="hidden print:block text-slate-900 bg-white p-8 font-sans leading-relaxed">
+        {/* Academic Print Header */}
+        <div className="border-b-2 border-teal-600 pb-4 mb-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-2xl shadow-sm">
+                🩺
+              </div>
+              <div>
+                <h1 className="text-xl sm:text-2xl font-black text-teal-800">
+                  {language === 'ar'
+                    ? `مذكرة مراجعة أخطاء الاختبار — ${subjectDisplayName}`
+                    : `Mistakes Revision Sheet — ${subjectDisplayName}`}
+                </h1>
+                <p className="text-xs text-slate-600 mt-0.5 font-medium">
+                  {language === 'ar'
+                    ? 'منصة Medicology الطبية الذكية — بنك الأسئلة الإكلينيكية'
+                    : 'Medicology Smart Medical Platform — Clinical Examination Sheet'}
+                </p>
+              </div>
+            </div>
+            <div className="text-left text-xs text-slate-600 font-mono">
+              <div className="font-bold text-slate-900">{user?.name || (language === 'ar' ? 'طالب منصة Medicology' : 'Medicology Student')}</div>
+              <div className="text-slate-500">{new Date().toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
+              <div className="text-teal-700 font-bold">
+                {results.wrongAnswers > 0
+                  ? (language === 'ar' ? `${results.wrongAnswers} أسئلة بحاجة لمراجعة من أصل ${results.totalQuestions}` : `${results.wrongAnswers} Missed Questions of ${results.totalQuestions}`)
+                  : (language === 'ar' ? `الدرجة الكاملة: ${results.score}%` : `Full Score: ${results.score}%`)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* List of Questions */}
+        <div className="space-y-6">
+          {printableMistakes.map(({ qr, q }, idx) => {
+            const correctOpt = q.options[q.correctAnswer] || '';
+            const userOpt = qr.userAnswer !== null ? q.options[qr.userAnswer] : null;
+            return (
+              <div key={q.id} className="p-4 rounded-xl border border-slate-300 bg-white break-inside-avoid space-y-2">
+                <div className="flex items-center justify-between text-xs font-bold text-teal-800 border-b border-slate-200 pb-1.5">
+                  <span>#{idx + 1} • {subjectDisplayName}</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                    {qr.isCorrect ? (language === 'ar' ? 'إجابة صحيحة' : 'Correct') : (language === 'ar' ? 'إجابة خاطئة' : 'Incorrect')}
+                  </span>
+                </div>
+
+                <div className="text-xs text-slate-900 font-bold leading-normal">
+                  {cleanQuestionText(q.text)}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 font-bold">
+                    <span className="text-emerald-700 font-black">✓ {language === 'ar' ? 'الإجابة الصحيحة:' : 'Correct Answer:'}</span>{' '}
+                    <span className="underline">{correctOpt}</span>
+                  </div>
+                  {userOpt && !qr.isCorrect && (
+                    <div className="p-2 rounded-lg bg-red-50 border border-red-200 text-red-900 font-medium">
+                      <span className="text-red-600 font-bold">✗ {language === 'ar' ? 'إجابتك السابقة:' : 'Your Answer:'}</span>{' '}
+                      <span className="line-through">{userOpt}</span>
+                    </div>
+                  )}
+                </div>
+
+                {(q.educationalObjective || q.educationalObjectiveAr || q.educationalObjectiveEn) && (
+                  <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-900 leading-relaxed">
+                    <strong className="text-blue-800">
+                      {language === 'ar' ? '🎯 الخلاصة الامتحانية (Educational Objective):' : '🎯 Educational Objective:'}
+                    </strong>{' '}
+                    {language === 'ar' ? (q.educationalObjective || q.educationalObjectiveAr || q.educationalObjectiveEn) : (q.educationalObjectiveEn || q.educationalObjective || q.educationalObjectiveAr)}
+                  </div>
+                )}
+
+                <div className="text-[11px] text-slate-700 leading-relaxed">
+                  <strong>{language === 'ar' ? '💡 الشرح الطبي المعتمد:' : '💡 Explanation:'}</strong> {q.explanation}
+                </div>
+
+                {q.mnemonic && (
+                  <div className="text-[10px] font-mono text-purple-900 bg-purple-50 p-1.5 rounded border border-purple-200">
+                    <strong>🧠 وسيلة الحفظ (Mnemonic):</strong> {q.mnemonic}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Print Footer */}
+        <div className="border-t border-slate-300 pt-3 mt-8 text-center text-[10px] text-slate-500">
+          {language === 'ar'
+            ? 'تم إنشاء هذا المستند تلقائياً من منصة Medicology — https://medicology-eg.vercel.app'
+            : 'Generated automatically from Medicology — https://medicology-eg.vercel.app'}
+        </div>
+      </div>
+
+      <div className="max-w-3xl mx-auto px-4 py-8 relative print:hidden">
       {/* Celebration Confetti on High Score */}
       {isHighScore && <ConfettiBurst durationMs={2600} />}
 
@@ -358,6 +477,34 @@ export default function ResultsPage() {
         </div>
       </div>
 
+      {/* High-Impact Engagement Buttons (Story Card & Printable Mistakes PDF) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <button
+          type="button"
+          onClick={() => setShowStoryModal(true)}
+          className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-700 hover:from-teal-500 hover:to-emerald-500 text-white font-bold text-sm shadow-md shadow-teal-600/25 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+        >
+          <Camera className="w-4 h-4 text-teal-200" />
+          <span>{language === 'ar' ? '📸 مشاركة كبطاقة إنجاز' : '📸 Share Achievement Card'}</span>
+          <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-normal hidden sm:inline">
+            Story / Status
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="w-full py-3.5 px-4 rounded-2xl border-2 border-teal-600/40 bg-teal-50/70 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-200 font-bold text-sm shadow-xs flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+        >
+          <Printer className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+          <span>
+            {language === 'ar'
+              ? '🖨️ تصدير أخطائي كمذكرة مراجعة (PDF)'
+              : '🖨️ Export Mistakes Revision Sheet (PDF)'}
+          </span>
+        </button>
+      </div>
+
       {/* Action Buttons */}
       <div className="grid grid-cols-2 gap-3 mb-8">
         <Link
@@ -514,6 +661,19 @@ export default function ResultsPage() {
           </div>
         </>
       )}
+
+      {/* Story Share Modal */}
+      <StoryShareModal
+        isOpen={showStoryModal}
+        onClose={() => setShowStoryModal(false)}
+        score={results.score}
+        totalQuestions={results.totalQuestions}
+        correctAnswers={results.correctAnswers}
+        wrongAnswers={results.wrongAnswers}
+        timeTaken={results.timeTaken}
+        subjectName={subjectDisplayName}
+      />
     </div>
+    </>
   );
 }

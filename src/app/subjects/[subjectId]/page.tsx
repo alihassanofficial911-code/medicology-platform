@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -55,6 +56,20 @@ export default function SubjectDetailPage() {
   const [loadingLectures, setLoadingLectures] = useState(!lecturesClientCache[subjectId]);
   const [fileFilterChapter, setFileFilterChapter] = useState<string>('all');
   const [previewFile, setPreviewFile] = useState<{ title: string; url: string; type?: string } | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (previewFile) {
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = '';
+      };
+    }
+  }, [previewFile]);
 
   // Fetch subject-specific lectures on-demand (lightweight ~3KB instead of 400KB bundle)
   useEffect(() => {
@@ -233,9 +248,11 @@ export default function SubjectDetailPage() {
               <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 {subject.chapters.length} {isAr ? 'أبواب سريرية' : 'Modules'}
               </span>
-              <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300">
-                {lectures.length} {isAr ? 'محاضرة متكاملة' : 'Lectures'}
-              </span>
+              {lectures.length > 0 && (
+                <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300">
+                  {lectures.length} {isAr ? 'محاضرة متكاملة' : 'Lectures'}
+                </span>
+              )}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
               {isAr ? subject.nameAr : subject.nameEn}
@@ -263,19 +280,29 @@ export default function SubjectDetailPage() {
         </div>
 
         {/* Progress & Questions Counter */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-200 dark:border-slate-700/60 text-center">
+        <div className={`grid ${lectures.length > 0 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'} gap-4 mt-6 pt-6 border-t border-slate-200 dark:border-slate-700/60 text-center`}>
           <div>
             <div className="text-xl font-black text-primary-600">{totalQuestions}+</div>
             <div className="text-xs text-slate-500">{isAr ? 'سؤال إكلينيكي' : 'Clinical Questions'}</div>
           </div>
-          <div>
-            <div className="text-xl font-black text-teal-600">{lectures.length}</div>
-            <div className="text-xs text-slate-500">{isAr ? 'محاضرات وملخصات' : 'Lectures & Notes'}</div>
-          </div>
-          <div>
-            <div className="text-xl font-black text-amber-600">{allSubjectFiles.length}</div>
-            <div className="text-xs text-slate-500">{isAr ? 'ملازم وملفات PDF' : 'PDF Files & Notes'}</div>
-          </div>
+          {lectures.length > 0 && (
+            <>
+              <div>
+                <div className="text-xl font-black text-teal-600">{lectures.length}</div>
+                <div className="text-xs text-slate-500">{isAr ? 'محاضرات وملخصات' : 'Lectures & Notes'}</div>
+              </div>
+              <div>
+                <div className="text-xl font-black text-amber-600">{allSubjectFiles.length}</div>
+                <div className="text-xs text-slate-500">{isAr ? 'ملازم وملفات PDF' : 'PDF Files & Notes'}</div>
+              </div>
+            </>
+          )}
+          {lectures.length === 0 && (
+            <div>
+              <div className="text-xl font-black text-teal-600">{subject.chapters.length}</div>
+              <div className="text-xs text-slate-500">{isAr ? 'أبواب سريرية' : 'Clinical Modules'}</div>
+            </div>
+          )}
           <div>
             <div className="text-xl font-black text-emerald-600">{progress.accuracy}%</div>
             <div className="text-xs text-slate-500">{isAr ? 'نسبة الدقة' : 'Your Accuracy'}</div>
@@ -283,7 +310,8 @@ export default function SubjectDetailPage() {
         </div>
       </div>
 
-      {/* SECTION 1: Subject Files & Study Summaries Library */}
+      {/* SECTION 1: Subject Files & Study Summaries Library (Only shown when files exist) */}
+      {allSubjectFiles.length > 0 && (
       <div className="card p-6 border-slate-200 dark:border-slate-800">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
@@ -375,8 +403,10 @@ export default function SubjectDetailPage() {
           </div>
         )}
       </div>
+      )}
 
-      {/* SECTION 2: Course Lectures — Step-by-Step Study Cards */}
+      {/* SECTION 2: Course Lectures — Step-by-Step Study Cards (Only shown when lectures exist) */}
+      {lectures.length > 0 && (
       <div className="card p-6 border-slate-200 dark:border-slate-800 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2">
@@ -496,6 +526,7 @@ export default function SubjectDetailPage() {
           })}
         </div>
       </div>
+      )}
 
       {/* SECTION 3: Chapters & Modules */}
       <h2 className="text-xl font-bold">
@@ -721,9 +752,9 @@ export default function SubjectDetailPage() {
         )}
       </div>
 
-      {/* File Preview Modal */}
-      {previewFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+      {/* File Preview Modal (Mounted via Portal in document.body for true viewport centering) */}
+      {previewFile && mounted && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -771,7 +802,8 @@ export default function SubjectDetailPage() {
               </a>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

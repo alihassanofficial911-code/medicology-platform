@@ -20,6 +20,9 @@ export const supabaseAdmin: SupabaseClient = isSupabaseServerConfigured
         autoRefreshToken: false,
         persistSession: false,
       },
+      global: {
+        fetch: (url, options = {}) => fetch(url, { ...options, cache: 'no-store' }),
+      },
     })
   : (null as any);
 
@@ -41,6 +44,7 @@ export function createUserScopedClient(userToken?: string): SupabaseClient {
     },
     global: {
       headers: userToken ? { Authorization: `Bearer ${userToken}` } : {},
+      fetch: (url, options = {}) => fetch(url, { ...options, cache: 'no-store' }),
     },
   });
 }

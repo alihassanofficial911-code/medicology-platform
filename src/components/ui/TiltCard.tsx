@@ -17,7 +17,7 @@ interface TiltCardProps extends React.HTMLAttributes<HTMLDivElement> {
 export default function TiltCard({
   children,
   className,
-  maxTilt = 5,
+  maxTilt = 4,
   perspective = 1000,
   scale = 1.02,
   spotlight = true,
@@ -28,20 +28,34 @@ export default function TiltCard({
 }: TiltCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const spotlightRef = useRef<HTMLDivElement>(null);
+  const rafId = useRef<number | null>(null);
+  const mouseCoords = useRef<{ x: number; y: number } | null>(null);
   const [isReducedMotion, setIsReducedMotion] = useState(false);
+  const [isHoverDevice, setIsHoverDevice] = useState(true);
   const [hasEntered, setHasEntered] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-      setIsReducedMotion(media.matches);
-      const listener = () => setIsReducedMotion(media.matches);
-      media.addEventListener('change', listener);
-      return () => media.removeEventListener('change', listener);
+      const motionMedia = window.matchMedia('(prefers-reduced-motion: reduce)');
+      setIsReducedMotion(motionMedia.matches);
+      const motionListener = (e: MediaQueryListEvent) => setIsReducedMotion(e.matches);
+      motionMedia.addEventListener('change', motionListener);
+
+      // Distinguish fine pointer/desktop from touch devices
+      const hoverMedia = window.matchMedia('(hover: hover) and (pointer: fine)');
+      setIsHoverDevice(hoverMedia.matches);
+      const hoverListener = (e: MediaQueryListEvent) => setIsHoverDevice(e.matches);
+      hoverMedia.addEventListener('change', hoverListener);
+
+      return () => {
+        motionMedia.removeEventListener('change', motionListener);
+        hoverMedia.removeEventListener('change', hoverListener);
+        if (rafId.current) cancelAnimationFrame(rafId.current);
+      };
     }
   }, []);
 
-  // IntersectionObserver for mobile 3D scroll entrance
+  // IntersectionObserver for lightweight one-time GPU scroll entrance
   useEffect(() => {
     if (!scrollEnter || isReducedMotion || !cardRef.current) return;
     const el = cardRef.current;
@@ -52,121 +66,104 @@ export default function TiltCard({
           observer.disconnect();
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.12 }
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, [scrollEnter, isReducedMotion]);
 
-  const applyTilt = useCallback(
-    (clientX: number, clientY: number, targetScale: number, speedMs: number = 80) => {
-      if (isReducedMotion || !cardRef.current) return;
+  const updateTiltRAF = useCallback(() => {
+    if (isReducedMotion || !cardRef.current || !isHoverDevice || !mouseCoords.current) {
+      rafId.current = null;
+      return;
+    }
 
-      const rect = cardRef.current.getBoundingClientRect();
-      const x = clientX - rect.left;
-      const y = clientY - rect.top;
-      const centerX = rect.width / 2;
-      const centerY = rect.height / 2;
+    const rect = cardRef.current.getBoundingClientRect();
+    const x = mouseCoords.current.x - rect.left;
+    const y = mouseCoords.current.y - rect.top;
+    const centerX = rect.width / 2;
+    const centerY = rect.height / 2;
 
-      // Calculate tilt angles bounded by maxTilt (±5 deg)
-      const rotX = Math.max(-maxTilt, Math.min(maxTilt, -((y - centerY) / centerY) * maxTilt));
-      const rotY = Math.max(-maxTilt, Math.min(maxTilt, ((x - centerX) / centerX) * maxTilt));
+    // Calculate tilt angles bounded by maxTilt (±4 deg)
+    const rotX = Math.max(-maxTilt, Math.min(maxTilt, -((y - centerY) / centerY) * maxTilt));
+    const rotY = Math.max(-maxTilt, Math.min(maxTilt, ((x - centerX) / centerX) * maxTilt));
 
-      // Direct GPU transform manipulation for guaranteed 60fps performance
-      cardRef.current.style.transition = `transform ${speedMs}ms cubic-bezier(0.16, 1, 0.3, 1)`;
-      cardRef.current.style.transform = `perspective(${perspective}px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale3d(${targetScale}, ${targetScale}, 1) translateZ(0)`;
+    cardRef.current.style.transition = 'transform 70ms cubic-bezier(0.16, 1, 0.3, 1)';
+    cardRef.current.style.transform = `perspective(${perspective}px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateZ(4px) scale3d(${scale}, ${scale}, 1)`;
 
-      if (spotlight && spotlightRef.current) {
-        spotlightRef.current.style.opacity = '1';
-        spotlightRef.current.style.background = `radial-gradient(320px circle at ${x}px ${y}px, ${
-          spotlightColor || 'rgba(13, 148, 136, 0.16)'
-        }, transparent 70%)`;
+    if (spotlight && spotlightRef.current) {
+      spotlightRef.current.style.opacity = '1';
+      spotlightRef.current.style.background = `radial-gradient(320px circle at ${x}px ${y}px, ${
+        spotlightColor || 'rgba(13, 148, 136, 0.16)'
+      }, transparent 70%)`;
+    }
+
+    rafId.current = null;
+  }, [isReducedMotion, isHoverDevice, maxTilt, perspective, scale, spotlight, spotlightColor]);
+
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (!isHoverDevice || isReducedMotion) return;
+      mouseCoords.current = { x: e.clientX, y: e.clientY };
+
+      if (!rafId.current) {
+        rafId.current = requestAnimationFrame(updateTiltRAF);
       }
     },
-    [isReducedMotion, maxTilt, perspective, spotlight, spotlightColor]
+    [isHoverDevice, isReducedMotion, updateTiltRAF]
   );
 
   const resetTilt = useCallback(() => {
-    if (isReducedMotion || !cardRef.current) return;
+    if (rafId.current) {
+      cancelAnimationFrame(rafId.current);
+      rafId.current = null;
+    }
+    mouseCoords.current = null;
 
-    // Smooth return to flat position
-    cardRef.current.style.transition = 'transform 380ms ease-out';
-    cardRef.current.style.transform = `perspective(${perspective}px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1) translateZ(0)`;
+    if (isReducedMotion || !cardRef.current || !isHoverDevice) return;
+
+    cardRef.current.style.transition = 'transform 350ms cubic-bezier(0.22, 1, 0.36, 1)';
+    cardRef.current.style.transform = `perspective(${perspective}px) rotateX(0deg) rotateY(0deg) translateZ(0) scale3d(1, 1, 1)`;
 
     if (spotlight && spotlightRef.current) {
       spotlightRef.current.style.transition = 'opacity 300ms ease-out';
       spotlightRef.current.style.opacity = '0';
     }
-  }, [isReducedMotion, perspective, spotlight]);
-
-  // Desktop Mouse Handlers
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      applyTilt(e.clientX, e.clientY, scale, 80);
-    },
-    [applyTilt, scale]
-  );
+  }, [isReducedMotion, isHoverDevice, perspective, spotlight]);
 
   const handleMouseLeave = useCallback(() => {
+    if (!isHoverDevice) return;
     resetTilt();
-  }, [resetTilt]);
+  }, [isHoverDevice, resetTilt]);
 
   const handleMouseEnter = useCallback(() => {
-    if (isReducedMotion || !cardRef.current) return;
+    if (isReducedMotion || !cardRef.current || !isHoverDevice) return;
     if (spotlight && spotlightRef.current) {
       spotlightRef.current.style.transition = 'none';
     }
-  }, [isReducedMotion, spotlight]);
-
-  // Mobile Touch Handlers
-  const handleTouchStart = useCallback(
-    (e: React.TouchEvent<HTMLDivElement>) => {
-      if (e.touches.length > 0) {
-        const touch = e.touches[0];
-        applyTilt(touch.clientX, touch.clientY, 0.985, 120);
-      }
-    },
-    [applyTilt]
-  );
-
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent<HTMLDivElement>) => {
-      if (e.touches.length > 0) {
-        const touch = e.touches[0];
-        applyTilt(touch.clientX, touch.clientY, 0.985, 60);
-      }
-    },
-    [applyTilt]
-  );
-
-  const handleTouchEnd = useCallback(() => {
-    resetTilt();
-  }, [resetTilt]);
+  }, [isReducedMotion, isHoverDevice, spotlight]);
 
   return (
     <div
       ref={cardRef}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      onMouseEnter={handleMouseEnter}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchEnd}
+      onMouseMove={isHoverDevice ? handleMouseMove : undefined}
+      onMouseLeave={isHoverDevice ? handleMouseLeave : undefined}
+      onMouseEnter={isHoverDevice ? handleMouseEnter : undefined}
       style={{
-        transformStyle: 'preserve-3d',
-        willChange: 'transform',
+        transformStyle: isHoverDevice ? 'preserve-3d' : undefined,
+        willChange: isHoverDevice ? 'transform' : undefined,
         ...style,
       }}
       className={cn(
-        'relative transition-shadow duration-300',
+        'relative transition-all duration-200',
+        !isHoverDevice && 'active:scale-[0.98] transition-transform duration-200 ease-out',
         hasEntered ? 'mobile-3d-scroll-enter' : '',
         className
       )}
       {...props}
     >
-      {/* 3D Spotlight cursor / finger follower */}
-      {spotlight && (
+      {/* 3D Spotlight cursor follower for desktop fine pointer */}
+      {spotlight && isHoverDevice && (
         <div
           ref={spotlightRef}
           aria-hidden="true"

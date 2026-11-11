@@ -1,22 +1,19 @@
 // Med Question Bank - Progressive Web App Service Worker
-const CACHE_NAME = 'med-qbank-v8-app';
+const CACHE_NAME = 'med-qbank-v9-clean';
 
 // Only cache essential static assets (NO HTML pages!)
 const STATIC_ASSETS = [
   '/manifest.json',
   '/favicon.ico',
-  '/medicology.ico',
   '/apple-touch-icon.png',
+  '/medicology-icon-192.png',
+  '/medicology-icon-512.png',
+  '/icon.svg',
   '/icons/medicology-app-192.png',
   '/icons/medicology-app-512.png',
   '/icons/medicology-app.svg',
-  '/icons/medicology-logo-192.png',
-  '/icons/medicology-logo-512.png',
-  '/icons/medicology-logo.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/icons/icon-192.svg',
-  '/icons/icon-512.svg',
 ];
 
 self.addEventListener('install', (event) => {
@@ -47,8 +44,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // 1. Bypass API, admin, and authentication requests completely
+  // 1. Bypass all external origins, Google Fonts, CDNs, APIs, and authentication completely
+  // Never intercept cross-origin font/css requests to avoid CSP & TypeError: Failed to convert value to Response
   if (
+    url.origin !== self.location.origin ||
+    url.hostname.includes('fonts.googleapis.com') ||
+    url.hostname.includes('fonts.gstatic.com') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/admin') ||
     url.pathname.startsWith('/auth')
@@ -77,10 +78,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Static assets only (icons, manifest) - Network-first with cache fallback
+  // 3. Same-origin static assets only (icons, manifest) - Network-first with cache fallback
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
+      return fetch(event.request)
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const clone = response.clone();
@@ -88,9 +89,10 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => cached);
-
-      return cached || fetchPromise;
+        .catch(() => {
+          if (cached) return cached;
+          return new Response('', { status: 408, statusText: 'Request Timeout' });
+        });
     })
   );
 });

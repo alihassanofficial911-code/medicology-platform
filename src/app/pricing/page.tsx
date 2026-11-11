@@ -335,10 +335,10 @@ export default function PricingPage() {
   const yearlyPlan = plans.find((p) => p.type === 'yearly_year');
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 py-6 md:py-12 px-4 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="max-w-4xl mx-auto text-center mb-12 animate-sleek-in">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/70 text-teal-800 dark:text-teal-300 text-xs font-bold mb-4 shadow-xs">
+      <div className="max-w-4xl mx-auto text-center mb-8 md:mb-12 animate-sleek-in">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/70 text-teal-800 dark:text-teal-300 text-xs font-bold mb-3 md:mb-4 shadow-xs">
           <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
           <span>
             {language === 'ar'
@@ -346,12 +346,12 @@ export default function PricingPage() {
               : 'Flexible plans tailored for Egyptian medical students'}
           </span>
         </div>
-        <h1 className="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight mb-4">
+        <h1 className="text-2xl sm:text-3xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tight mb-3 md:mb-4">
           {language === 'ar'
             ? 'اختر باقتك وابدأ التفوق في امتحانات الطب 🩺'
             : 'Choose Your Plan & Excel in Medical Exams 🩺'}
         </h1>
-        <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
+        <p className="text-xs sm:text-sm md:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
           {language === 'ar'
             ? 'تدرّب على أكثر من 4,800+ سؤال وحالة إكلينيكية شاملة بنظام USMLE & EMLE مع شروحات سريرية عميقة وإحصائيات لأدائك.'
             : 'Practice over 4,800+ clinical vignettes in USMLE & EMLE style with in-depth rationales and smart analytics.'}

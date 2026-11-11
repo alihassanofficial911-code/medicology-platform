@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import {
   BookOpen,
@@ -10,11 +10,16 @@ import {
   TrendingUp,
   Calendar,
   Clock,
+  Trophy,
+  ArrowRight,
+  LogIn,
+  Sparkles,
 } from 'lucide-react';
 import { getFromStorage } from '@/lib/utils';
 import { subjects, allQuestions } from '@/lib/sample-data';
 import ProgressBar from '@/components/ui/ProgressBar';
 import { useLanguage } from '@/context/LanguageContext';
+import { useAuth } from '@/context/AuthContext';
 import StreakAndCountdownWidget from '@/components/stats/StreakAndCountdownWidget';
 import StudyPlanWidget from '@/components/stats/StudyPlanWidget';
 import MedicalSchoolsLeaderboard from '@/components/stats/MedicalSchoolsLeaderboard';
@@ -67,22 +72,27 @@ const RechartsBarChart = dynamic(
 
 export default function StatsPage() {
   const { language } = useLanguage();
+  const { user, isLoggedIn } = useAuth();
   const [remoteSessions, setRemoteSessions] = useState<any[]>([]);
   const localHistory = getFromStorage<any[]>('quiz-history', []);
   const mistakes = getFromStorage<string[]>('mistakes', []);
   const favorites = getFromStorage<string[]>('favorites', []);
 
-  // Fetch live sessions from Supabase via /api/stats/progress
-  React.useEffect(() => {
+  // Fetch live sessions from Supabase via /api/stats/progress safely (only when authenticated)
+  useEffect(() => {
+    if (!user && !isLoggedIn) return;
     fetch('/api/stats/progress')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) return null;
+        return r.json();
+      })
       .then((data) => {
         if (data?.sessions && Array.isArray(data.sessions) && data.sessions.length > 0) {
           setRemoteSessions(data.sessions);
         }
       })
       .catch(() => {});
-  }, []);
+  }, [user, isLoggedIn]);
 
   const history = useMemo(() => {
     if (remoteSessions.length > 0) {
@@ -138,8 +148,36 @@ export default function StatsPage() {
         </p>
       </div>
 
-      {/* Daily Streak & Exam Countdown Widget */}
-      <StreakAndCountdownWidget />
+      {/* Guest Welcome Banner for Visitors */}
+      {!user && (
+        <div className="card p-6 sm:p-8 mb-8 border border-teal-500/30 bg-gradient-to-r from-teal-600 via-teal-700 to-cyan-800 text-white shadow-xl rounded-3xl relative overflow-hidden">
+          <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-6 relative z-10">
+            <div className="text-center sm:text-right">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur-sm mb-3">
+                <Trophy className="w-3.5 h-3.5" />
+                <span>{language === 'ar' ? 'التصنيف الوطني لكليات الطب 🇪🇬' : 'National Medical Leaderboard 🇪🇬'}</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-black mb-2 tracking-tight">
+                {language === 'ar' ? 'لوحة شرف وتصنيف المتصدرين 🏆' : 'Medical Students Leaderboard 🏆'}
+              </h2>
+              <p className="text-sm sm:text-base text-teal-100 max-w-xl leading-relaxed">
+                {language === 'ar'
+                  ? 'سجّل دخولك الآن لمعرفة ترتيبك بين زملائك، ومتابعة إحصائياتك وسلسلة أيام مذاكرتك'
+                  : 'Sign in now to see your ranking among peers, track your stats, and monitor your study streak!'}
+              </p>
+            </div>
+            <Link
+              href="/login?redirect=/stats"
+              className="shrink-0 px-6 py-3 rounded-2xl bg-white text-teal-800 hover:bg-teal-50 font-black text-sm sm:text-base shadow-lg hover:shadow-xl transition-all transform active:scale-95 flex items-center gap-2"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>{language === 'ar' ? 'تسجيل الدخول / إنشاء حساب' : 'Sign In / Register'}</span>
+              <ArrowRight className={`w-4 h-4 ${language === 'ar' ? 'rotate-180' : ''}`} />
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* 🏆 Egyptian Medical Schools Leaderboard & Faculty Competition */}
       <MedicalSchoolsLeaderboard
@@ -148,18 +186,32 @@ export default function StatsPage() {
         userStreak={history.length > 0 ? Math.min(14, Math.max(3, history.length)) : 1}
       />
 
+      {/* Daily Streak & Exam Countdown Widget */}
+      <StreakAndCountdownWidget />
+
       {isEmpty ? (
-        <div className="card p-12 text-center">
-          <div className="text-6xl mb-4">📈</div>
-          <h2 className="text-xl font-bold mb-2">
-            {language === 'ar' ? 'لسه ما بدأتش!' : 'No Quizzes Taken Yet!'}
+        <div className="card p-8 sm:p-12 text-center bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-3xl">
+          <div className="text-5xl sm:text-6xl mb-4">📈</div>
+          <h2 className="text-xl sm:text-2xl font-bold mb-2 text-slate-900 dark:text-white">
+            {language === 'ar' ? 'ابدأ رحلة التعلم وسجّل تقدمك!' : 'Start Practicing & Track Your Journey!'}
           </h2>
-          <p className="text-slate-500 mb-6">
-            {language === 'ar' ? 'ابدأ حل الأسئلة عشان تظهر إحصائياتك هنا' : 'Start practicing questions to view your personalized performance stats'}
+          <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm sm:text-base">
+            {language === 'ar'
+              ? 'حل أول اختبار بنك أسئلة لتظهر هنا إحصائياتك التفصيلية، نقاط قوتك وضعفك، ومعدل دقتك في كل مادة.'
+              : 'Take your first quiz to unlock detailed performance analytics, strength/weakness diagnosis, and accuracy trends.'}
           </p>
-          <Link href="/subjects" className="btn-primary inline-block">
-            {language === 'ar' ? 'ابدأ التدريب' : 'Start Practice'}
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link href="/subjects" className="btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm font-bold">
+              <BookOpen className="w-4 h-4" />
+              <span>{language === 'ar' ? 'استعرض المواد والأسئلة' : 'Browse Courses & Questions'}</span>
+            </Link>
+            {!user && (
+              <Link href="/login?redirect=/stats" className="btn-ghost inline-flex items-center gap-2 px-6 py-3 text-sm font-bold">
+                <LogIn className="w-4 h-4" />
+                <span>{language === 'ar' ? 'تسجيل الدخول' : 'Sign In'}</span>
+              </Link>
+            )}
+          </div>
         </div>
       ) : (
         <>

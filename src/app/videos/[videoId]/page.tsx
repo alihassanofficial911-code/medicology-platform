@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -162,6 +163,20 @@ export default function VideoDetailPage() {
 
   // File Preview Modal
   const [previewAttachment, setPreviewAttachment] = useState<VideoAttachment | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (previewAttachment) {
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = '';
+      };
+    }
+  }, [previewAttachment]);
 
   // Recall Quiz State
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
@@ -1125,9 +1140,9 @@ export default function VideoDetailPage() {
         </div>
       </div>
 
-      {/* File Preview Modal */}
-      {previewAttachment && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+      {/* File Preview Modal (Mounted via Portal in document.body for true viewport centering) */}
+      {previewAttachment && mounted && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white dark:bg-slate-900 w-full max-w-3xl max-h-[85vh] rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/80 dark:bg-slate-900">
               <div className="flex items-center gap-2">
@@ -1189,7 +1204,8 @@ export default function VideoDetailPage() {
                 : '💡 You can download this file or print it for offline study.'}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

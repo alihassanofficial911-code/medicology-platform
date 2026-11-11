@@ -47,6 +47,7 @@ export interface Question {
   textAr?: string;
   optionsAr?: string[];
   explanationAr?: string;
+  educationalObjective?: string;
   educationalObjectiveEn?: string;
   educationalObjectiveAr?: string;
 }

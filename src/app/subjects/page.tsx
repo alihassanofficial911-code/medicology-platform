@@ -3,12 +3,13 @@
 import React, { useState, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { Search, CheckCircle2, Sparkles, Lock } from 'lucide-react';
 import { years } from '@/lib/sample-data';
 import { getFromStorage } from '@/lib/utils';
 import ProgressBar from '@/components/ui/ProgressBar';
 import ScrollReveal from '@/components/ui/ScrollReveal';
 import TiltCard from '@/components/ui/TiltCard';
+import SubjectIcon from '@/components/ui/SubjectIcon';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -52,10 +53,10 @@ function SubjectsContent() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8" dir={language === 'ar' ? 'rtl' : 'ltr'}>
-      <div className="text-center mb-8 animate-sleek-in">
-        <h1 className="text-3xl md:text-4xl font-black mb-2 text-slate-900 dark:text-white">
-          {language === 'ar' ? '📚 المواد والمقررات الدراسية' : '📚 Medical Courses & Modules'}
+    <div className="max-w-6xl mx-auto px-4 py-4 md:py-8" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+      <div className="text-center mb-6 md:mb-8 animate-sleek-in">
+        <h1 className="text-xl sm:text-2xl md:text-4xl font-black mb-2 text-slate-900 dark:text-white">
+          {language === 'ar' ? 'المواد والمقررات الدراسية' : 'Medical Courses & Modules'}
         </h1>
         <p className="text-slate-500 dark:text-slate-400 text-sm max-w-xl mx-auto">
           {language === 'ar' ? 'اختر المادة وابدأ التدريب التفاعلي وحل الأسئلة السريرية وفقاً لأحدث معايير الامتحانات' : 'Select a course to start targeted practice and exam simulations'}
@@ -106,7 +107,7 @@ function SubjectsContent() {
       {/* Subject Cards */}
       {filteredSubjects.length === 0 ? (
         <div className="text-center py-16">
-          <div className="text-6xl mb-4">🔍</div>
+          <Search className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-4" />
           <h3 className="text-xl font-bold mb-2">
             {language === 'ar' ? 'لا توجد نتائج' : 'No Results Found'}
           </h3>
@@ -117,7 +118,7 @@ function SubjectsContent() {
       ) : (
         <div
           key={selectedYear ?? 'all'}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+          className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3"
         >
           {filteredSubjects.map((subject, idx) => {
             const qCount = questions.filter((q) => q.subjectId === subject.id).length || 300;
@@ -128,54 +129,54 @@ function SubjectsContent() {
                 key={subject.id}
                 maxTilt={8}
                 scale={1.02}
-                className="rounded-2xl h-full"
+                className="rounded-xl md:rounded-2xl h-full"
               >
                 <div
                   style={{ animationDelay: `${idx * 55}ms` }}
-                  className="animate-sleek-in card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs h-full flex flex-col justify-between group cursor-pointer"
+                  className="animate-sleek-in card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl md:rounded-2xl overflow-hidden shadow-xs h-full flex flex-col justify-between group cursor-pointer"
                 >
                   <div>
-                    <div className={`h-1.5 ${subject.color}`} />
-                    <div className="p-6">
-                      <div className="flex items-start gap-3 mb-4">
-                        <span className="text-4xl inline-block">
-                          {subject.icon}
-                        </span>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
+                    <div className="p-3 md:p-6">
+                      <div className="flex items-start gap-2 md:gap-3 mb-2 md:mb-4">
+                        <SubjectIcon subjectId={subject.id} size="sm" className="tilt-icon md:hidden shrink-0" />
+                        <SubjectIcon subjectId={subject.id} size="lg" className="tilt-icon hidden md:inline-flex shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 md:gap-2 flex-wrap mb-0.5 md:mb-1">
+                            <h3 className="font-extrabold text-xs sm:text-sm md:text-lg text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors line-clamp-1">
                               {language === 'ar' ? subject.nameAr : subject.nameEn}
                             </h3>
                             {isSubscribed ? (
-                              <span className="text-[10px] bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300 px-2 py-0.5 rounded-full font-bold shrink-0">
-                                {language === 'ar' ? 'مفعلة ✅' : 'Active ✅'}
+                              <span className="inline-flex items-center gap-0.5 md:gap-1 text-[9px] md:text-[10px] bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300 px-1.5 md:px-2 py-0.5 rounded-full font-bold shrink-0">
+                                <CheckCircle2 className="w-2.5 h-2.5 md:w-3 md:h-3" />
+                                <span>{language === 'ar' ? 'مفعلة' : 'Active'}</span>
                               </span>
                             ) : (
-                              <span className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold shrink-0">
-                                {language === 'ar' ? 'تجربة مجانية ⭐' : 'Free Trial ⭐'}
+                              <span className="inline-flex items-center gap-0.5 md:gap-1 text-[9px] md:text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-1.5 md:px-2 py-0.5 rounded-full font-bold shrink-0">
+                                <Sparkles className="w-2.5 h-2.5 md:w-3 md:h-3" />
+                                <span>{language === 'ar' ? 'تجربة' : 'Trial'}</span>
                               </span>
                             )}
                           </div>
                           {language === 'ar' ? (
-                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                            <p className="text-[10px] md:text-sm text-slate-500 dark:text-slate-400 line-clamp-1">
                               {subject.nameEn}
                             </p>
                           ) : (
-                            <p className="text-sm text-slate-500 dark:text-slate-400">
+                            <p className="text-[10px] md:text-sm text-slate-500 dark:text-slate-400 line-clamp-1">
                               Medical Course · Year {subject.yearLevel}
                             </p>
                           )}
                         </div>
-                        <span className="text-xs bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-full whitespace-nowrap">
-                          {language === 'ar' ? `الفرقة ${subject.yearLevel}` : `Year ${subject.yearLevel}`}
+                        <span className="text-[9px] md:text-xs bg-slate-100 dark:bg-slate-700 px-1.5 md:px-2 py-0.5 md:py-1 rounded-full whitespace-nowrap">
+                          {language === 'ar' ? `الفرقة ${subject.yearLevel}` : `Y${subject.yearLevel}`}
                         </span>
                       </div>
 
-                      <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 line-clamp-3">
+                      <p className="hidden md:line-clamp-3 text-sm text-slate-600 dark:text-slate-400 mb-4">
                         {language === 'ar' ? subject.description : (subject.descriptionEn || subject.description)}
                       </p>
 
-                      <div className="flex justify-between items-center text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-3">
+                      <div className="flex justify-between items-center text-[10px] md:text-sm text-slate-500 dark:text-slate-400 mb-2 md:mb-3">
                         <span>
                           {language === 'ar'
                             ? `${subject.chapters.length} أبواب`
@@ -183,8 +184,8 @@ function SubjectsContent() {
                         </span>
                         <span className="font-bold text-teal-600 dark:text-teal-400">
                           {language === 'ar'
-                            ? '+300 سؤال وحالة إكلينيكية'
-                            : '300+ Clinical Vignettes'}
+                            ? '+300 سؤال'
+                            : '300+ Cases'}
                         </span>
                       </div>
 
@@ -192,10 +193,10 @@ function SubjectsContent() {
                     </div>
                   </div>
 
-                  <div className="px-6 pb-6 pt-0">
+                  <div className="px-3 pb-3 md:px-6 md:pb-6 pt-0">
                     <Link
                       href={`/subjects/${subject.id}`}
-                      className="w-full text-center block text-sm py-2.5 rounded-xl font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-all active:scale-[0.97] duration-200"
+                      className="w-full text-center block text-xs md:text-sm py-1.5 md:py-2.5 rounded-lg md:rounded-xl font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-all active:scale-[0.97] duration-200"
                     >
                       {language === 'ar' ? 'ابدأ المذاكرة' : 'Start Course'}
                     </Link>

@@ -31,9 +31,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        cairo: ['Cairo', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        tajawal: ['Cairo', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        sans: ['Cairo', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        cairo: ['Cairo', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Tahoma', 'Arial', 'sans-serif'],
+        tajawal: ['Cairo', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Tahoma', 'Arial', 'sans-serif'],
+        sans: ['Cairo', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Tahoma', 'Arial', 'sans-serif'],
       },
       animation: {
         'fade-in': 'fadeIn 0.3s ease-in-out',

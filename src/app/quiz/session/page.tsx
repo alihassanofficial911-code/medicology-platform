@@ -17,11 +17,21 @@ import {
   Strikethrough,
   EyeOff,
   Lightbulb,
+  Highlighter,
+  Eraser,
+  Target,
   Sparkles,
   BarChart3,
   Bookmark,
   Check,
   Brain,
+  Volume2,
+  Square,
+  Calculator,
+  SlidersHorizontal,
+  Keyboard,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { useQuiz } from '@/context/QuizContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -31,6 +41,10 @@ import ImageLightbox from '@/components/ui/ImageLightbox';
 import ReportQuestionModal from '@/components/quiz/ReportQuestionModal';
 import QuestionNoteWidget from '@/components/quiz/QuestionNoteWidget';
 import LabValuesModal from '@/components/quiz/LabValuesModal';
+import ClinicalCalculatorsModal from '@/components/quiz/ClinicalCalculatorsModal';
+import ClinicalMediaViewer from '@/components/quiz/ClinicalMediaViewer';
+import KeyboardShortcutsModal from '@/components/quiz/KeyboardShortcutsModal';
+import { recordQuestionForDailyGoal } from '@/components/quiz/DailyGoalWidget';
 import { recordQuestionAttempt } from '@/lib/spaced-repetition';
 
 // Clinical Vitals and Lab Values Regex for neat chip badges
@@ -241,6 +255,241 @@ function renderStructuredReasoning(
   );
 }
 
+interface MedicalTtsSettings {
+  rate: number;
+  accent: 'us' | 'uk';
+}
+
+const DEFAULT_TTS_SETTINGS: MedicalTtsSettings = {
+  rate: 0.9,
+  accent: 'us',
+};
+
+// Expand medical abbreviations, vitals and units to natural physician reading phrasing
+function expandMedicalTextForSpeech(raw: string): string {
+  if (!raw) return '';
+  let text = raw.replace(/<[^>]*>/g, ' ');
+
+  // 1. Blood Pressure: BP 120/80 mm Hg -> Blood pressure 120 over 80 millimeters of mercury
+  text = text.replace(
+    /\b(?:BP|blood pressure)\s*[:=]?\s*(\d{2,3})\/(\d{2,3})\s*(?:mm\s*Hg)?\b/gi,
+    (_, s, d) => `Blood pressure ${s} over ${d} millimeters of mercury`
+  );
+  text = text.replace(
+    /\b(\d{2,3})\/(\d{2,3})\s*mm\s*Hg\b/gi,
+    (_, s, d) => `${s} over ${d} millimeters of mercury`
+  );
+  text = text.replace(/\bBP\b/g, 'Blood pressure');
+
+  // 2. Pulse / Heart Rate: HR 110 bpm -> Heart rate 110 beats per minute
+  text = text.replace(
+    /\b(?:HR|pulse|heart rate)\s*[:=]?\s*(\d{2,3})\s*(?:bpm|beats\/min|\/min)?\b/gi,
+    (_, h) => `Heart rate ${h} beats per minute`
+  );
+  text = text.replace(/\b(\d{2,3})\s*bpm\b/gi, (_, h) => `${h} beats per minute`);
+  text = text.replace(/\bHR\b/g, 'Heart rate');
+
+  // 3. Respiratory Rate: RR 22 /min -> Respiratory rate 22 breaths per minute
+  text = text.replace(
+    /\b(?:RR|respiratory rate)\s*[:=]?\s*(\d{1,2})\s*(?:breaths\/min|\/min)?\b/gi,
+    (_, r) => `Respiratory rate ${r} breaths per minute`
+  );
+  text = text.replace(/\bRR\b/g, 'Respiratory rate');
+
+  // 4. Temperature: Temp 38.5 °C -> Temperature 38.5 degrees Celsius
+  text = text.replace(
+    /\b(?:Temp|temperature)\s*[:=]?\s*(\d{2}(?:\.\d)?)\s*°?\s*C\b/gi,
+    (_, t) => `Temperature ${t} degrees Celsius`
+  );
+  text = text.replace(
+    /\b(?:Temp|temperature)\s*[:=]?\s*(\d{2,3}(?:\.\d)?)\s*°?\s*F\b/gi,
+    (_, t) => `Temperature ${t} degrees Fahrenheit`
+  );
+  text = text.replace(/\bTemp\b/g, 'Temperature');
+
+  // 5. Oxygen Saturation: SpO2 96% -> Oxygen saturation 96 percent
+  text = text.replace(
+    /\b(?:SpO2|SaO2|O2 sat(?:uration)?)\s*[:=]?\s*(\d{2,3})\s*%?\b/gi,
+    (_, o) => `Oxygen saturation ${o} percent`
+  );
+
+  // 6. Age: 45 y/o, 45 yo, 45-year-old -> 45 year old
+  text = text.replace(/\b(\d{1,2})\s*(?:y\/o|yo)\b/gi, (_, a) => `${a} year old`);
+  text = text.replace(/\b(\d{1,2})-year-old\b/gi, (_, a) => `${a} year old`);
+
+  // 7. Clinical Units
+  text = text.replace(/\bmg\/dL\b/gi, 'milligrams per deciliter');
+  text = text.replace(/\bmEq\/L\b/gi, 'milliequivalents per liter');
+  text = text.replace(/\bg\/dL\b/gi, 'grams per deciliter');
+  text = text.replace(/\bmm\s*Hg\b/gi, 'millimeters of mercury');
+  text = text.replace(/\bcm\b/gi, 'centimeters');
+  text = text.replace(/\bmm\b/gi, 'millimeters');
+
+  // 8. Medical Abbreviations
+  text = text.replace(/\bWBC\b/g, 'White blood cell count');
+  text = text.replace(/\bIV\b/g, 'intravenous');
+  text = text.replace(/\bPO\b/g, 'oral');
+  text = text.replace(/\bPRN\b/g, 'as needed');
+  text = text.replace(/\bBID\b/g, 'twice daily');
+  text = text.replace(/\bTID\b/g, 'three times daily');
+  text = text.replace(/\bQID\b/g, 'four times daily');
+
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+// Select highest quality neural/natural medical voice available in user browser
+function getBestMedicalVoice(
+  voices: SpeechSynthesisVoice[],
+  accent: 'us' | 'uk' = 'us'
+): SpeechSynthesisVoice | null {
+  if (!voices || voices.length === 0) return null;
+
+  const targetPrefix = accent === 'uk' ? 'en-gb' : 'en-us';
+  const fallbackPrefix = accent === 'uk' ? 'en-us' : 'en-gb';
+
+  // High-priority neural / natural voices on modern OS (Windows, Android, iOS, macOS)
+  const preferredUs = [
+    'Microsoft Jenny Online (Natural)',
+    'Microsoft Aria Online (Natural)',
+    'Microsoft Guy Online (Natural)',
+    'Google US English',
+    'Samantha (Enhanced)',
+    'Ava (Premium)',
+    'Allison (Enhanced)',
+    'Microsoft Zira',
+    'Microsoft David',
+    'Microsoft Mark',
+  ];
+
+  const preferredUk = [
+    'Microsoft Libby Online (Natural)',
+    'Microsoft Sonia Online (Natural)',
+    'Microsoft Ryan Online (Natural)',
+    'Google UK English Female',
+    'Google UK English Male',
+    'Google UK English',
+    'Daniel (Enhanced)',
+    'Serena (Enhanced)',
+    'Microsoft Hazel',
+    'Microsoft Susan',
+    'Microsoft George',
+  ];
+
+  const preferred = accent === 'uk' ? preferredUk : preferredUs;
+
+  // 1. Check priority names with matching target dialect
+  for (const name of preferred) {
+    const match = voices.find(
+      (v) =>
+        v.name.toLowerCase().includes(name.toLowerCase()) &&
+        v.lang.replace('_', '-').toLowerCase().startsWith(targetPrefix)
+    );
+    if (match) return match;
+  }
+
+  // 2. Check for any voice in target dialect containing "Natural", "Neural", "Enhanced", "Online" or "Premium"
+  const neuralMatch = voices.find((v) => {
+    const l = v.lang.replace('_', '-').toLowerCase();
+    const n = v.name.toLowerCase();
+    return (
+      l.startsWith(targetPrefix) &&
+      (n.includes('natural') || n.includes('neural') || n.includes('enhanced') || n.includes('premium') || n.includes('online'))
+    );
+  });
+  if (neuralMatch) return neuralMatch;
+
+  // 3. Any standard voice in target dialect
+  const standardMatch = voices.find((v) =>
+    v.lang.replace('_', '-').toLowerCase().startsWith(targetPrefix)
+  );
+  if (standardMatch) return standardMatch;
+
+  // 4. Any English neural voice regardless of dialect
+  const anyNeuralEnglish = voices.find((v) => {
+    const l = v.lang.replace('_', '-').toLowerCase();
+    const n = v.name.toLowerCase();
+    return (
+      l.startsWith('en') &&
+      (n.includes('natural') || n.includes('neural') || n.includes('enhanced') || n.includes('premium') || n.includes('online'))
+    );
+  });
+  if (anyNeuralEnglish) return anyNeuralEnglish;
+
+  // 5. Fallback dialect (e.g. US if UK requested or vice-versa)
+  const fallbackMatch = voices.find((v) =>
+    v.lang.replace('_', '-').toLowerCase().startsWith(fallbackPrefix)
+  );
+  if (fallbackMatch) return fallbackMatch;
+
+  // 6. Any English voice
+  const anyEnglish = voices.find((v) => v.lang.replace('_', '-').toLowerCase().startsWith('en'));
+  if (anyEnglish) return anyEnglish;
+
+  // 7. System default
+  return voices.find((v) => v.default) || voices[0] || null;
+}
+
+interface OfflineQueueItem {
+  questionId: string;
+  selectedAnswer: number;
+  mode: string;
+  timestamp: number;
+}
+
+function addToOfflineQueue(item: OfflineQueueItem) {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = localStorage.getItem('medicology_offline_sync_queue');
+    const queue: OfflineQueueItem[] = raw ? JSON.parse(raw) : [];
+    queue.push(item);
+    localStorage.setItem('medicology_offline_sync_queue', JSON.stringify(queue));
+  } catch {}
+}
+
+async function flushOfflineSyncQueue(): Promise<number> {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = localStorage.getItem('medicology_offline_sync_queue');
+    if (!raw) return 0;
+    const queue: OfflineQueueItem[] = JSON.parse(raw);
+    if (!Array.isArray(queue) || queue.length === 0) return 0;
+
+    const token = localStorage.getItem('med_token');
+    let syncedCount = 0;
+    const remaining: OfflineQueueItem[] = [];
+
+    for (const item of queue) {
+      try {
+        const res = await fetch('/api/quiz/check-answer', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: token ? `Bearer ${token}` : '',
+          },
+          body: JSON.stringify(item),
+        });
+        if (res.ok) {
+          syncedCount++;
+        } else {
+          remaining.push(item);
+        }
+      } catch {
+        remaining.push(item);
+      }
+    }
+
+    if (remaining.length > 0) {
+      localStorage.setItem('medicology_offline_sync_queue', JSON.stringify(remaining));
+    } else {
+      localStorage.removeItem('medicology_offline_sync_queue');
+    }
+
+    return syncedCount;
+  } catch {
+    return 0;
+  }
+}
+
 export default function QuizSessionPage() {
   const router = useRouter();
   const { language, t } = useLanguage();
@@ -269,6 +518,12 @@ export default function QuizSessionPage() {
   const [showNavigator, setShowNavigator] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [showLabModal, setShowLabModal] = useState(false);
+  const [showCalcModal, setShowCalcModal] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [ttsSettings, setTtsSettings] = useState<MedicalTtsSettings>(DEFAULT_TTS_SETTINGS);
+  const [showVoiceSettings, setShowVoiceSettings] = useState(false);
+  const voiceSettingsRef = useRef<HTMLDivElement | null>(null);
   const [isPacing, setIsPacing] = useState(false);
   const [eliminatedOptions, setEliminatedOptions] = useState<Record<number, Record<number, boolean>>>({});
   const [showAttendingTip, setShowAttendingTip] = useState(false);
@@ -277,12 +532,22 @@ export default function QuizSessionPage() {
   const [slideDirection, setSlideDirection] = useState<'next' | 'prev' | 'none'>('none');
   const [questionSeconds, setQuestionSeconds] = useState(0);
 
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() => {
+    return typeof navigator !== 'undefined' ? !navigator.onLine : false;
+  });
+  const [showSyncSuccess, setShowSyncSuccess] = useState<boolean>(false);
+
   const navButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const explanationRef = useRef<HTMLDivElement | null>(null);
+  const currentCardRef = useRef<HTMLDivElement | null>(null);
+  const nextCardRef = useRef<HTMLDivElement | null>(null);
+  const prevCardRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
-  const [touchDragX, setTouchDragX] = useState(0);
-  const [isTouchDragging, setIsTouchDragging] = useState(false);
+  const isHorizontalSwipe = useRef<boolean | null>(null);
+  const isAnimatingRef = useRef<boolean>(false);
+  const hasDragged = useRef<boolean>(false);
 
   const triggerHaptic = (ms: number = 10) => {
     if (typeof window !== 'undefined' && 'vibrate' in navigator) {
@@ -312,6 +577,175 @@ export default function QuizSessionPage() {
       block: 'nearest',
     });
   }, [currentQuestionIndex]);
+
+  // Load and listen to voices from SpeechSynthesis API
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+
+    const loadVoices = () => {
+      const list = window.speechSynthesis.getVoices();
+      if (list && list.length > 0) {
+        setAvailableVoices(list);
+      }
+    };
+
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.onvoiceschanged = null;
+      }
+    };
+  }, []);
+
+  // Load saved TTS settings from localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('medicology_tts_settings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed.rate === 'number' && (parsed.accent === 'us' || parsed.accent === 'uk')) {
+          setTtsSettings(parsed);
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Close Voice Settings popover on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (voiceSettingsRef.current && !voiceSettingsRef.current.contains(e.target as Node)) {
+        setShowVoiceSettings(false);
+      }
+    };
+    if (showVoiceSettings) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showVoiceSettings]);
+
+  // Online / Offline listener & Auto-sync queue
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleOnline = async () => {
+      setIsOffline(false);
+      const count = await flushOfflineSyncQueue();
+      if (count > 0) {
+        setShowSyncSuccess(true);
+        setTimeout(() => setShowSyncSuccess(false), 4000);
+      }
+    };
+
+    const handleOffline = () => {
+      setIsOffline(true);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    // Initial check on mount
+    if (navigator.onLine) {
+      flushOfflineSyncQueue().then((count) => {
+        if (count > 0) {
+          setShowSyncSuccess(true);
+          setTimeout(() => setShowSyncSuccess(false), 4000);
+        }
+      });
+    }
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Dynamically resolve best neural / natural medical voice
+  const bestVoice = useMemo(() => {
+    return getBestMedicalVoice(availableVoices, ttsSettings.accent);
+  }, [availableVoices, ttsSettings.accent]);
+
+  // Cancel audio reader when switching questions or unmounting
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+  }, [currentQuestionIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const handleToggleAudio = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      alert(language === 'ar' ? 'المتصفح لا يدعم القراءة الصوتية' : 'Speech synthesis not supported in this browser');
+      return;
+    }
+    if (isSpeaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const rawText = currentQuestion?.question_en || currentQuestion?.textEn || activeText || currentQuestion?.text || '';
+    const textToSpeak = expandMedicalTextForSpeech(rawText);
+    if (!textToSpeak) return;
+
+    const utterance = new SpeechSynthesisUtterance(textToSpeak);
+    utterance.rate = ttsSettings.rate;
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+    utterance.lang = ttsSettings.accent === 'uk' ? 'en-GB' : 'en-US';
+
+    const voiceToUse = bestVoice || getBestMedicalVoice(window.speechSynthesis.getVoices(), ttsSettings.accent);
+    if (voiceToUse) {
+      utterance.voice = voiceToUse;
+    }
+
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+    setIsSpeaking(true);
+  };
+
+  const updateTtsSettings = (newSettings: Partial<MedicalTtsSettings>) => {
+    setTtsSettings((prev) => {
+      const updated = { ...prev, ...newSettings };
+      try {
+        localStorage.setItem('medicology_tts_settings', JSON.stringify(updated));
+      } catch {}
+
+      // If audio is actively playing, smoothly restart with updated voice / pacing
+      if (isSpeaking && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const rawText = currentQuestion?.question_en || currentQuestion?.textEn || activeText || currentQuestion?.text || '';
+        const textToSpeak = expandMedicalTextForSpeech(rawText);
+        if (textToSpeak) {
+          const utterance = new SpeechSynthesisUtterance(textToSpeak);
+          utterance.rate = updated.rate;
+          utterance.pitch = 1.0;
+          utterance.volume = 1.0;
+          utterance.lang = updated.accent === 'uk' ? 'en-GB' : 'en-US';
+          const voiceToUse = getBestMedicalVoice(availableVoices, updated.accent);
+          if (voiceToUse) utterance.voice = voiceToUse;
+          utterance.onend = () => setIsSpeaking(false);
+          utterance.onerror = () => setIsSpeaking(false);
+          window.speechSynthesis.speak(utterance);
+        }
+      }
+
+      return updated;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -403,6 +837,48 @@ export default function QuizSessionPage() {
     if (Array.isArray(opts) && opts.length > 0) return opts;
     return currentQuestion.options || [];
   }, [currentQuestion, language]);
+
+  const nextQuestionItem = useMemo(() => {
+    if (!questions || questions.length === 0) return null;
+    if (currentQuestionIndex < totalQuestions - 1) {
+      return questions[currentQuestionIndex + 1];
+    }
+    return null;
+  }, [questions, currentQuestionIndex, totalQuestions]);
+
+  const prevQuestionItem = useMemo(() => {
+    if (!questions || questions.length === 0) return null;
+    if (currentQuestionIndex > 0) {
+      return questions[currentQuestionIndex - 1];
+    }
+    return null;
+  }, [questions, currentQuestionIndex]);
+
+  // Isomorphic layout effect to synchronously clean up DOM transforms before the browser paints (Zero Snap Flicker)
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
+
+  useIsomorphicLayoutEffect(() => {
+    if (currentCardRef.current) {
+      currentCardRef.current.style.transition = 'none';
+      currentCardRef.current.style.transform = 'translate3d(0, 0, 0) rotateZ(0deg)';
+      currentCardRef.current.style.opacity = '1';
+    }
+    if (nextCardRef.current) {
+      nextCardRef.current.style.transition = 'none';
+      nextCardRef.current.style.transform = 'translate3d(28%, 12px, 0) scale(0.94)';
+      nextCardRef.current.style.opacity = '0';
+      nextCardRef.current.style.display = 'none';
+    }
+    if (prevCardRef.current) {
+      prevCardRef.current.style.transition = 'none';
+      prevCardRef.current.style.transform = 'translate3d(-28%, 12px, 0) scale(0.94)';
+      prevCardRef.current.style.opacity = '0';
+      prevCardRef.current.style.display = 'none';
+    }
+    isAnimatingRef.current = false;
+    hasDragged.current = false;
+    setSlideDirection('none');
+  }, [currentQuestionIndex, questions]);
 
   const isEnglishQuestion = useMemo(() => {
     if (language === 'en') return true;
@@ -604,6 +1080,40 @@ export default function QuizSessionPage() {
     setIsPacing(true);
     setTimeout(() => setIsPacing(false), 400);
 
+    // Auto-increment Daily Study Goal & Streak Shield
+    try {
+      recordQuestionForDailyGoal();
+    } catch {}
+
+    // Check if offline
+    const isCurrentlyOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+
+    if (isCurrentlyOffline) {
+      // Local fallback checking
+      addToOfflineQueue({
+        questionId: currentQuestion.id,
+        selectedAnswer: targetAnswer,
+        mode: session.mode,
+        timestamp: Date.now(),
+      });
+
+      const localCorrect = typeof currentQuestion.correctAnswer === 'number' ? currentQuestion.correctAnswer : 0;
+      const isAnswerCorrect = targetAnswer === localCorrect;
+
+      updateQuestionAnswer(currentQuestionIndex, {
+        correctAnswer: localCorrect,
+        isCorrect: isAnswerCorrect,
+      });
+      answerQuestion(currentQuestionIndex, targetAnswer);
+      setShowExplanation(true);
+      recordQuestionAttempt(currentQuestion.id, session.subjectId, isAnswerCorrect);
+
+      setTimeout(() => {
+        explanationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+      return;
+    }
+
     setIsCheckingExplanation(true);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('med_token') : null;
@@ -646,9 +1156,26 @@ export default function QuizSessionPage() {
         explanationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
     } catch (err) {
-      console.error('Failed to submit answer:', err);
+      console.warn('Network issue submitting answer, queued offline:', err);
+      // Offline fallback queue
+      addToOfflineQueue({
+        questionId: currentQuestion.id,
+        selectedAnswer: targetAnswer,
+        mode: session.mode,
+        timestamp: Date.now(),
+      });
+
+      const localCorrect = typeof currentQuestion.correctAnswer === 'number' ? currentQuestion.correctAnswer : 0;
+      const isAnswerCorrect = targetAnswer === localCorrect;
+
+      updateQuestionAnswer(currentQuestionIndex, {
+        correctAnswer: localCorrect,
+        isCorrect: isAnswerCorrect,
+      });
       answerQuestion(currentQuestionIndex, targetAnswer);
       setShowExplanation(true);
+      recordQuestionAttempt(currentQuestion.id, session.subjectId, isAnswerCorrect);
+
       setTimeout(() => {
         explanationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 120);
@@ -747,102 +1274,224 @@ export default function QuizSessionPage() {
     }
   }, [isRevealed, currentQuestionIndex, currentQuestion?.id, currentQuestion?.explanation, currentQuestion?.explanation_en]);
 
-  const handleNavigateToQuestion = (targetIndex: number) => {
-    if (targetIndex === currentQuestionIndex || isPacing) return;
+  const executeQuestionTransition = (direction: 'next' | 'prev', targetIndex?: number) => {
+    if (isAnimatingRef.current) return;
+    isAnimatingRef.current = true;
     setIsPacing(true);
-    setTimeout(() => setIsPacing(false), 240);
-    setSlideDirection(targetIndex > currentQuestionIndex ? 'next' : 'prev');
-    goToQuestion(targetIndex);
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    const isNext = direction === 'next';
+    const targetRef = isNext ? nextCardRef.current : prevCardRef.current;
+    const exitX = isNext ? -108 : 108;
+    const exitRotate = isNext ? -4 : 4;
+
+    if (currentCardRef.current) {
+      currentCardRef.current.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      currentCardRef.current.style.transform = `translate3d(${exitX}%, 0, 0) rotateZ(${exitRotate}deg)`;
+      currentCardRef.current.style.opacity = '1';
+    }
+
+    if (targetRef) {
+      targetRef.style.display = 'block';
+      targetRef.style.opacity = '1';
+      targetRef.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      targetRef.style.transform = 'translate3d(0, 0, 0) scale(1)';
+    }
+
+    setTimeout(() => {
+      if (typeof targetIndex === 'number') {
+        goToQuestion(targetIndex);
+      } else if (isNext) {
+        nextQuestion();
+      } else {
+        previousQuestion();
+      }
+      setIsPacing(false);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 240);
+  };
+
+  const snapBackQuestion = () => {
+    if (currentCardRef.current) {
+      currentCardRef.current.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      currentCardRef.current.style.transform = 'translate3d(0, 0, 0) rotateZ(0deg)';
+      currentCardRef.current.style.opacity = '1';
+    }
+    if (nextCardRef.current) {
+      nextCardRef.current.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      nextCardRef.current.style.transform = 'translate3d(28%, 12px, 0) scale(0.94)';
+    }
+    if (prevCardRef.current) {
+      prevCardRef.current.style.transition = 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)';
+      prevCardRef.current.style.transform = 'translate3d(-28%, 12px, 0) scale(0.94)';
+    }
+    setTimeout(() => {
+      if (nextCardRef.current) {
+        nextCardRef.current.style.display = 'none';
+        nextCardRef.current.style.opacity = '0';
+      }
+      if (prevCardRef.current) {
+        prevCardRef.current.style.display = 'none';
+        prevCardRef.current.style.opacity = '0';
+      }
+      isAnimatingRef.current = false;
+      hasDragged.current = false;
+    }, 240);
+  };
+
+  const handleNavigateToQuestion = (targetIndex: number) => {
+    if (isAnimatingRef.current || isPacing || targetIndex === currentQuestionIndex) return;
+    if (targetIndex > currentQuestionIndex) {
+      executeQuestionTransition('next', targetIndex);
+    } else {
+      executeQuestionTransition('prev', targetIndex);
     }
   };
 
   const handleNextQuestion = () => {
-    if (isPacing) return;
-    setIsPacing(true);
-    setTimeout(() => setIsPacing(false), 240);
-    setSlideDirection('next');
-    nextQuestion();
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (isAnimatingRef.current || isPacing) return;
+    if (currentQuestionIndex < totalQuestions - 1) {
+      executeQuestionTransition('next');
+    } else {
+      handleFinish();
     }
   };
 
   const handlePreviousQuestion = () => {
-    if (isPacing || currentQuestionIndex === 0) return;
-    setIsPacing(true);
-    setTimeout(() => setIsPacing(false), 240);
-    setSlideDirection('prev');
-    previousQuestion();
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    if (isAnimatingRef.current || isPacing || currentQuestionIndex === 0) return;
+    executeQuestionTransition('prev');
   };
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length > 0) {
+  // Native Direction-Locked Touch Handlers (Passive: false cancels vertical scroll during horizontal card swipe)
+  useEffect(() => {
+    const el = currentCardRef.current;
+    if (!el) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (isAnimatingRef.current || e.touches.length === 0) return;
       touchStartX.current = e.touches[0].clientX;
       touchStartY.current = e.touches[0].clientY;
-      setIsTouchDragging(true);
-      setTouchDragX(0);
-    }
-  };
+      isHorizontalSwipe.current = null;
+      hasDragged.current = false;
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || touchStartY.current === null || e.touches.length === 0) return;
-    const deltaX = e.touches[0].clientX - touchStartX.current;
-    const deltaY = e.touches[0].clientY - touchStartY.current;
+      if (currentCardRef.current) currentCardRef.current.style.transition = 'none';
+      if (nextCardRef.current) nextCardRef.current.style.transition = 'none';
+      if (prevCardRef.current) prevCardRef.current.style.transition = 'none';
+    };
 
-    // Only drag horizontally if predominantly horizontal
-    if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 8) {
-      const dampedDragX = Math.max(-160, Math.min(160, deltaX));
-      setTouchDragX(dampedDragX);
-    }
-  };
+    const onTouchMove = (e: TouchEvent) => {
+      if (isAnimatingRef.current || touchStartX.current === null || touchStartY.current === null || e.touches.length === 0) return;
+      const clientX = e.touches[0].clientX;
+      const clientY = e.touches[0].clientY;
+      const dx = clientX - touchStartX.current;
+      const dy = clientY - touchStartY.current;
 
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX.current === null || touchStartY.current === null) {
-      setIsTouchDragging(false);
-      setTouchDragX(0);
-      return;
-    }
-    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
-    const deltaY = e.changedTouches[0].clientY - touchStartY.current;
+      // Detect gesture orientation on first movement beyond threshold
+      if (isHorizontalSwipe.current === null) {
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
+        if (absDx > 6 || absDy > 6) {
+          if (absDx > absDy) {
+            isHorizontalSwipe.current = true;
+          } else {
+            isHorizontalSwipe.current = false;
+          }
+        }
+      }
 
-    setIsTouchDragging(false);
+      // DIRECTION LOCK: If horizontal swipe is detected, cancel native vertical scroll completely
+      if (isHorizontalSwipe.current === true) {
+        if (e.cancelable) {
+          e.preventDefault();
+        }
+        hasDragged.current = true;
 
-    if (Math.abs(deltaX) > 70 && Math.abs(deltaY) < 65) {
-      triggerHaptic(12);
-      const isRtl = language === 'ar';
-      if (deltaX < 0) {
-        // Swipe left
-        if (isRtl) {
-          handlePreviousQuestion();
-        } else {
+        const cardWidth = currentCardRef.current?.offsetWidth || 360;
+        const progress = Math.min(Math.max(Math.abs(dx) / cardWidth, 0), 1);
+
+        // 1:1 real-time finger tracking on the current card (100% solid background, opacity 1 prevents text bleed)
+        if (currentCardRef.current) {
+          currentCardRef.current.style.transform = `translate3d(${dx}px, 0, 0) rotateZ(${dx * 0.025}deg)`;
+          currentCardRef.current.style.opacity = '1';
+        }
+
+        // Incoming card real-time progress tracking
+        if (dx < 0) {
+          // Dragging left -> Next card steps forward from right
+          if (nextCardRef.current) {
+            nextCardRef.current.style.display = 'block';
+            nextCardRef.current.style.opacity = '1';
+            nextCardRef.current.style.transform = `translate3d(${28 * (1 - progress)}%, ${12 * (1 - progress)}px, 0) scale(${0.94 + 0.06 * progress})`;
+          }
+          if (prevCardRef.current) {
+            prevCardRef.current.style.display = 'none';
+            prevCardRef.current.style.opacity = '0';
+          }
+        } else if (dx > 0) {
+          // Dragging right -> Prev card steps forward from left
+          if (prevCardRef.current) {
+            prevCardRef.current.style.display = 'block';
+            prevCardRef.current.style.opacity = '1';
+            prevCardRef.current.style.transform = `translate3d(${-28 * (1 - progress)}%, ${12 * (1 - progress)}px, 0) scale(${0.94 + 0.06 * progress})`;
+          }
+          if (nextCardRef.current) {
+            nextCardRef.current.style.display = 'none';
+            nextCardRef.current.style.opacity = '0';
+          }
+        }
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (isAnimatingRef.current || touchStartX.current === null) return;
+      const startX = touchStartX.current;
+      touchStartX.current = null;
+      touchStartY.current = null;
+
+      if (!isHorizontalSwipe.current) {
+        isHorizontalSwipe.current = null;
+        return;
+      }
+      isHorizontalSwipe.current = null;
+
+      const endX = e.changedTouches[0]?.clientX ?? startX;
+      const dx = endX - startX;
+
+      if (Math.abs(dx) > 55) {
+        triggerHaptic(12);
+        if (dx < -55) {
+          // Dragged left -> Next question
           if (currentQuestionIndex < totalQuestions - 1) {
-            handleNextQuestion();
+            executeQuestionTransition('next');
           } else {
             handleFinish();
+          }
+        } else {
+          // Dragged right -> Prev question
+          if (currentQuestionIndex > 0) {
+            executeQuestionTransition('prev');
+          } else {
+            snapBackQuestion();
           }
         }
       } else {
-        // Swipe right
-        if (isRtl) {
-          if (currentQuestionIndex < totalQuestions - 1) {
-            handleNextQuestion();
-          } else {
-            handleFinish();
-          }
-        } else {
-          handlePreviousQuestion();
-        }
+        snapBackQuestion();
       }
-    }
-    setTouchDragX(0);
-    touchStartX.current = null;
-    touchStartY.current = null;
-  };
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [currentQuestionIndex, totalQuestions, currentQuestion?.id]);
 
   const handleFinish = () => {
     if (!session) return;
@@ -870,39 +1519,104 @@ export default function QuizSessionPage() {
         return;
       }
 
-      // Ignore if modals are open
-      if (showConfirmFinish || showReportModal || showLabModal) {
+      const key = e.key;
+
+      // Escape -> Close any active modal
+      if (key === 'Escape') {
+        if (showShortcutsModal) {
+          e.preventDefault();
+          setShowShortcutsModal(false);
+          return;
+        }
+        if (showLabModal) {
+          e.preventDefault();
+          setShowLabModal(false);
+          return;
+        }
+        if (showCalcModal) {
+          e.preventDefault();
+          setShowCalcModal(false);
+          return;
+        }
+        if (showReportModal) {
+          e.preventDefault();
+          setShowReportModal(false);
+          return;
+        }
+        if (showVoiceSettings) {
+          e.preventDefault();
+          setShowVoiceSettings(false);
+          return;
+        }
+      }
+
+      // ? or / -> Toggle Keyboard Shortcuts Cheat-Sheet Modal
+      if (key === '?' || key === '/') {
+        e.preventDefault();
+        setShowShortcutsModal((prev) => !prev);
         return;
       }
 
-      const key = e.key;
+      // Ignore other shortcuts if modals are open
+      if (showConfirmFinish || showReportModal || showLabModal || showCalcModal || showShortcutsModal) {
+        return;
+      }
 
-      // 1 or a / A -> Option 0
+      // 1 or a / A -> Option 0 (double-tap to confirm)
       if ((key === '1' || key.toLowerCase() === 'a') && activeOptions.length > 0) {
         e.preventDefault();
         if (!isRevealed) {
-          handleSelectDraftOption(0);
+          if (draftAnswer === 0) {
+            handleConfirmAnswer(0);
+          } else {
+            handleSelectDraftOption(0);
+          }
         }
       }
-      // 2 or b / B -> Option 1
+      // 2 or b / B -> Option 1 (double-tap to confirm)
       else if ((key === '2' || key.toLowerCase() === 'b') && activeOptions.length > 1) {
         e.preventDefault();
         if (!isRevealed) {
-          handleSelectDraftOption(1);
+          if (draftAnswer === 1) {
+            handleConfirmAnswer(1);
+          } else {
+            handleSelectDraftOption(1);
+          }
         }
       }
-      // 3 or c / C -> Option 2
-      else if ((key === '3' || key.toLowerCase() === 'c') && activeOptions.length > 2) {
+      // 3 -> Option 2 (double-tap to confirm)
+      else if (key === '3' && activeOptions.length > 2) {
         e.preventDefault();
         if (!isRevealed) {
-          handleSelectDraftOption(2);
+          if (draftAnswer === 2) {
+            handleConfirmAnswer(2);
+          } else {
+            handleSelectDraftOption(2);
+          }
         }
       }
-      // 4 or d / D -> Option 3
+      // 4 or d / D -> Option 3 (double-tap to confirm)
       else if ((key === '4' || key.toLowerCase() === 'd') && activeOptions.length > 3) {
         e.preventDefault();
         if (!isRevealed) {
-          handleSelectDraftOption(3);
+          if (draftAnswer === 3) {
+            handleConfirmAnswer(3);
+          } else {
+            handleSelectDraftOption(3);
+          }
+        }
+      }
+      // c / C -> Option 2 (double-tap to confirm) OR toggle Clinical Calculators (if revealed or Shift+C)
+      else if (key.toLowerCase() === 'c') {
+        e.preventDefault();
+        if (isRevealed || e.shiftKey || e.altKey || activeOptions.length <= 2) {
+          setShowCalcModal((prev) => !prev);
+        } else {
+          if (draftAnswer === 2) {
+            handleConfirmAnswer(2);
+          } else {
+            handleSelectDraftOption(2);
+          }
         }
       }
       // Enter -> Confirm answer if draft selected
@@ -912,16 +1626,30 @@ export default function QuizSessionPage() {
           handleConfirmAnswer();
         }
       }
-      // Space or e / E -> Confirm answer if draft selected; or Toggle explanation if revealed
-      else if (key === ' ' || key.toLowerCase() === 'e') {
+      // Space -> Confirm answer if draft selected; advance to next question if revealed
+      else if (key === ' ') {
         e.preventDefault();
         if (!isRevealed) {
           if (draftAnswer !== null) {
             handleConfirmAnswer();
           }
         } else {
-          handleToggleExplanation();
+          if (currentQuestionIndex < totalQuestions - 1) {
+            handleNextQuestion();
+          } else {
+            handleFinish();
+          }
         }
+      }
+      // l / L -> Toggle Lab Values Modal
+      else if (key.toLowerCase() === 'l') {
+        e.preventDefault();
+        setShowLabModal((prev) => !prev);
+      }
+      // v / V -> Toggle Voice Reader
+      else if (key.toLowerCase() === 'v') {
+        e.preventDefault();
+        handleToggleAudio();
       }
       // f / F -> Flag question
       else if (key.toLowerCase() === 'f') {
@@ -933,12 +1661,10 @@ export default function QuizSessionPage() {
         e.preventDefault();
         setShowAttendingTip((prev) => !prev);
       }
-      // Arrow navigation (direction-aware based on language RTL / LTR)
+      // Arrow navigation
       else if (key === 'ArrowRight') {
         e.preventDefault();
-        if (language === 'ar') {
-          handlePreviousQuestion();
-        } else {
+        if (isRevealed || session.mode === 'exam') {
           if (currentQuestionIndex < totalQuestions - 1) {
             handleNextQuestion();
           } else {
@@ -948,15 +1674,7 @@ export default function QuizSessionPage() {
       }
       else if (key === 'ArrowLeft') {
         e.preventDefault();
-        if (language === 'ar') {
-          if (currentQuestionIndex < totalQuestions - 1) {
-            handleNextQuestion();
-          } else {
-            handleFinish();
-          }
-        } else {
-          handlePreviousQuestion();
-        }
+        handlePreviousQuestion();
       }
     };
 
@@ -971,12 +1689,162 @@ export default function QuizSessionPage() {
     showConfirmFinish,
     showReportModal,
     showLabModal,
+    showCalcModal,
+    showShortcutsModal,
+    showVoiceSettings,
     showAttendingTip,
     activeOptions,
     isPacing,
     isCheckingExplanation,
     language,
+    session?.mode,
   ]);
+
+  // Unified background question card renderer (100% Pixel-for-Pixel Identical to active card)
+  const renderBackgroundCard = (
+    qItem: any,
+    cardRef: React.RefObject<HTMLDivElement>,
+    transform: string
+  ) => {
+    if (!qItem) return null;
+    const rawText = language === 'en'
+      ? (qItem.question_en || qItem.textEn || qItem.text)
+      : (qItem.question_ar || qItem.textAr || qItem.text);
+    const cleanText = cleanQuestionText(rawText || '');
+    const { body, leadIn } = splitQuestionLeadIn(cleanText);
+    const isEnglish = language === 'en' ? true : /^[A-Za-z0-9\s"'(]/.test(cleanText.trim());
+    const letterMap = isEnglish || language !== 'ar'
+      ? ['A', 'B', 'C', 'D', 'E', 'F']
+      : ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+
+    const rawOpts = language === 'en'
+      ? (qItem.options_en || qItem.optionsEn)
+      : (qItem.options_ar || qItem.optionsAr);
+    const options: string[] = (Array.isArray(rawOpts) && rawOpts.length > 0)
+      ? rawOpts
+      : (qItem.options || []);
+
+    return (
+      <div
+        ref={cardRef}
+        className="absolute inset-x-0 top-0 card p-3.5 md:p-6 pointer-events-none border border-slate-200/80 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 rounded-2xl select-none"
+        style={{
+          zIndex: 10,
+          display: 'none',
+          opacity: 0,
+          transform,
+        }}
+        aria-hidden="true"
+      >
+        {/* Header Badges - 100% exact match to active card */}
+        <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-4 items-center">
+          {qItem.reviewStatus === 'approved' ? (
+            <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{language === 'ar' ? 'معتمد طبياً' : 'Medically Approved'}</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+              <Clock className="w-3.5 h-3.5" />
+              <span>{language === 'ar' ? 'قيد المراجعة الطبية' : 'In Medical Review'}</span>
+            </span>
+          )}
+          <span
+            title="صعوبة تقديرية أولية، تتم معايرتها تدريجياً عبر نسب إجابات الطلاب الحقيقية"
+            className={`text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-medium ${getDifficultyColor(qItem.difficulty)}`}
+          >
+            {getDifficultyLabel(qItem.difficulty, language, qItem.difficultySource || 'heuristic')}
+          </span>
+          <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400">
+            {getQuestionTypeLabel(qItem.type, language)}
+          </span>
+          <div className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-mono font-semibold flex items-center gap-1 border border-slate-200/80 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+            <Clock className="w-3.5 h-3.5 text-slate-400" />
+            <span>00:00</span>
+          </div>
+        </div>
+
+        {/* Full Question Text (Vignette Body + Bold Lead-in Stem) - 100% Uncut */}
+        <div
+          dir={isEnglish ? 'ltr' : 'rtl'}
+          className={`mb-6 ${isEnglish ? 'text-left font-sans' : 'text-right'}`}
+        >
+          {/* Patient Story / Vignette Body */}
+          <div className="text-sm leading-[1.75] md:text-lg font-normal text-slate-900 dark:text-slate-100">
+            {renderVignetteWithHighlights(
+              body,
+              userHighlights[qItem.id] || [],
+              false,
+              () => {},
+              language
+            )}
+          </div>
+
+          {/* Bold Question Stem Lead-in */}
+          {leadIn && (
+            <div className="mt-3 pt-2.5 md:mt-3.5 md:pt-3 border-t border-slate-200/80 dark:border-slate-800 font-extrabold text-slate-900 dark:text-white text-sm sm:text-base md:text-lg lg:text-xl leading-relaxed">
+              {renderVignetteWithHighlights(
+                leadIn,
+                userHighlights[qItem.id] || [],
+                false,
+                () => {},
+                language
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Clinical Media & Diagnostic Findings Viewer Preview */}
+        <ClinicalMediaViewer
+          question={qItem}
+          isRevealed={false}
+          language={language}
+        />
+
+        {/* Full Options - Exact Match to front card options */}
+        <div className="space-y-3">
+          {options.map((option, idx) => (
+            <div
+              key={idx}
+              dir={isEnglish ? 'ltr' : 'rtl'}
+              className="option-btn p-2.5 md:p-4 relative overflow-hidden flex items-center justify-between gap-2.5 md:gap-3 cursor-default select-none shadow-[0_4px_0_0_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_0_rgba(0,0,0,0.35)]"
+            >
+              <div className="flex items-center gap-2.5 md:gap-3.5 flex-1 min-w-0 z-10">
+                <span className="w-6 h-6 text-xs md:w-8 md:h-8 md:text-sm rounded-full flex items-center justify-center font-bold flex-shrink-0 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+                  {letterMap[idx]}
+                </span>
+                <span className={cn('flex-1 leading-relaxed text-xs sm:text-sm md:text-base font-normal', isEnglish ? 'text-left' : 'text-right')}>
+                  {option}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0 z-10" dir={isEnglish ? 'ltr' : 'rtl'}>
+                <div className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 opacity-70 bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                  <EyeOff className="w-3.5 h-3.5" />
+                  <span className="text-[11px] whitespace-nowrap hidden md:inline">
+                    {language === 'ar' ? 'شطب' : 'Strike'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Submit Answer & Explanation Button Bar */}
+        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="w-full md:w-auto flex items-center gap-3">
+            <div className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-3 md:py-2.5 rounded-xl font-bold text-sm bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 opacity-60">
+              <span>{language === 'ar' ? 'اختر إجابة أولاً للتحقق' : 'Select an answer to submit'}</span>
+            </div>
+          </div>
+          <span className="text-xs text-slate-500 dark:text-slate-400 font-medium hidden md:inline">
+            {language === 'ar'
+              ? '🖱️ اضغط مرتين (Double-Click) على الخيار لتأكيده فوراً | كليك يمين أو [شطب] لاستبعاده'
+              : '🖱️ Double-click an option to confirm immediately | Right-click or [Cross-out] to eliminate'}
+          </span>
+        </div>
+      </div>
+    );
+  };
 
   if (!isSessionLoaded || !session || !currentQuestion) {
     return (
@@ -1021,6 +1889,22 @@ export default function QuizSessionPage() {
                   </span>
                 </div>
               )}
+
+              {/* Offline Resilience & Auto-Sync Badges */}
+              {isOffline ? (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-700 dark:text-amber-300 text-[10px] sm:text-xs font-bold animate-pulse">
+                  <WifiOff className="w-3 h-3 text-amber-600" />
+                  <span className="hidden sm:inline">
+                    {language === 'ar' ? 'وضع عدم الاتصال — إجاباتك محفوظة' : 'Offline Mode — Saved Locally'}
+                  </span>
+                  <span className="sm:hidden">{language === 'ar' ? 'أوفلاين' : 'Offline'}</span>
+                </div>
+              ) : showSyncSuccess ? (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-700 dark:text-emerald-300 text-[10px] sm:text-xs font-bold animate-fade-in">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                  <span>{language === 'ar' ? 'تمت المزامنة سحابياً' : 'Synced to Cloud'}</span>
+                </div>
+              ) : null}
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2">
               {/* USMLE Prometric Interactive Highlighter Tool (Desktop Only) */}
@@ -1035,7 +1919,7 @@ export default function QuizSessionPage() {
                 )}
                 title={language === 'ar' ? 'أداة تظليل النص بالماوس (USMLE Prometric Highlighter)' : 'Highlighter Tool (USMLE Prometric)'}
               >
-                <span className="text-sm">🖍️</span>
+                <Highlighter className="w-3.5 h-3.5" />
                 <span>
                   {language === 'ar' ? 'قلم التظليل' : 'Highlighter'}
                 </span>
@@ -1046,10 +1930,11 @@ export default function QuizSessionPage() {
                 <button
                   type="button"
                   onClick={handleClearHighlights}
-                  className="hidden md:inline-flex px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 border border-slate-200 dark:border-slate-700 transition-colors"
+                  className="hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 border border-slate-200 dark:border-slate-700 transition-colors"
                   title={language === 'ar' ? 'مسح تظليلات هذا السؤال' : 'Clear highlights'}
                 >
-                  <span>🧹 {language === 'ar' ? 'مسح' : 'Clear'}</span>
+                  <Eraser className="w-3.5 h-3.5" />
+                  <span>{language === 'ar' ? 'مسح' : 'Clear'}</span>
                 </button>
               )}
 
@@ -1063,27 +1948,200 @@ export default function QuizSessionPage() {
                     ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 ring-2 ring-amber-400/40'
                     : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 border-amber-200 dark:border-amber-800'
                 )}
-                title="تلميح سريري وتظليل العلامات الدالة (اختصار H)"
+                title={language === 'ar' ? 'تلميح سريري وتظليل العلامات الدالة (اختصار H)' : 'Attending Tip & Clues (Hotkey H)'}
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <Lightbulb className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span className="hidden sm:inline">
                   {showAttendingTip
                     ? (language === 'ar' ? 'إخفاء التلميح' : 'Hide Tip')
-                    : (language === 'ar' ? '🔍 تلميح سريري' : '🔍 Attending Tip')}
+                    : (language === 'ar' ? 'تلميح سريري' : 'Attending Tip')}
                 </span>
-                <span className="text-[10px] bg-amber-200/80 dark:bg-amber-800/80 text-amber-900 dark:text-amber-200 px-1 rounded font-mono hidden md:inline">
+                <kbd className="text-[10px] bg-amber-200/80 dark:bg-amber-800/80 text-amber-900 dark:text-amber-200 px-1 rounded font-mono hidden md:inline">
                   H
-                </span>
+                </kbd>
               </button>
+
+              {/* Smart Audio Case Reader & Voice Settings Group */}
+              <div className="relative inline-flex items-center shrink-0">
+                <button
+                  type="button"
+                  onClick={handleToggleAudio}
+                  className={cn(
+                    'flex items-center gap-1 sm:gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-l-lg rtl:rounded-l-none rtl:rounded-r-lg text-xs font-bold transition-all border shrink-0 cursor-pointer shadow-xs border-r-0 rtl:border-r rtl:border-l-0',
+                    isSpeaking
+                      ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700 ring-2 ring-rose-400/50 animate-pulse'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 border-emerald-200 dark:border-emerald-800'
+                  )}
+                  title={language === 'ar' ? 'استمع لنص الحالة السريرية بصوت طبيعي' : 'Listen to Clinical Case (Natural Voice)'}
+                >
+                  {isSpeaking ? (
+                    <>
+                      <Square className="w-3.5 h-3.5 fill-current text-rose-600 dark:text-rose-400" />
+                      <span>{language === 'ar' ? 'إيقاف' : 'Stop'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span className="hidden sm:inline">{language === 'ar' ? 'استمع للحالة' : 'Listen'}</span>
+                    </>
+                  )}
+                </button>
+
+                {/* Voice Settings Popover Trigger */}
+                <button
+                  type="button"
+                  onClick={() => setShowVoiceSettings((prev) => !prev)}
+                  className={cn(
+                    'p-1.5 sm:px-2 sm:py-1.5 rounded-r-lg rtl:rounded-r-none rtl:rounded-l-lg text-xs font-bold transition-all border shrink-0 cursor-pointer shadow-xs',
+                    showVoiceSettings
+                      ? 'bg-emerald-200 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-100 border-emerald-300 dark:border-emerald-700'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 border-emerald-200 dark:border-emerald-800'
+                  )}
+                  title={language === 'ar' ? 'إعدادات الصوت والسرعة واللهجة' : 'Voice, Speed & Accent Settings'}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                </button>
+
+                {/* Voice Settings Popover */}
+                {showVoiceSettings && (
+                  <div
+                    ref={voiceSettingsRef}
+                    className="absolute top-full mt-2 left-0 sm:left-auto sm:right-0 z-50 w-72 p-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl animate-sleek-in text-xs space-y-3"
+                    dir={language === 'ar' ? 'rtl' : 'ltr'}
+                  >
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+                        <SlidersHorizontal className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        <span>{language === 'ar' ? 'إعدادات الصوت السريري' : 'Medical Voice Settings'}</span>
+                      </div>
+                      <span
+                        className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 truncate max-w-[120px]"
+                        title={bestVoice?.name || 'Natural Engine'}
+                      >
+                        {bestVoice
+                          ? bestVoice.name.replace(/Microsoft|Google|Online|\(Natural\)|\(United States\)|\(United Kingdom\)/gi, '').trim() || 'Natural Voice'
+                          : 'Natural Voice'}
+                      </span>
+                    </div>
+
+                    {/* Reading Speed */}
+                    <div>
+                      <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">
+                        {language === 'ar' ? 'سرعة القراءة السريرية:' : 'Reading Speed:'}
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[
+                          { val: 0.8, label: '0.8x' },
+                          { val: 0.9, label: '0.9x' },
+                          { val: 1.0, label: '1.0x' },
+                          { val: 1.2, label: '1.2x' },
+                        ].map((spd) => (
+                          <button
+                            key={spd.val}
+                            type="button"
+                            onClick={() => updateTtsSettings({ rate: spd.val })}
+                            className={cn(
+                              'py-1.5 px-2 rounded-lg font-bold text-xs transition-all flex items-center justify-center gap-1 cursor-pointer',
+                              ttsSettings.rate === spd.val
+                                ? 'bg-emerald-600 text-white shadow-xs'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                            )}
+                          >
+                            <span>{spd.label}</span>
+                            {spd.val === 0.9 && <span className="text-[9px] opacity-80">★</span>}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        {ttsSettings.rate === 0.9
+                          ? (language === 'ar' ? '★ 0.9x السرعة المتزنة الموصى بها لاستيعاب الحالات' : '★ 0.9x Recommended balanced medical pace')
+                          : ttsSettings.rate === 0.8
+                          ? (language === 'ar' ? 'سرعة هادئة للاستيعاب الدقيق' : 'Slow pacing for detailed comprehension')
+                          : ttsSettings.rate === 1.2
+                          ? (language === 'ar' ? 'سرعة عالية للمراجعة السريعة' : 'Fast pacing for quick review')
+                          : (language === 'ar' ? 'سرعة طبيعية عادية' : 'Normal 1.0x pace')}
+                      </p>
+                    </div>
+
+                    {/* Accent Selector */}
+                    <div>
+                      <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">
+                        {language === 'ar' ? 'اللكنة الإنجليزية:' : 'Accent & Dialect:'}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => updateTtsSettings({ accent: 'us' })}
+                          className={cn(
+                            'p-2 rounded-xl font-bold text-xs transition-all flex items-center justify-between gap-1.5 border cursor-pointer',
+                            ttsSettings.accent === 'us'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border-emerald-400 dark:border-emerald-700 ring-1 ring-emerald-400'
+                              : 'bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                          )}
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <span>🇺🇸</span>
+                            <span>{language === 'ar' ? 'أمريكية (US)' : 'US Accent'}</span>
+                          </span>
+                          {ttsSettings.accent === 'us' && <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => updateTtsSettings({ accent: 'uk' })}
+                          className={cn(
+                            'p-2 rounded-xl font-bold text-xs transition-all flex items-center justify-between gap-1.5 border cursor-pointer',
+                            ttsSettings.accent === 'uk'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border-emerald-400 dark:border-emerald-700 ring-1 ring-emerald-400'
+                              : 'bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                          )}
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <span>🇬🇧</span>
+                            <span>{language === 'ar' ? 'بريطانية (UK)' : 'UK Accent'}</span>
+                          </span>
+                          {ttsSettings.accent === 'uk' && <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* Lab Values Reference Modal Trigger */}
               <button
+                type="button"
                 onClick={() => setShowLabModal(true)}
-                className="flex items-center gap-1 sm:gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/40 text-xs font-bold transition-all border border-teal-200 dark:border-teal-800 shrink-0"
-                title="القيم المعملية المرجعية (Lab Values)"
+                className="flex items-center gap-1 sm:gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/40 text-xs font-bold transition-all border border-teal-200 dark:border-teal-800 shrink-0 cursor-pointer"
+                title={language === 'ar' ? 'القيم المعملية المرجعية (Lab Values)' : 'Reference Lab Values'}
               >
                 <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-teal-400" />
-                <span className="hidden sm:inline">القيم المعملية</span>
+                <span className="hidden sm:inline">{language === 'ar' ? 'القيم المعملية' : 'Lab Values'}</span>
+              </button>
+
+              {/* Clinical Calculators Modal Trigger */}
+              <button
+                type="button"
+                onClick={() => setShowCalcModal(true)}
+                className="flex items-center gap-1 sm:gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-xs font-bold transition-all border border-indigo-200 dark:border-indigo-800 shrink-0 cursor-pointer"
+                title={language === 'ar' ? 'حاسبة إكلينيكية (Clinical Calculators)' : 'Clinical Calculators'}
+              >
+                <Calculator className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 dark:text-indigo-400" />
+                <span className="hidden sm:inline">{language === 'ar' ? 'حاسبة إكلينيكية' : 'Clinical Calc'}</span>
+              </button>
+
+              {/* Power-User Keyboard Shortcuts HUD Button */}
+              <button
+                type="button"
+                onClick={() => setShowShortcutsModal(true)}
+                className="flex items-center gap-1 sm:gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold transition-all border border-slate-200 dark:border-slate-700 shrink-0 cursor-pointer shadow-xs"
+                title={language === 'ar' ? 'اختصارات الكيبورد السريعة (اختصار ?)' : 'Keyboard Shortcuts HUD (Hotkey ?)'}
+              >
+                <Keyboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-teal-400" />
+                <span className="hidden sm:inline">{language === 'ar' ? 'الاختصارات' : 'Keys'}</span>
+                <kbd className="text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200 px-1 rounded font-mono hidden md:inline">
+                  ?
+                </kbd>
               </button>
 
               {session.mode === 'exam' && (
@@ -1175,46 +2233,34 @@ export default function QuizSessionPage() {
         </div>
       </div>
 
-      {/* Question Area (3D Perspective Viewport) */}
-      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6" style={{ perspective: '1200px' }}>
-        <div
-          key={currentQuestion.id}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={() => {
-            setIsTouchDragging(false);
-            setTouchDragX(0);
-            touchStartX.current = null;
-          }}
-          style={{
-            transformStyle: 'preserve-3d',
-            transform: isTouchDragging
-              ? `perspective(1000px) translate3d(${touchDragX}px, 0, 0) rotateY(${(touchDragX * 0.06).toFixed(2)}deg) rotateZ(${(touchDragX * 0.02).toFixed(2)}deg)`
-              : undefined,
-            transition: isTouchDragging ? 'none' : 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
-            willChange: isTouchDragging ? 'transform' : undefined,
-          }}
-          className={cn(
-            'card p-4 sm:p-6 mb-4 transition-all',
-            !isTouchDragging && slideDirection === 'next'
-              ? 'animate-question-next'
-              : !isTouchDragging && slideDirection === 'prev'
-                ? 'animate-question-prev'
-                : !isTouchDragging
-                  ? 'animate-sleek-question'
-                  : ''
-          )}
-        >
+      {/* Question Area (Dual-Card Stacked Deck Architecture) */}
+      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6 relative">
+        {/* 1:1 Interactive Finger-Tracked Question Carousel Stack (Solid 100% Background, Zero Bleed) */}
+        <div className="relative mb-4 overflow-x-clip">
+          {/* Incoming Next Question Card Stacked in Background (100% Pixel-for-Pixel Identical) */}
+          {nextQuestionItem && renderBackgroundCard(nextQuestionItem, nextCardRef, 'translate3d(28%, 12px, 0) scale(0.94)')}
+
+          {/* Incoming Previous Question Card Stacked in Background (100% Pixel-for-Pixel Identical) */}
+          {prevQuestionItem && renderBackgroundCard(prevQuestionItem, prevCardRef, 'translate3d(-28%, 12px, 0) scale(0.94)')}
+
+          {/* Active Front Question Card (1:1 Finger Tracked, Solid 100% Background, Zero Bleed) */}
+          <div
+            ref={currentCardRef}
+            key={currentQuestion.id}
+            className="relative card p-3.5 md:p-6 z-20 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xl rounded-2xl transition-[box-shadow,border-color]"
+            style={{ touchAction: 'pan-y' }}
+          >
           {/* Badges */}
           <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-4 items-center">
             {currentQuestion.reviewStatus === 'approved' ? (
-              <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
-                {language === 'ar' ? '✅ معتمد طبياً' : '✅ Medically Approved'}
+              <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>{language === 'ar' ? 'معتمد طبياً' : 'Medically Approved'}</span>
               </span>
             ) : (
-              <span className="text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                {language === 'ar' ? '⏳ قيد المراجعة الطبية' : '⏳ In Medical Review'}
+              <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                <Clock className="w-3.5 h-3.5" />
+                <span>{language === 'ar' ? 'قيد المراجعة الطبية' : 'In Medical Review'}</span>
               </span>
             )}
             <span
@@ -1242,7 +2288,7 @@ export default function QuizSessionPage() {
             >
               <Clock className="w-3.5 h-3.5 text-slate-400" />
               <span>
-                ⏱️ {Math.floor(questionSeconds / 60).toString().padStart(2, '0')}:{(questionSeconds % 60).toString().padStart(2, '0')}
+                {Math.floor(questionSeconds / 60).toString().padStart(2, '0')}:{(questionSeconds % 60).toString().padStart(2, '0')}
               </span>
               {questionSeconds > 90 && (
                 <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400">
@@ -1264,7 +2310,7 @@ export default function QuizSessionPage() {
                 }`}
               >
                 {/* Patient Story / Vignette Body */}
-                <div className="text-[15px] leading-[1.75] sm:text-base md:text-[17px] font-normal text-slate-900 dark:text-slate-100">
+                <div className="text-sm leading-[1.75] md:text-lg font-normal text-slate-900 dark:text-slate-100">
                   {renderVignetteWithHighlights(
                     body,
                     userHighlights[currentQuestion?.id] || [],
@@ -1276,7 +2322,7 @@ export default function QuizSessionPage() {
 
                 {/* Bold Question Stem Lead-in */}
                 {leadIn && (
-                  <div className="mt-3.5 pt-3 border-t border-slate-200/80 dark:border-slate-800 font-extrabold text-slate-900 dark:text-white text-[15px] sm:text-base md:text-lg lg:text-xl leading-relaxed">
+                  <div className="mt-3 pt-2.5 md:mt-3.5 md:pt-3 border-t border-slate-200/80 dark:border-slate-800 font-extrabold text-slate-900 dark:text-white text-sm sm:text-base md:text-lg lg:text-xl leading-relaxed">
                     {renderVignetteWithHighlights(
                       leadIn,
                       userHighlights[currentQuestion?.id] || [],
@@ -1297,38 +2343,34 @@ export default function QuizSessionPage() {
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-amber-600 dark:text-amber-400 animate-pulse flex-shrink-0" />
                   <h4 className="font-bold text-sm text-amber-900 dark:text-amber-200">
-                    {language === 'ar' ? '🔍 تلميح سريري (Attending Tip - AMBOSS Style)' : '🔍 Attending Clinical Tip (AMBOSS Style)'}
+                    {language === 'ar' ? 'تلميح سريري (Attending Tip - AMBOSS Style)' : 'Attending Clinical Tip (AMBOSS Style)'}
                   </h4>
                 </div>
                 <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200 font-bold">
-                  {language === 'ar' ? '🟡 تم تظليل العلامات الدالة' : '🟡 Key Clues Highlighted'}
+                  {language === 'ar' ? 'تم تظليل العلامات الدالة' : 'Key Clues Highlighted'}
                 </span>
               </div>
               <p className="text-xs md:text-sm leading-relaxed text-amber-900/90 dark:text-amber-200/90 font-medium">
                 {currentQuestion.mnemonic ? (
                   <>
-                    <span className="font-bold">{language === 'ar' ? '💡 قاعدة التذكر:' : '💡 Key Mnemonic:'} </span>
+                    <span className="font-bold">{language === 'ar' ? 'قاعدة التذكر:' : 'Key Mnemonic:'} </span>
                     <span className="bg-amber-200/60 dark:bg-amber-900/60 px-1.5 py-0.5 rounded font-mono font-bold mr-1">{currentQuestion.mnemonic}</span>
                     {' — '}
                   </>
                 ) : null}
                 {language === 'ar'
-                  ? 'انتبه إلى الأرقام والعلامات الحيوية المظللة باللون الأصفر 🟡 في نص السؤال؛ ركز على التسلسل الزمني للأعراض واستبعد الخيارات التي لا تتوافق مع التطور الحاد للحالة قبل اتخاذ القرار.'
-                  : 'Notice the highlighted yellow vital signs and clues in the vignette. Prioritize physiological cause-and-effect over isolated symptoms.'}
+                  ? 'انتبه إلى الأرقام والعلامات الحيوية المظللة في نص السؤال؛ ركز على التسلسل الزمني للأعراض واستبعد الخيارات التي لا تتوافق مع التطور الحاد للحالة قبل اتخاذ القرار.'
+                  : 'Notice the highlighted vital signs and clues in the vignette. Prioritize physiological cause-and-effect over isolated symptoms.'}
               </p>
             </div>
           )}
 
-          {/* Medical Image with Lightbox Zoom */}
-          {currentQuestion.imageUrl && (
-            <div className="mb-6">
-              <ImageLightbox
-                src={currentQuestion.imageUrl}
-                alt={language === 'ar' ? 'صورة الفحص الطبي / الشريحة' : 'Clinical Media / Histology'}
-                caption={language === 'ar' ? 'اضغط لتكبير الصورة وفحص التفاصيل المجهرية والأشعة' : 'Click to inspect microscopy/radiology detail'}
-              />
-            </div>
-          )}
+          {/* Clinical Media & Diagnostic Findings Viewer (ECG, CXR, Histology & Images) */}
+          <ClinicalMediaViewer
+            question={currentQuestion}
+            isRevealed={isRevealed}
+            language={language}
+          />
 
           {/* Options with Strikethrough, Peer Percentages (UWorld-Style) & Direction Support */}
           <div className="space-y-3">
@@ -1374,7 +2416,7 @@ export default function QuizSessionPage() {
                   }}
                   className={cn(
                     getOptionClass(idx),
-                    'relative overflow-hidden flex items-center justify-between gap-3 cursor-pointer select-none transition-all duration-150',
+                    'p-2.5 md:p-4 relative overflow-hidden flex items-center justify-between gap-2.5 md:gap-3 cursor-pointer select-none transition-all duration-150',
                     'shadow-[0_4px_0_0_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_0_rgba(0,0,0,0.35)] active:translate-y-[2px] active:shadow-none',
                     draftAnswer === idx && !isRevealed && 'shadow-sm',
                     isEliminated && 'opacity-50 grayscale bg-slate-100/60 dark:bg-slate-800/40 border-dashed',
@@ -1383,10 +2425,10 @@ export default function QuizSessionPage() {
                   )}
                 >
                   {/* Option Badge + Option Text */}
-                  <div className="flex items-center gap-3.5 flex-1 min-w-0 z-10">
+                  <div className="flex items-center gap-2.5 md:gap-3.5 flex-1 min-w-0 z-10">
                     <span
                       className={cn(
-                        'w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 transition-colors',
+                        'w-6 h-6 text-xs md:w-8 md:h-8 md:text-sm rounded-full flex items-center justify-center font-bold flex-shrink-0 transition-colors',
                         isRevealed
                           ? idx === actualCorrectIndex
                             ? 'bg-green-500 text-white shadow-sm shadow-green-500/30 ring-2 ring-green-400 ring-offset-1'
@@ -1403,7 +2445,7 @@ export default function QuizSessionPage() {
 
                     <span
                       className={cn(
-                        'flex-1 leading-relaxed text-sm md:text-base transition-all',
+                        'flex-1 leading-relaxed text-xs sm:text-sm md:text-base transition-all',
                         isEnglishQuestion ? 'text-left' : 'text-right',
                         isEliminated
                           ? 'line-through opacity-40 text-slate-500 dark:text-slate-400 decoration-2 decoration-red-500/80 font-normal'
@@ -1449,7 +2491,7 @@ export default function QuizSessionPage() {
                           : 'opacity-70 hover:opacity-100 bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/40 dark:hover:text-red-400'
                       )}
                     >
-                      <Strikethrough className="w-4 h-4" />
+                      <EyeOff className="w-3.5 h-3.5" />
                       <span className="text-[11px] whitespace-nowrap hidden md:inline">
                         {isEliminated
                           ? (language === 'ar' ? 'ملغي' : 'Struck')
@@ -1466,7 +2508,7 @@ export default function QuizSessionPage() {
           {isRevealed && currentQuestion && (
             <div className="flex items-center justify-between text-xs font-semibold px-3.5 py-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 mt-4">
               <div className="flex items-center gap-2">
-                <span className="text-base">🎯</span>
+                <Target className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>
                   {language === 'ar' ? 'مستوى الصعوبة:' : 'Difficulty:'}{' '}
                   <span className={`font-bold px-2 py-0.5 rounded-md text-[11px] ${getDifficultyColor(currentQuestion.difficulty)}`}>
@@ -1507,7 +2549,7 @@ export default function QuizSessionPage() {
                     ) : (
                       <>
                         <CheckCircle2 className="w-4 h-4 text-emerald-100" />
-                        <span>{language === 'ar' ? '✅ تأكيد الإجابة وعرض الشرح (Submit Answer)' : '✅ Submit Answer & View Explanation'}</span>
+                        <span>{language === 'ar' ? 'تأكيد الإجابة وعرض الشرح (Submit Answer)' : 'Submit Answer & View Explanation'}</span>
                         <span className="text-[10px] bg-emerald-700/90 text-emerald-100 px-1.5 py-0.5 rounded font-mono font-bold hidden md:inline">
                           Enter ↵
                         </span>
@@ -1544,6 +2586,7 @@ export default function QuizSessionPage() {
             </span>
           </div>
         </div>
+      </div>
 
         {/* Keyboard shortcuts helper bar (Desktop) */}
         <div className="hidden md:flex items-center justify-between py-2 px-4 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs border border-slate-200/60 dark:border-slate-700/50 mb-4 select-none">
@@ -1776,8 +2819,17 @@ export default function QuizSessionPage() {
             disabled={currentQuestionIndex === 0}
             className="btn-ghost flex items-center gap-1 disabled:opacity-30 active:scale-[0.97] transition-all duration-200"
           >
-            <ChevronRight className="w-5 h-5" />
-            {language === 'ar' ? 'السابق' : 'Previous'}
+            {language === 'ar' ? (
+              <>
+                <ChevronRight className="w-5 h-5" />
+                <span>السابق</span>
+              </>
+            ) : (
+              <>
+                <ChevronLeft className="w-5 h-5" />
+                <span>Previous</span>
+              </>
+            )}
           </button>
 
           <div className="text-sm text-slate-500 hidden sm:block">
@@ -1791,8 +2843,17 @@ export default function QuizSessionPage() {
                 disabled={isPacing}
                 className="btn-primary flex items-center gap-1 py-2.5 px-5 disabled:opacity-50 active:scale-[0.97] transition-all duration-200"
               >
-                {language === 'ar' ? 'السؤال التالي' : 'Next Question'}
-                <ChevronLeft className="w-5 h-5" />
+                {language === 'ar' ? (
+                  <>
+                    <span>السؤال التالي</span>
+                    <ChevronLeft className="w-5 h-5" />
+                  </>
+                ) : (
+                  <>
+                    <span>Next Question</span>
+                    <ChevronRight className="w-5 h-5" />
+                  </>
+                )}
               </button>
             ) : (
               <button onClick={handleFinish} className="btn-primary py-2.5 px-5 bg-green-600 hover:bg-green-700 active:scale-[0.97] transition-all duration-200">
@@ -1806,10 +2867,17 @@ export default function QuizSessionPage() {
               className="btn-primary flex items-center gap-1 py-2.5 px-5 disabled:opacity-50 active:scale-[0.97] transition-all duration-200"
             >
               {currentQuestionIndex < totalQuestions - 1 ? (
-                <>
-                  {language === 'ar' ? 'التالي' : 'Next'}
-                  <ChevronLeft className="w-5 h-5" />
-                </>
+                language === 'ar' ? (
+                  <>
+                    <span>التالي</span>
+                    <ChevronLeft className="w-5 h-5" />
+                  </>
+                ) : (
+                  <>
+                    <span>Next</span>
+                    <ChevronRight className="w-5 h-5" />
+                  </>
+                )
               ) : (
                 language === 'ar' ? 'إنهاء الامتحان' : 'Submit Exam'
               )}
@@ -1860,6 +2928,19 @@ export default function QuizSessionPage() {
       <LabValuesModal
         isOpen={showLabModal}
         onClose={() => setShowLabModal(false)}
+      />
+
+      {/* Clinical Calculators Modal */}
+      <ClinicalCalculatorsModal
+        isOpen={showCalcModal}
+        onClose={() => setShowCalcModal(false)}
+      />
+
+      {/* Power-User Keyboard Shortcuts HUD Modal */}
+      <KeyboardShortcutsModal
+        isOpen={showShortcutsModal}
+        onClose={() => setShowShortcutsModal(false)}
+        language={language}
       />
 
       {/* Flashcard Saved Toast Notification */}

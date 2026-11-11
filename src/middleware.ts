@@ -47,16 +47,16 @@ export async function middleware(request: NextRequest) {
   const cspDirectives = [
     `default-src 'self'`,
     `script-src ${scriptDirectives}`,
-    `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
+    `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com`,
     `img-src 'self' data: blob: https://i.ytimg.com https://lh3.googleusercontent.com https://*.supabase.co`,
-    `font-src 'self' data: https://fonts.gstatic.com`,
+    `font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `frame-ancestors 'none'`,
     `form-action 'self'`,
     `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accept.paymob.com https://*.paymob.com https://*.supabase.co`,
     `media-src 'self' blob: https://www.youtube-nocookie.com https://*.supabase.co`,
-    `connect-src 'self' https://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io https://sentry.io https://www.youtube.com https://www.youtube-nocookie.com https://accept.paymob.com https://*.paymob.com`,
+    `connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io https://sentry.io https://www.youtube.com https://www.youtube-nocookie.com https://accept.paymob.com https://*.paymob.com`,
   ];
 
   const contentSecurityPolicyHeaderValue = cspDirectives.join('; ');

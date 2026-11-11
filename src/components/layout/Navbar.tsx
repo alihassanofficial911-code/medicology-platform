@@ -13,6 +13,7 @@ import {
   Home,
   BookOpen,
   BarChart3,
+  Trophy,
   AlertCircle,
   Globe,
   CreditCard,
@@ -30,6 +31,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import GlobalSearchModal from './GlobalSearchModal';
 import InstallAppPrompt from './InstallAppPrompt';
+import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -72,7 +74,7 @@ export default function Navbar() {
   const primaryNavLinks = [
     { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
     { label: language === 'ar' ? 'المواد' : 'Subjects', href: '/subjects', icon: BookOpen },
-    { label: language === 'ar' ? 'المتصدرون 🏆' : 'Leaderboard 🏆', href: '/stats', icon: BarChart3 },
+    { label: language === 'ar' ? 'المتصدرون' : 'Leaderboard', href: '/leaderboard', icon: Trophy },
     { label: language === 'ar' ? 'البطاقات' : 'Flashcards', href: '/flashcards', icon: Brain },
     { label: language === 'ar' ? 'الاشتراكات' : 'Pricing', href: '/pricing', icon: CreditCard },
   ];
@@ -82,7 +84,7 @@ export default function Navbar() {
     ? [
         { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
         { label: language === 'ar' ? 'المواد الدراسية' : 'Subjects', href: '/subjects', icon: BookOpen },
-        { label: language === 'ar' ? 'لوحة المتصدرين 🏆' : 'Leaderboard 🏆', href: '/stats', icon: BarChart3 },
+        { label: language === 'ar' ? 'لوحة المتصدرين' : 'Leaderboard', href: '/leaderboard', icon: Trophy },
         { label: language === 'ar' ? 'البطاقات الذكية' : 'Flashcards', href: '/flashcards', icon: Brain },
         { label: language === 'ar' ? 'الاشتراكات والأسعار' : 'Pricing', href: '/pricing', icon: CreditCard },
         { label: language === 'ar' ? 'إحصائيات التقدم' : 'Analytics & Stats', href: '/stats', icon: BarChart3 },
@@ -91,7 +93,7 @@ export default function Navbar() {
     : [
         { label: language === 'ar' ? 'الرئيسية' : 'Home', href: '/', icon: Home },
         { label: language === 'ar' ? 'المواد الدراسية' : 'Subjects', href: '/subjects', icon: BookOpen },
-        { label: language === 'ar' ? 'لوحة المتصدرين 🏆' : 'Leaderboard 🏆', href: '/stats', icon: BarChart3 },
+        { label: language === 'ar' ? 'لوحة المتصدرين' : 'Leaderboard', href: '/leaderboard', icon: Trophy },
         { label: language === 'ar' ? 'البطاقات الذكية' : 'Flashcards', href: '/flashcards', icon: Brain },
         { label: language === 'ar' ? 'الاشتراكات والأسعار' : 'Pricing', href: '/pricing', icon: CreditCard },
       ];
@@ -149,21 +151,21 @@ export default function Navbar() {
             : 'bg-white/85 dark:bg-slate-900/85 backdrop-blur-md'
         } border-b border-slate-200/70 dark:border-slate-800/70 max-w-[100vw]`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-14 md:h-16">
             {/* Sleek Medical Logo */}
             <Link
               href="/"
-              className="flex items-center gap-2.5 group transition-colors shrink-0"
+              className="flex items-center gap-2 group transition-colors shrink-0"
             >
-              <div className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs shadow-teal-600/20 group-hover:bg-teal-700 transition-colors shrink-0">
-                <Stethoscope className="w-5 h-5" />
+              <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs shadow-teal-600/20 group-hover:bg-teal-700 transition-colors shrink-0">
+                <Stethoscope className="w-4 h-4 md:w-5 md:h-5" />
               </div>
               <div className="flex flex-col">
-                <span className="font-black text-lg sm:text-xl tracking-tight bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent leading-none">
+                <span className="font-black text-base md:text-xl tracking-tight bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent leading-none">
                   Medicology
                 </span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tracking-wider mt-0.5">
+                <span className="text-[9px] md:text-[10px] font-semibold text-slate-500 dark:text-slate-400 tracking-wider mt-0.5">
                   {language === 'ar' ? 'المنصة الطبية الذكية' : 'Smart Medical Platform'}
                 </span>
               </div>
@@ -191,8 +193,11 @@ export default function Navbar() {
               })}
             </div>
 
-            {/* Desktop Right Side (Search, Language, Theme, User Dropdown) */}
+            {/* Desktop Right Side (Daily Goal, Search, Language, Theme, User Dropdown) */}
             <div className="hidden lg:flex items-center gap-2 shrink-0">
+              {/* Daily Goal & Streak Shield Pill */}
+              <DailyGoalWidget mode="pill" />
+
               {/* Global Search Button (AMBOSS-Style Ctrl+K) */}
               <button
                 onClick={() => setSearchModalOpen(true)}
@@ -287,7 +292,7 @@ export default function Navbar() {
                           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                         >
                           <BarChart3 className="w-4 h-4 text-teal-600 shrink-0" />
-                          <span>{language === 'ar' ? '📊 إحصائيات التقدم والتحليل' : 'Analytics & Stats'}</span>
+                          <span>{language === 'ar' ? 'إحصائيات التقدم والتحليل' : 'Analytics & Stats'}</span>
                         </Link>
 
                         <Link
@@ -296,7 +301,7 @@ export default function Navbar() {
                           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                         >
                           <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
-                          <span>{language === 'ar' ? '⚠️ سجل ومراجعة الأخطاء' : 'Mistakes Notebook'}</span>
+                          <span>{language === 'ar' ? 'سجل ومراجعة الأخطاء' : 'Mistakes Notebook'}</span>
                         </Link>
 
                         {/* Admin Link if Admin */}
@@ -307,7 +312,7 @@ export default function Navbar() {
                             className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors mt-1"
                           >
                             <Settings className="w-4 h-4 text-amber-600 shrink-0" />
-                            <span>{language === 'ar' ? '🛠️ لوحة تحكم الإدارة (Admin)' : 'Admin Dashboard'}</span>
+                            <span>{language === 'ar' ? 'لوحة تحكم الإدارة (Admin)' : 'Admin Dashboard'}</span>
                           </Link>
                         )}
                       </div>
@@ -338,19 +343,28 @@ export default function Navbar() {
               )}
             </div>
 
-            {/* Mobile Controls: Exactly 3 clean circular icon buttons */}
+            {/* Mobile Controls: Daily Goal Pill & circular buttons for Search, Language, Theme, Menu */}
             <div className="flex lg:hidden items-center gap-1.5 shrink-0">
+              <DailyGoalWidget mode="pill" />
               <button
                 onClick={() => setSearchModalOpen(true)}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title={language === 'ar' ? 'بحث طبي شامل (Ctrl + K)' : 'Search (Ctrl + K)'}
                 aria-label={language === 'ar' ? 'بحث طبي شامل' : 'Search'}
               >
-                <Search className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+                <Search className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+              </button>
+              <button
+                onClick={toggleLanguage}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                aria-label={language === 'ar' ? 'Switch to English' : 'التحويل إلى العربية'}
+                title={language === 'ar' ? 'English' : 'العربية'}
+              >
+                <Globe className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
               </button>
               <button
                 onClick={toggleTheme}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 aria-label={
                   theme === 'dark'
                     ? language === 'ar' ? 'تفعيل الوضع الفاتح' : 'Switch to Light Mode'
@@ -358,17 +372,17 @@ export default function Navbar() {
                 }
               >
                 {theme === 'dark' ? (
-                  <Sun className="w-4 h-4 text-amber-400" />
+                  <Sun className="w-3.5 h-3.5 text-amber-400" />
                 ) : (
-                  <Moon className="w-4 h-4 text-slate-600" />
+                  <Moon className="w-3.5 h-3.5 text-slate-600" />
                 )}
               </button>
               <button
                 onClick={() => setMobileMenuOpen(true)}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 aria-label={language === 'ar' ? 'فتح القائمة' : 'Open Menu'}
               >
-                <Menu className="w-5 h-5" />
+                <Menu className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -426,7 +440,7 @@ export default function Navbar() {
             >
               <div className="flex items-center gap-2.5">
                 <Globe className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                <span>{language === 'ar' ? '🌐 لغة الواجهة (Language)' : '🌐 Platform Language'}</span>
+                <span>{language === 'ar' ? 'لغة الواجهة (Language)' : 'Platform Language'}</span>
               </div>
               <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-teal-700 dark:text-teal-300">
                 {language === 'ar' ? 'English' : 'العربية'}
@@ -483,7 +497,7 @@ export default function Navbar() {
                 className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 mt-2"
               >
                 <Settings className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>{language === 'ar' ? '🛠️ لوحة تحكم الإدارة (Admin)' : 'Admin Dashboard'}</span>
+                <span>{language === 'ar' ? 'لوحة تحكم الإدارة (Admin)' : 'Admin Dashboard'}</span>
               </Link>
             )}
           </nav>
