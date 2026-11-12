@@ -1,6 +1,6 @@
 {
-  "commit": "c059882",
-  "buildTime": "2026-11-02T22:14:21.662Z",
-  "nodeVersion": "v24.22.1",
+  "commit": "4529fba",
+  "buildTime": "2026-11-12T17:14:07.533Z",
+  "nodeVersion": "v26.13.0",
   "environment": "production"
 }
