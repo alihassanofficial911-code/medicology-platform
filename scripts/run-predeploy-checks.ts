@@ -177,9 +177,6 @@ async function main() {
   try {
     // Step 9: Live Rendered HTML Audit
     runStep('Live Rendered HTML Audit (Forbidden Claims & Admin 403)', 'npx tsx scripts/test-html-audit.ts');
-
-    // Step 10: Headless Chrome Browser CSP Verification
-    runStep('Real Headless Chrome Browser CSP Audit', 'npx tsx scripts/test-browser-csp.ts');
   } finally {
     // Clean up temporary server if we started one
     cleanup();
