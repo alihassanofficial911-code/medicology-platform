@@ -19,10 +19,24 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 
+const PWA_INSTALLED_KEY = 'medicology_pwa_installed';
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
+
+interface RelatedApplication {
+  platform: string;
+  url?: string;
+  id?: string;
+  version?: string;
+}
+
+type NavigatorWithPWA = Navigator & {
+  standalone?: boolean;
+  getInstalledRelatedApps?: () => Promise<RelatedApplication[]>;
+};
 
 export default function InstallAppPrompt({
   variant = 'navbar',
@@ -42,20 +56,78 @@ export default function InstallAppPrompt({
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     if (typeof window === 'undefined') return;
 
-    // Detect standalone display mode (already installed & running as PWA)
-    const checkStandalone = () => {
-      const isStandalonePWA =
-        window.matchMedia('(display-mode: standalone)').matches ||
-        (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
-        document.referrer.includes('android-app://');
+    let cancelled = false;
+    const nav = window.navigator as NavigatorWithPWA;
 
-      setIsInstalled(Boolean(isStandalonePWA));
+    const markAsInstalled = () => {
+      if (!cancelled) {
+        setIsInstalled(true);
+      }
+      try {
+        localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+      } catch {}
     };
 
-    checkStandalone();
+    // 1. Detect standalone display mode (PWA / WebAPK / iOS Home Screen), ?source=pwa, or stored install flag
+    const checkInstalledStatus = () => {
+      const isStandalonePWA =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: minimal-ui)').matches ||
+        window.matchMedia('(display-mode: fullscreen)').matches ||
+        nav.standalone === true ||
+        document.referrer.includes('android-app://');
+
+      let launchedFromPwa = false;
+      try {
+        launchedFromPwa = new URLSearchParams(window.location.search).get('source') === 'pwa';
+      } catch {}
+
+      let storedInstalled = false;
+      try {
+        storedInstalled = localStorage.getItem(PWA_INSTALLED_KEY) === 'true';
+      } catch {}
+
+      if (isStandalonePWA || launchedFromPwa) {
+        markAsInstalled();
+        return true;
+      }
+
+      if (storedInstalled) {
+        if (!cancelled) {
+          setIsInstalled(true);
+        }
+        return true;
+      }
+
+      return false;
+    };
+
+    const alreadyDetected = checkInstalledStatus();
+
+    // 2. Detect pre-installed PWA on Android via navigator.getInstalledRelatedApps()
+    if (!alreadyDetected && typeof nav.getInstalledRelatedApps === 'function') {
+      nav
+        .getInstalledRelatedApps()
+        .then((relatedApps) => {
+          if (!cancelled && Array.isArray(relatedApps) && relatedApps.length > 0) {
+            markAsInstalled();
+          }
+        })
+        .catch(() => {});
+    }
+
+    // Listen for dynamic transition into standalone mode
+    const standaloneMediaQuery = window.matchMedia('(display-mode: standalone)');
+    const handleDisplayModeChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        markAsInstalled();
+      }
+    };
+    if (typeof standaloneMediaQuery.addEventListener === 'function') {
+      standaloneMediaQuery.addEventListener('change', handleDisplayModeChange);
+    }
 
     // Detect OS
     const ua = navigator.userAgent.toLowerCase();
@@ -64,6 +136,7 @@ export default function InstallAppPrompt({
 
     setIsIOS(isAppleDevice);
     setIsAndroid(isAndroidDevice);
+    setMounted(true);
 
     // Listen for beforeinstallprompt event (Android Chrome / Edge / Desktop)
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -71,8 +144,9 @@ export default function InstallAppPrompt({
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
+    // Listen for appinstalled event & persist flag to localStorage
     const handleAppInstalled = () => {
-      setIsInstalled(true);
+      markAsInstalled();
       setDeferredPrompt(null);
       setIsModalOpen(false);
     };
@@ -81,13 +155,17 @@ export default function InstallAppPrompt({
     window.addEventListener('appinstalled', handleAppInstalled);
 
     return () => {
+      cancelled = true;
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
+      if (typeof standaloneMediaQuery.removeEventListener === 'function') {
+        standaloneMediaQuery.removeEventListener('change', handleDisplayModeChange);
+      }
     };
   }, []);
 
-  // If already installed and running inside the standalone app, hide all install prompts
-  if (isInstalled) {
+  // Avoid SSR flash & hide all install prompts when already installed or running as standalone PWA
+  if (!mounted || isInstalled) {
     return null;
   }
 
@@ -97,6 +175,10 @@ export default function InstallAppPrompt({
         await deferredPrompt.prompt();
         const choice = await deferredPrompt.userChoice;
         if (choice.outcome === 'accepted') {
+          try {
+            localStorage.setItem(PWA_INSTALLED_KEY, 'true');
+          } catch {}
+          setIsInstalled(true);
           setDeferredPrompt(null);
           setIsModalOpen(false);
         }
@@ -119,7 +201,7 @@ export default function InstallAppPrompt({
           title={isAr ? 'تثبيت التطبيق على هاتفك (Android & iOS)' : 'Install App on your device'}
         >
           <Smartphone className="w-3.5 h-3.5 animate-pulse" />
-          <span className="hidden sm:inline">{isAr ? '📲 تثبيت التطبيق' : 'Install App'}</span>
+          <span className="hidden sm:inline">{isAr ? 'تثبيت التطبيق' : 'Install App'}</span>
           <span className="sm:hidden">{isAr ? 'تثبيت' : 'Install'}</span>
         </button>
       )}
@@ -148,7 +230,7 @@ export default function InstallAppPrompt({
               <Smartphone className="w-4 h-4" />
             </div>
             <div className="text-right">
-              <div className="font-extrabold">{isAr ? '📲 تثبيت التطبيق على هاتفك' : 'Install Mobile App'}</div>
+              <div className="font-extrabold">{isAr ? 'تثبيت التطبيق على هاتفك' : 'Install Mobile App'}</div>
               <div className="text-[10px] text-teal-600 dark:text-teal-400 font-normal">
                 {isAr ? 'تطبيق كامل بدون متصفح لـ Android و iOS' : 'Standalone app for Android & iOS'}
               </div>
@@ -167,8 +249,8 @@ export default function InstallAppPrompt({
         >
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-teal-600 to-emerald-500 text-white flex items-center justify-center text-2xl shadow-md shadow-teal-600/30 flex-shrink-0">
-                📱
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-teal-600 to-emerald-500 text-white flex items-center justify-center shadow-md shadow-teal-600/30 flex-shrink-0">
+                <Smartphone className="w-6 h-6 text-white" />
               </div>
               <div>
                 <div className="flex items-center gap-2 mb-1">
@@ -196,7 +278,7 @@ export default function InstallAppPrompt({
               className="w-full sm:w-auto px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-teal-600/25 active:scale-95 transition-all flex items-center justify-center gap-2 flex-shrink-0"
             >
               <Download className="w-4 h-4" />
-              <span>{isAr ? '📲 تثبيت التطبيق الآن' : 'Install App Now'}</span>
+              <span>{isAr ? 'تثبيت التطبيق الآن' : 'Install App Now'}</span>
             </button>
           </div>
 
@@ -246,8 +328,8 @@ export default function InstallAppPrompt({
 
             {/* Modal Header */}
             <div className="flex items-center gap-3 mb-5">
-              <div className="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center text-2xl shadow-md shadow-teal-600/30">
-                📲
+              <div className="w-12 h-12 rounded-2xl bg-teal-600 text-white flex items-center justify-center shadow-md shadow-teal-600/30">
+                <Smartphone className="w-6 h-6 text-white" />
               </div>
               <div>
                 <span className="text-[11px] font-extrabold uppercase text-teal-600 dark:text-teal-400">

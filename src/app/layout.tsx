@@ -27,13 +27,13 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/favicon.ico?v=4', sizes: 'any' },
-      { url: '/icons/medicology-app-192.png?v=4', type: 'image/png', sizes: '192x192' },
-      { url: '/icons/medicology-app-512.png?v=4', type: 'image/png', sizes: '512x512' },
-      { url: '/icons/medicology-app.svg?v=4', type: 'image/svg+xml', sizes: 'any' },
+      { url: '/favicon.ico?v=10', sizes: 'any' },
+      { url: '/medicology-icon-192.png?v=10', type: 'image/png', sizes: '192x192' },
+      { url: '/medicology-icon-512.png?v=10', type: 'image/png', sizes: '512x512' },
+      { url: '/icon.svg?v=10', type: 'image/svg+xml', sizes: 'any' },
     ],
     apple: [
-      { url: '/apple-touch-icon.png?v=4', sizes: '180x180', type: 'image/png' },
+      { url: '/apple-touch-icon.png?v=10', sizes: '180x180', type: 'image/png' },
     ],
   },
   keywords: ['Medicology', 'Medical School', 'Egypt', 'USMLE', 'EMLE', 'Clinical Cases', 'MCQ', 'Question Bank', 'قصر العيني', 'عين شمس'],
@@ -69,8 +69,8 @@ export default function RootLayout({
     '@type': 'EducationalOrganization',
     name: 'Medicology - Smart Medical Platform',
     description: 'Medicology: Smart clinical question bank and interactive training for medical students in Egypt.',
-    url: 'https://med-question-bank.vercel.app',
-    logo: 'https://med-question-bank.vercel.app/icons/medicology-app-512.png',
+    url: 'https://medicology-eg.vercel.app',
+    logo: 'https://medicology-eg.vercel.app/medicology-icon-512.png?v=10',
     address: {
       '@type': 'PostalAddress',
       addressCountry: 'EG',
@@ -86,13 +86,8 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
-        <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#0d9488" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="Medicology" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <link rel="apple-touch-icon" href="/icons/medicology-app-192.png?v=4" />
         {/* Schema.org Structured Data */}
         <script
           type="application/ld+json"
@@ -122,24 +117,37 @@ export default function RootLayout({
                     document.documentElement.setAttribute('dir', 'ltr');
                     document.title = 'Medicology — Smart Medical Platform & Clinical Question Bank';
                   }
-                  // Purge old cache storage from browser immediately
+                  // Purge old cache storage from browser immediately (preserve v10)
                   if ('caches' in window) {
                     caches.keys().then(function(names) {
                       names.forEach(function(n) {
-                        if (!n.includes('v8-app')) {
+                        if (n !== 'med-qbank-v10-clean') {
                           caches.delete(n);
                         }
                       });
                     }).catch(function() {});
                   }
-                  if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
-                    window.addEventListener('load', function() {
-                      navigator.serviceWorker.register('/sw.js').then(function(reg) {
-                        if (reg) {
-                          reg.update();
-                        }
-                      }).catch(function() {});
-                    });
+                  if (
+                    'serviceWorker' in navigator &&
+                    (window.location.protocol === 'https:' ||
+                      window.location.hostname === 'localhost' ||
+                      window.location.hostname === '127.0.0.1')
+                  ) {
+                    var registerSW = function() {
+                      navigator.serviceWorker
+                        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+                        .then(function(reg) {
+                          if (reg) {
+                            reg.update();
+                          }
+                        })
+                        .catch(function() {});
+                    };
+                    if (document.readyState === 'complete') {
+                      registerSW();
+                    } else {
+                      window.addEventListener('load', registerSW);
+                    }
                   }
                 } catch (e) {}
               })();

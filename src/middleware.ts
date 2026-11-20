@@ -56,6 +56,8 @@ export async function middleware(request: NextRequest) {
     `form-action 'self'`,
     `frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://accept.paymob.com https://*.paymob.com https://*.supabase.co`,
     `media-src 'self' blob: https://www.youtube-nocookie.com https://*.supabase.co`,
+    `worker-src 'self'`,
+    `manifest-src 'self'`,
     `connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com https://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io https://sentry.io https://www.youtube.com https://www.youtube-nocookie.com https://accept.paymob.com https://*.paymob.com`,
   ];
 
@@ -231,7 +233,7 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
+      source: '/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.json).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

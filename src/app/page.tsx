@@ -859,12 +859,12 @@ export default function HomePage() {
       {/* Academic Sources & Peer Review */}
       <AcademicTrustSection />
 
-      {/* 📲 Install Mobile App Dedicated Section (Mobile Only) */}
-      <section className="max-w-5xl mx-auto px-4 py-8 md:hidden">
+      {/* Install Mobile App Dedicated Section (Mobile Only, auto-hides when installed) */}
+      <div className="max-w-5xl mx-auto px-4 md:hidden">
         <ScrollReveal>
-          <InstallAppPrompt variant="card" />
+          <InstallAppPrompt variant="card" className="my-8" />
         </ScrollReveal>
-      </section>
+      </div>
 
       {/* Student Testimonials */}
       <TestimonialsSection />
