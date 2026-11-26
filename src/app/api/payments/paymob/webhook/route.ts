@@ -20,15 +20,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const obj = body.obj || body;
 
-    // 1. Verify HMAC Timing-Safely (Phase D3)
-    if (hmacSecret) {
-      const isValid = verifyPaymobHMAC(obj, receivedHmac, hmacSecret);
-      if (!isValid) {
-        console.warn('[SECURITY] Paymob Webhook HMAC Verification Failed');
-        return NextResponse.json({ error: 'HMAC signature verification failed' }, { status: 401 });
-      }
-    } else {
-      console.warn('PAYMOB_HMAC_SECRET not set in environment. Webhook processed in development mode.');
+    // 1. Verify HMAC Timing-Safely (Phase D3) — fail closed if the secret is unset
+    if (!hmacSecret) {
+      console.error('[SECURITY] PAYMOB_HMAC_SECRET is not configured. Rejecting webhook (fail closed).');
+      return NextResponse.json({ error: 'Webhook not configured' }, { status: 500 });
+    }
+    const isValid = verifyPaymobHMAC(obj, receivedHmac, hmacSecret);
+    if (!isValid) {
+      console.warn('[SECURITY] Paymob Webhook HMAC Verification Failed');
+      return NextResponse.json({ error: 'HMAC signature verification failed' }, { status: 401 });
     }
 
     const isSuccess = Boolean(obj.success === true || obj.success === 'true');
