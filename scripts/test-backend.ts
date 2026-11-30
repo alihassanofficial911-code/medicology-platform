@@ -32,6 +32,25 @@ import { GET as getHealth } from '../src/app/api/health/route';
 import { GET as getQuizQuestions } from '../src/app/api/quiz/questions/route';
 import { POST as postPaymobCreateOrder } from '../src/app/api/payments/paymob/create-order/route';
 import { POST as postPaymobWebhook } from '../src/app/api/payments/paymob/webhook/route';
+import { POST as postGoogleAuth } from '../src/app/api/auth/google/route';
+import { POST as postPromoRedeem } from '../src/app/api/promo/redeem/route';
+import { POST as postAdminReviewPayment } from '../src/app/api/admin/payments/route';
+import { GET as getAdminSettings } from '../src/app/api/admin/settings/route';
+import { GET as getPublicSettings } from '../src/app/api/settings/public/route';
+import { GET as getAuthMe } from '../src/app/api/auth/me/route';
+import { POST as postMonitoringTunnel } from '../src/app/api/monitoring/tunnel/route';
+import { GET as getCronKeepAlive } from '../src/app/api/cron/keep-alive/route';
+import { POST as postStatsProgress } from '../src/app/api/stats/progress/route';
+import { POST as postVideoProgress } from '../src/app/api/videos/[videoId]/progress/route';
+import { POST as postReports } from '../src/app/api/reports/route';
+import { POST as postAdminCertificates } from '../src/app/api/admin/certificates/route';
+import { GET as getUploadedFile } from '../src/app/api/uploads/[...path]/route';
+import { POST as postUpload } from '../src/app/api/upload/route';
+import { POST as postSubmitExam } from '../src/app/api/quiz/submit-exam/route';
+import { GET as getVideosList } from '../src/app/api/videos/route';
+import { GET as getVideoDetail } from '../src/app/api/videos/[videoId]/route';
+import { sanitizeSafeUrl } from '../src/lib/utils';
+import { POST as postManualPayment } from '../src/app/api/payments/manual/route';
 
 let passed = 0;
 let failed = 0;
@@ -385,6 +404,16 @@ async function runTests() {
 
   assert(newOAuthUser.role === 'student', 'First Google login is strictly assigned role = "student" (Never admin)');
 
+  const resGooglePost = await postGoogleAuth();
+  const googlePostBody = await resGooglePost.json();
+  assert(resGooglePost.status === 405, 'POST /api/auth/google returns 405 Method Not Allowed');
+  assert(resGooglePost.headers.get('allow') === 'GET', 'POST /api/auth/google sets Allow: GET header');
+  assert(resGooglePost.headers.get('set-cookie') === null, 'POST /api/auth/google sets no auth cookies');
+  assert(
+    googlePostBody.error === 'METHOD_NOT_ALLOWED' && !googlePostBody.token,
+    'POST /api/auth/google returns METHOD_NOT_ALLOWED and no token'
+  );
+
   // -------------------------------------------------------------
   // Test 7: Single Device Limit (MAX_ACTIVE_DEVICES = 1) & 5-Switch Limit
   // -------------------------------------------------------------
@@ -650,6 +679,583 @@ async function runTests() {
   assert(prodGuardHalted, 'Production startup halts immediately with clear message if Supabase is unconfigured');
 
   // -------------------------------------------------------------
+  // Test 16: Upload Security & Path Traversal Protection
+  // -------------------------------------------------------------
+  console.log('\nTest 16: Upload Security & Path Traversal Protection');
+
+  const travRes1 = await getUploadedFile(
+    new NextRequest('http://localhost:3000/api/uploads/../../package.json'),
+    { params: { path: ['..', '..', 'package.json'] } }
+  );
+  assert(travRes1.status === 400 || travRes1.status === 403, 'Path traversal with .. segments is rejected (400/403)');
+
+  const travRes2 = await getUploadedFile(
+    new NextRequest('http://localhost:3000/api/uploads/..%2f..%2fpackage.json'),
+    { params: { path: ['..%2f..%2fpackage.json'] } }
+  );
+  assert(travRes2.status === 400 || travRes2.status === 403, 'URL-encoded path traversal is rejected (400/403)');
+
+  const svgServeRes = await getUploadedFile(
+    new NextRequest('http://localhost:3000/api/uploads/attachments/evil.svg'),
+    { params: { path: ['attachments', 'evil.svg'] } }
+  );
+  assert(svgServeRes.status === 403, 'Serving .svg directly from /api/uploads is blocked (403)');
+
+  const htmlServeRes = await getUploadedFile(
+    new NextRequest('http://localhost:3000/api/uploads/attachments/evil.html'),
+    { params: { path: ['attachments', 'evil.html'] } }
+  );
+  assert(htmlServeRes.status === 403, 'Serving .html directly from /api/uploads is blocked (403)');
+
+  const unauthForm = new FormData();
+  unauthForm.append('file', new File(['%PDF-1.4\n'], 'test.pdf', { type: 'application/pdf' }));
+  const unauthUploadRes = await postUpload(
+    new NextRequest('http://localhost:3000/api/upload', { method: 'POST', body: unauthForm })
+  );
+  assert(unauthUploadRes.status === 403, 'Unauthenticated POST /api/upload returns 403 Forbidden');
+
+  const svgForm = new FormData();
+  svgForm.append('file', new File(['<svg onload="alert(1)"></svg>'], 'xss.svg', { type: 'image/svg+xml' }));
+  const svgUploadRes = await postUpload(
+    new NextRequest('http://localhost:3000/api/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: svgForm,
+    })
+  );
+  const svgUploadBody = await svgUploadRes.json();
+  assert(
+    svgUploadRes.status === 400 && svgUploadBody.error === 'INVALID_FILE_TYPE',
+    'Uploading .svg file is rejected with 400 INVALID_FILE_TYPE'
+  );
+
+  const fakePngForm = new FormData();
+  fakePngForm.append('file', new File(['not-a-real-png-payload'], 'fake.png', { type: 'image/png' }));
+  const fakePngRes = await postUpload(
+    new NextRequest('http://localhost:3000/api/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: fakePngForm,
+    })
+  );
+  const fakePngBody = await fakePngRes.json();
+  assert(
+    fakePngRes.status === 400 && fakePngBody.error === 'INVALID_FILE_SIGNATURE',
+    'Uploading fake .png (bad magic bytes) is rejected with 400 INVALID_FILE_SIGNATURE'
+  );
+
+  const fakePdfForm = new FormData();
+  fakePdfForm.append(
+    'file',
+    new File(['<html><script>alert(1)</script></html>'], 'fake.pdf', { type: 'application/pdf' })
+  );
+  const fakePdfRes = await postUpload(
+    new NextRequest('http://localhost:3000/api/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: fakePdfForm,
+    })
+  );
+  const fakePdfBody = await fakePdfRes.json();
+  assert(
+    fakePdfRes.status === 400 && fakePdfBody.error === 'INVALID_FILE_SIGNATURE',
+    'Uploading HTML disguised as .pdf is rejected with 400 INVALID_FILE_SIGNATURE'
+  );
+
+  // -------------------------------------------------------------
+  // Test 17: Paywall & Content Leakage Protection (questions, submit-exam, videos)
+  // -------------------------------------------------------------
+  console.log('\nTest 17: Paywall & Content Leakage Protection');
+
+  const mockReq = new NextRequest('http://localhost:3000/api/quiz/questions?subjectId=all-clinical&count=20');
+  const mockRes = await getQuizQuestions(mockReq);
+  const mockBody = await mockRes.json();
+  assert(
+    mockRes.status === 200 && mockBody.isFreeTrial === true && mockBody.hasSubscription === false && (mockBody.questions?.length ?? 0) <= 5,
+    'Guest all-clinical block is capped at <= 5 trial questions with isFreeTrial = true'
+  );
+
+  const sixIds = questions.slice(0, 6).map((q) => q.id);
+  if (sixIds.length === 6) {
+    const idsReq = new NextRequest(`http://localhost:3000/api/quiz/questions?ids=${sixIds.join(',')}`);
+    const idsRes = await getQuizQuestions(idsReq);
+    const idsBody = await idsRes.json();
+    assert(
+      idsRes.status === 200 && idsBody.hasSubscription === false && (idsBody.questions?.length ?? 0) <= 5,
+      'Guest ?ids=... request is capped at <= 5 questions'
+    );
+
+    const submit6Req = new NextRequest('http://localhost:3000/api/quiz/submit-exam', {
+      method: 'POST',
+      body: JSON.stringify({
+        subjectId: 'anatomy',
+        submissions: sixIds.map((id) => ({ questionId: id, selectedAnswer: 0 })),
+        timeTakenSeconds: 120,
+      }),
+    });
+    const submit6Res = await postSubmitExam(submit6Req);
+    const submit6Body = await submit6Res.json();
+    assert(
+      submit6Res.status === 403 && submit6Body.error === 'SUBSCRIPTION_REQUIRED' && !submit6Body.questionResults,
+      'Guest submit-exam with 6 questions returns 403 SUBSCRIPTION_REQUIRED with zero leaked answers'
+    );
+  }
+
+  const dupSubmitReq = new NextRequest('http://localhost:3000/api/quiz/submit-exam', {
+    method: 'POST',
+    body: JSON.stringify({
+      subjectId: 'anatomy',
+      submissions: [
+        { questionId: questions[0].id, selectedAnswer: 0 },
+        { questionId: questions[0].id, selectedAnswer: 1 },
+      ],
+    }),
+  });
+  const dupSubmitRes = await postSubmitExam(dupSubmitReq);
+  const dupSubmitBody = await dupSubmitRes.json();
+  assert(
+    dupSubmitRes.status === 400 && dupSubmitBody.error === 'DUPLICATE_QUESTION_IDS',
+    'submit-exam rejects duplicate questionIds with 400 DUPLICATE_QUESTION_IDS'
+  );
+
+  const hugeSubmissions = Array.from({ length: 101 }, (_, idx) => ({
+    questionId: `q_overflow_${idx}`,
+    selectedAnswer: 0,
+  }));
+  const hugeSubmitReq = new NextRequest('http://localhost:3000/api/quiz/submit-exam', {
+    method: 'POST',
+    body: JSON.stringify({ subjectId: 'anatomy', submissions: hugeSubmissions }),
+  });
+  const hugeSubmitRes = await postSubmitExam(hugeSubmitReq);
+  const hugeSubmitBody = await hugeSubmitRes.json();
+  assert(
+    hugeSubmitRes.status === 400 && hugeSubmitBody.error === 'TOO_MANY_SUBMISSIONS',
+    'submit-exam rejects > 100 submissions with 400 TOO_MANY_SUBMISSIONS'
+  );
+
+  const createdPaidVideo = await db.videos.create({
+    subjectId: 'anatomy',
+    titleAr: 'محاضرة مدفوعة للاختبار',
+    titleEn: 'Paid Test Lecture',
+    provider: 'youtube',
+    providerVideoId: 'SECRET_YT_ID_123',
+    durationSeconds: 600,
+    displayOrder: 999,
+    isFreePreview: false,
+    isPublished: true,
+    lectureNotes: 'SECRET_PAID_LECTURE_NOTES',
+    transcriptAr: 'SECRET_TRANSCRIPT_AR',
+    attachments: [{ id: 'att_paid_1', title: 'Paid PDF', type: 'pdf', url: '/uploads/attachments/paid.pdf' }],
+    quickQuestions: [{ id: 'qq_1', questionText: 'Secret Q?', options: ['A', 'B'], correctOption: 0, explanation: 'Exp' }],
+  });
+
+  try {
+    const listRes = await getVideosList(new NextRequest('http://localhost:3000/api/videos?subjectId=anatomy'));
+    const listBody = await listRes.json();
+    const listedVid = (listBody.videos || []).find((v: any) => v.id === createdPaidVideo.id);
+    assert(
+      Boolean(listedVid) &&
+        listedVid.hasAccess === false &&
+        listedVid.providerVideoId === null &&
+        !listedVid.lectureNotes &&
+        (listedVid.attachments?.length ?? 0) === 0 &&
+        (listedVid.quickQuestions?.length ?? 0) === 0,
+      'GET /api/videos strips lectureNotes, attachments, quickQuestions, and providerVideoId when hasAccess === false'
+    );
+
+    const detailRes = await getVideoDetail(
+      new NextRequest(`http://localhost:3000/api/videos/${createdPaidVideo.id}`),
+      { params: { videoId: createdPaidVideo.id } }
+    );
+    const detailBody = await detailRes.json();
+    const detailVid = detailBody.video;
+    assert(
+      detailRes.status === 200 &&
+        detailVid?.hasAccess === false &&
+        detailVid?.providerVideoId === null &&
+        !detailVid?.lectureNotes &&
+        !detailVid?.transcriptAr &&
+        (detailVid?.attachments?.length ?? 0) === 0 &&
+        (detailVid?.quickQuestions?.length ?? 0) === 0,
+      'GET /api/videos/[videoId] strips lectureNotes, transcript, attachments, and quickQuestions when hasAccess === false'
+    );
+  } finally {
+    await db.videos.delete(createdPaidVideo.id);
+  }
+
+  // -------------------------------------------------------------
+  // Test 18: Stored XSS & Safe URL Sanitization
+  // -------------------------------------------------------------
+  console.log('\nTest 18: Stored XSS & Safe URL Sanitization');
+
+  assert(sanitizeSafeUrl('javascript:alert(1)') === null, 'Blocks javascript: URL');
+  assert(sanitizeSafeUrl('  JaVaScRiPt:alert(1)') === null, 'Blocks mixed-case javascript: URL');
+  assert(sanitizeSafeUrl('java\tscript:alert(1)') === null, 'Blocks control-char obfuscated javascript: URL');
+  assert(sanitizeSafeUrl('data:text/html,<script>alert(1)</script>') === null, 'Blocks data: URL');
+  assert(sanitizeSafeUrl('vbscript:msgbox(1)') === null, 'Blocks vbscript: URL');
+  assert(sanitizeSafeUrl('//evil.example/x.png') === null, 'Blocks protocol-relative // URL');
+  assert(sanitizeSafeUrl('http://insecure.example/x.png') === null, 'Blocks plain http:// URL');
+  assert(
+    sanitizeSafeUrl('https://medicology-eg.vercel.app/receipt.png') === 'https://medicology-eg.vercel.app/receipt.png',
+    'Allows https:// URL'
+  );
+  assert(
+    sanitizeSafeUrl('/uploads/attachments/receipt.png') === '/uploads/attachments/receipt.png',
+    'Allows safe relative /uploads/ path'
+  );
+
+  const xssPayRes = await postManualPayment(
+    new NextRequest('http://localhost:3000/api/payments/manual', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        planType: 'monthly_all',
+        amount: 149,
+        method: 'vodafone_cash',
+        proofImageUrl: 'javascript:alert(1)',
+      }),
+    })
+  );
+  const xssPayBody = await xssPayRes.json();
+  assert(
+    xssPayRes.status === 400 && xssPayBody.error === 'INVALID_PROOF_URL',
+    'POST /api/payments/manual rejects javascript: proofImageUrl with 400 INVALID_PROOF_URL'
+  );
+
+  // -------------------------------------------------------------
+  // Test 19: Atomic Promo Code Redemption & Rate Limiting
+  // -------------------------------------------------------------
+  console.log('\nTest 19: Atomic Promo Code Redemption & Rate Limiting');
+
+  const promoTestSuffix = Date.now().toString(36);
+  const raceUserA: any = {
+    id: `u_promo_race_a_${promoTestSuffix}`,
+    name: 'Race User A',
+    email: 'race-a@example.com',
+    role: 'student',
+    isActive: true,
+    isVerified: true,
+    createdAt: new Date().toISOString(),
+  };
+  const raceUserB: any = {
+    id: `u_promo_race_b_${promoTestSuffix}`,
+    name: 'Race User B',
+    email: 'race-b@example.com',
+    role: 'student',
+    isActive: true,
+    isVerified: true,
+    createdAt: new Date().toISOString(),
+  };
+  const dupUserC: any = {
+    id: `u_promo_dup_c_${promoTestSuffix}`,
+    name: 'Dup User C',
+    email: 'dup-c@example.com',
+    role: 'student',
+    isActive: true,
+    isVerified: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  await db.promoCodes.create({
+    code: 'RACE_1USE_TEST',
+    planType: 'single_subject',
+    subjectId: 'anatomy',
+    discountPercent: 100,
+    durationDays: 30,
+    maxUses: 1,
+    usedCount: 0,
+    isActive: true,
+    description: 'Race condition test code',
+  });
+  await db.promoCodes.create({
+    code: 'MULTI_USE_TEST',
+    planType: 'single_subject',
+    subjectId: 'physiology',
+    discountPercent: 100,
+    durationDays: 30,
+    maxUses: 5,
+    usedCount: 0,
+    isActive: true,
+    description: 'Duplicate user test code',
+  });
+  await db.promoCodes.create({
+    code: 'STACK_TEST',
+    planType: 'single_subject',
+    subjectId: 'physiology',
+    discountPercent: 100,
+    durationDays: 30,
+    maxUses: 5,
+    usedCount: 0,
+    isActive: true,
+    description: 'Stacking prevention test code',
+  });
+
+  try {
+    const [raceResA, raceResB] = await Promise.all([
+      db.promoCodes.redeem('RACE_1USE_TEST', raceUserA),
+      db.promoCodes.redeem('RACE_1USE_TEST', raceUserB),
+    ]);
+    const raceSuccessCount = [raceResA.success, raceResB.success].filter(Boolean).length;
+    assert(
+      raceSuccessCount === 1,
+      'Concurrent redemption of maxUses=1 promo code allows exactly 1 winner and rejects the other'
+    );
+
+    const firstRedeem = await db.promoCodes.redeem('MULTI_USE_TEST', dupUserC);
+    const secondRedeem = await db.promoCodes.redeem('MULTI_USE_TEST', dupUserC);
+    assert(
+      firstRedeem.success === true && secondRedeem.success === false,
+      'Same user cannot redeem the same promo code twice'
+    );
+
+    const stackRedeem = await db.promoCodes.redeem('STACK_TEST', dupUserC);
+    assert(
+      stackRedeem.success === false,
+      'User with active overlapping subscription cannot stack another promo code for the same plan'
+    );
+
+    let lastStatus = 0;
+    for (let i = 0; i < 5; i++) {
+      const rlRes = await postPromoRedeem(
+        new NextRequest('http://localhost:3000/api/promo/redeem', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${adminToken}`,
+            'x-forwarded-for': '198.51.100.19',
+          },
+          body: JSON.stringify({ code: 'NONEXISTENT_CODE_XYZ' }),
+        })
+      );
+      lastStatus = rlRes.status;
+    }
+    assert(lastStatus === 400, 'First 5 promo redeem attempts return 400 for invalid code');
+
+    const rlBlockedRes = await postPromoRedeem(
+      new NextRequest('http://localhost:3000/api/promo/redeem', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          'x-forwarded-for': '198.51.100.19',
+        },
+        body: JSON.stringify({ code: 'NONEXISTENT_CODE_XYZ' }),
+      })
+    );
+    const rlBlockedBody = await rlBlockedRes.json();
+    assert(
+      rlBlockedRes.status === 429 &&
+        rlBlockedBody.error === 'RATE_LIMITED' &&
+        Boolean(rlBlockedRes.headers.get('Retry-After')),
+      '6th promo redeem attempt within window returns 429 RATE_LIMITED with Retry-After header'
+    );
+  } finally {
+    await db.promoCodes.delete('RACE_1USE_TEST');
+    await db.promoCodes.delete('MULTI_USE_TEST');
+    await db.promoCodes.delete('STACK_TEST');
+  }
+
+  // -------------------------------------------------------------
+  // Test 20: Manual Payment Canonical Pricing & Single-Review Guard
+  // -------------------------------------------------------------
+  console.log('\nTest 20: Manual Payment Canonical Pricing & Single-Review Guard');
+
+  const forgedManualRes = await postManualPayment(
+    new NextRequest('http://localhost:3000/api/payments/manual', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        planType: 'monthly_all',
+        amount: 1,
+        method: 'vodafone_cash',
+        transferRef: `TEST_MANUAL_REF_${Date.now()}`,
+      }),
+    })
+  );
+  const forgedManualBody = await forgedManualRes.json();
+  assert(
+    forgedManualRes.status === 200 && forgedManualBody.payment?.amount === 149,
+    'POST /api/payments/manual ignores forged client amount (1 EGP) and enforces server price (149 EGP)'
+  );
+
+  const createdPaymentId = forgedManualBody.payment?.id;
+  if (createdPaymentId) {
+    const firstReviewRes = await postAdminReviewPayment(
+      new NextRequest('http://localhost:3000/api/admin/payments', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ paymentId: createdPaymentId, status: 'completed' }),
+      })
+    );
+    const firstReviewBody = await firstReviewRes.json();
+    assert(
+      firstReviewRes.status === 200 && Boolean(firstReviewBody.subscription),
+      'First admin approval of pending manual payment succeeds (200) and activates subscription'
+    );
+
+    const secondReviewRes = await postAdminReviewPayment(
+      new NextRequest('http://localhost:3000/api/admin/payments', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ paymentId: createdPaymentId, status: 'completed' }),
+      })
+    );
+    const secondReviewBody = await secondReviewRes.json();
+    assert(
+      secondReviewRes.status === 409 &&
+        secondReviewBody.error === 'ALREADY_REVIEWED' &&
+        !secondReviewBody.subscription,
+      'Duplicate admin approval of already-completed payment is rejected with 409 ALREADY_REVIEWED'
+    );
+
+    const thirdReviewRes = await postAdminReviewPayment(
+      new NextRequest('http://localhost:3000/api/admin/payments', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ paymentId: createdPaymentId, status: 'rejected' }),
+      })
+    );
+    const thirdReviewBody = await thirdReviewRes.json();
+    assert(
+      thirdReviewRes.status === 409 && thirdReviewBody.error === 'ALREADY_REVIEWED',
+      'Rejecting an already-completed payment is also rejected with 409 ALREADY_REVIEWED'
+    );
+  }
+
+  // -------------------------------------------------------------
+  // Test 21: Stage 3 Hardening (Settings, /auth/me, Tunnel, Cron, Reports, Progress, Certs)
+  // -------------------------------------------------------------
+  console.log('\nTest 21: Stage 3 Hardening');
+
+  const unauthSettingsRes = await getAdminSettings(new NextRequest('http://localhost:3000/api/admin/settings'));
+  assert(unauthSettingsRes.status === 403, 'GET /api/admin/settings without admin auth returns 403');
+
+  const adminSettingsRes = await getAdminSettings(
+    new NextRequest('http://localhost:3000/api/admin/settings', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+  );
+  assert(adminSettingsRes.status === 200, 'GET /api/admin/settings with admin auth returns 200');
+
+  const pubSettingsRes = await getPublicSettings();
+  const pubSettingsBody = await pubSettingsRes.json();
+  assert(
+    pubSettingsRes.status === 200 &&
+      typeof pubSettingsBody.settings?.academicClaimsVisible === 'boolean' &&
+      typeof pubSettingsBody.settings?.sourcesSectionVisible === 'boolean',
+    'GET /api/settings/public returns 200 with public boolean flags only'
+  );
+
+  const meRes = await getAuthMe(
+    new NextRequest('http://localhost:3000/api/auth/me', {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+  );
+  const meBody = await meRes.json();
+  assert(
+    meRes.status === 200 &&
+      meBody.user?.totpSecret === undefined &&
+      meBody.user?.recoveryCodeHashes === undefined &&
+      meBody.user?.passwordHash === undefined,
+    'GET /api/auth/me uses strict allowlist and never exposes totpSecret/recoveryCodeHashes/passwordHash'
+  );
+
+  const foreignTunnelRes = await postMonitoringTunnel(
+    new NextRequest('http://localhost:3000/api/monitoring/tunnel', {
+      method: 'POST',
+      body: `${JSON.stringify({ dsn: 'https://abc@evil.ingest.sentry.io/999999' })}\n{}`,
+    })
+  );
+  assert(
+    foreignTunnelRes.status === 403 || foreignTunnelRes.status === 503,
+    'POST /api/monitoring/tunnel rejects foreign/unconfigured DSN (403/503)'
+  );
+
+  const prevCronSecret = process.env.CRON_SECRET;
+  process.env.CRON_SECRET = 'test_cron_secret_12345';
+  try {
+    const unauthCronRes = await getCronKeepAlive(new NextRequest('http://localhost:3000/api/cron/keep-alive'));
+    assert(unauthCronRes.status === 401, 'GET /api/cron/keep-alive rejects missing CRON_SECRET with 401');
+
+    const authCronRes = await getCronKeepAlive(
+      new NextRequest('http://localhost:3000/api/cron/keep-alive', {
+        headers: { Authorization: 'Bearer test_cron_secret_12345' },
+      })
+    );
+    const authCronBody = await authCronRes.json();
+    assert(
+      authCronRes.status === 200 && authCronBody.supabase === undefined,
+      'GET /api/cron/keep-alive succeeds with valid CRON_SECRET and hides internal counts'
+    );
+  } finally {
+    if (prevCronSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = prevCronSecret;
+  }
+
+  const adminIdFromToken = verifyToken(adminToken)!.userId;
+  const beforeAdminProfile = await db.profiles.findById(adminIdFromToken);
+  const streakBefore = beforeAdminProfile?.streak ?? 0;
+  const statsRes = await postStatsProgress(
+    new NextRequest('http://localhost:3000/api/stats/progress', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ streak: 999999 }),
+    })
+  );
+  const afterAdminProfile = await db.profiles.findById(adminIdFromToken);
+  assert(
+    statsRes.status === 200 && (afterAdminProfile?.streak ?? 0) === streakBefore,
+    'POST /api/stats/progress ignores forged client streak: 999999'
+  );
+
+  const nanVidProgRes = await postVideoProgress(
+    new NextRequest('http://localhost:3000/api/videos/vid_test/progress', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ position: Number.NaN, watchDelta: 9999 }),
+    }),
+    { params: { videoId: 'vid_test' } }
+  );
+  assert(nanVidProgRes.status === 400, 'POST /api/videos/[videoId]/progress rejects NaN/invalid position (400)');
+
+  const reportRes = await postReports(
+    new NextRequest('http://localhost:3000/api/reports', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        questionId: questions[0]?.id || 'q1',
+        reason: 'Typo',
+        details: 'Test report details',
+        userEmail: 'forged-impersonator@evil.com',
+      }),
+    })
+  );
+  const reportBody = await reportRes.json();
+  assert(
+    reportRes.status === 200 && reportBody.report?.userEmail !== 'forged-impersonator@evil.com',
+    'POST /api/reports derives userEmail from authenticated session and ignores forged userEmail'
+  );
+
+  const certRes = await postAdminCertificates(
+    new NextRequest('http://localhost:3000/api/admin/certificates', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        action: 'issue',
+        studentName: 'Test Student',
+        studentEmail: 'cert-test@example.com',
+        subjectName: 'Anatomy',
+        scorePercentage: 150,
+      }),
+    })
+  );
+  const certBody = await certRes.json();
+  assert(
+    certRes.status === 200 &&
+      /^MED-EG-\d{4}-[0-9A-F]{12}$/.test(certBody.certificate?.verification_code || '') &&
+      certBody.certificate?.score_percentage === 100,
+    'POST /api/admin/certificates uses 12-hex crypto verification_code and clamps scorePercentage <= 100'
+  );
+
+  // -------------------------------------------------------------
   // Summary
   // -------------------------------------------------------------
   console.log('\n=============================================================');
@@ -659,6 +1265,7 @@ async function runTests() {
   if (failed > 0) {
     process.exit(1);
   }
+  process.exit(0);
 }
 
 runTests().catch((err) => {

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { checkRateLimit, resetRateLimit } from '@/lib/server/rate-limit';
+import {
+  extractClientIp,
+  checkRateLimitDistributed,
+  resetRateLimitDistributed,
+} from '@/lib/server/rate-limit';
 import { createToken, setAuthCookie, validateAdminPasswordComplexity, isConfiguredAdminEmail } from '@/lib/server/auth';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 import {
@@ -13,7 +17,7 @@ import {
 
 export async function POST(request: NextRequest) {
   try {
-    const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
+    const ip = extractClientIp(request);
     const userAgent = request.headers.get('user-agent') || 'Browser';
     const body = await request.json();
     const { email, password, accessToken, deviceId, deviceName, overrideDevice, totpCode } = body;
@@ -24,6 +28,84 @@ export async function POST(request: NextRequest) {
         const { data: { user: sbUser }, error: sbErr } = await supabaseAdmin.auth.getUser(accessToken);
         if (sbUser && !sbErr) {
           const profile = await db.profiles.findById(sbUser.id);
+          const effectiveRole =
+            isConfiguredAdminEmail(sbUser.email) || profile?.role === 'admin'
+              ? 'admin'
+              : (profile?.role || 'student');
+
+          if (effectiveRole === 'admin' && (profile as any)?.totpEnabled) {
+            const cleanSbEmail = (sbUser.email || '').toLowerCase().trim();
+            const submittedTotp = String(totpCode || body.totp || body.recoveryCode || '').trim();
+            if (!submittedTotp) {
+              return NextResponse.json(
+                {
+                  requiresTotp: true,
+                  message: 'رمز التحقق الثنائي (TOTP) مطلوب لتسجيل دخول المسؤول.',
+                },
+                { status: 200 }
+              );
+            }
+
+            const totpRateCheck = checkTotpRateLimit(cleanSbEmail, ip);
+            if (!totpRateCheck.allowed) {
+              return NextResponse.json(
+                {
+                  error: totpRateCheck.error,
+                  blocked: true,
+                  retryAfterSeconds: totpRateCheck.retryAfterSeconds,
+                },
+                { status: 429 }
+              );
+            }
+
+            const totpSecret = (profile as any)?.totpSecret || process.env.ADMIN_TOTP_SECRET;
+            let authSuccess = false;
+            const recoveryCodeHashes = (profile as any)?.recoveryCodeHashes || [];
+            if (/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/.test(submittedTotp) && recoveryCodeHashes.length > 0) {
+              const recoveryResult = verifyAndConsumeRecoveryCode(submittedTotp, recoveryCodeHashes);
+              if (recoveryResult.valid) {
+                authSuccess = true;
+                await db.profiles.update(sbUser.id, {
+                  recoveryCodeHashes: recoveryResult.remainingHashes,
+                } as any);
+              }
+            }
+
+            if (!authSuccess) {
+              const replayCheck = verifyTotpWithReplayProtection(
+                submittedTotp,
+                totpSecret,
+                (profile as any)?.lastTotpStep || 0
+              );
+              if (replayCheck.valid && replayCheck.timeStep) {
+                authSuccess = true;
+                await db.profiles.update(sbUser.id, {
+                  lastTotpStep: replayCheck.timeStep,
+                } as any);
+              } else if (replayCheck.error === 'TOKEN_ALREADY_USED') {
+                return NextResponse.json(
+                  {
+                    error: 'تم استخدام هذا الرمز بالفعل. يرجى الانتظار 30 ثانية لتوليد رمز جديد.',
+                    requiresTotp: true,
+                  },
+                  { status: 401 }
+                );
+              }
+            }
+
+            if (!authSuccess) {
+              return NextResponse.json(
+                {
+                  error: 'رمز التحقق الثنائي (أو رمز الاسترداد) غير صالح أو منتهي الصلاحية',
+                  requiresTotp: true,
+                },
+                { status: 401 }
+              );
+            }
+
+            resetTotpRateLimit(cleanSbEmail, ip);
+          }
+
           const activeDeviceId = deviceId || `dev_${Math.random().toString(36).substring(2, 10)}`;
           const activeDeviceName = deviceName || 'متصفح الطالب الحالي';
 
@@ -34,7 +116,7 @@ export async function POST(request: NextRequest) {
             ip,
             userAgent,
             Boolean(overrideDevice),
-            profile?.role || 'student'
+            effectiveRole
           );
 
           const response = NextResponse.json({
@@ -44,8 +126,8 @@ export async function POST(request: NextRequest) {
               id: sbUser.id,
               name: profile?.name || sbUser.user_metadata?.full_name || 'مستخدم',
               email: sbUser.email,
-              role: (isConfiguredAdminEmail(sbUser.email) || profile?.role === 'admin') ? 'admin' : (profile?.role || 'student'),
-              isAdmin: isConfiguredAdminEmail(sbUser.email) || profile?.role === 'admin',
+              role: effectiveRole,
+              isAdmin: effectiveRole === 'admin',
               yearLevel: profile?.yearLevel || 1,
               university: profile?.university,
               streak: profile?.streak || 0,
@@ -67,18 +149,23 @@ export async function POST(request: NextRequest) {
     }
 
     const cleanEmail = email.toLowerCase().trim();
-    const rateLimitKey = `login:${ip}:${cleanEmail}`;
+    const rateLimitKey = `login:ip-email:${ip}:${cleanEmail}`;
+    const emailRateLimitKey = `login:email:${cleanEmail}`;
 
-    // 1. Rate Limiting Check (Max 5 attempts / 15 mins)
-    const rateCheck = checkRateLimit(rateLimitKey, 5, 15 * 60 * 1000);
-    if (!rateCheck.allowed) {
+    // 1. Distributed Rate Limiting Check (IP+Email: 5/15m, Email: 10/15m)
+    const [rateCheck, emailRateCheck] = await Promise.all([
+      checkRateLimitDistributed(rateLimitKey, 5, 15 * 60 * 1000),
+      checkRateLimitDistributed(emailRateLimitKey, 10, 15 * 60 * 1000),
+    ]);
+    if (!rateCheck.allowed || !emailRateCheck.allowed) {
+      const retryAfter = Math.max(rateCheck.retryAfterSeconds, emailRateCheck.retryAfterSeconds);
       return NextResponse.json(
         {
           error: `تم تجاوز عدد المحاولات المسموح بها. الحساب محظور مؤقتاً لمدة ${Math.ceil(
-            rateCheck.retryAfterSeconds / 60
+            retryAfter / 60
           )} دقيقة.`,
           blocked: true,
-          retryAfterSeconds: rateCheck.retryAfterSeconds,
+          retryAfterSeconds: retryAfter,
         },
         { status: 429 }
       );
@@ -224,7 +311,10 @@ export async function POST(request: NextRequest) {
     }
 
     // 3. Clear rate limit on successful authentication
-    resetRateLimit(rateLimitKey);
+    await Promise.all([
+      resetRateLimitDistributed(rateLimitKey),
+      resetRateLimitDistributed(emailRateLimitKey),
+    ]);
 
     // 4. Single Active Device Management (MAX_ACTIVE_DEVICES = 1)
     const activeDeviceId = deviceId || `dev_${Math.random().toString(36).substring(2, 10)}`;

@@ -12,10 +12,23 @@ export async function GET(request: NextRequest) {
     const subscriptions = await db.subscriptions.getActive(auth.user.id);
     const devices = await db.devices.findByUserId(auth.user.id);
 
+    const u = auth.user as any;
     return NextResponse.json({
       user: {
-        ...auth.user,
-        isAdmin: auth.user.role === 'admin',
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        isAdmin: u.role === 'admin',
+        yearLevel: u.yearLevel,
+        university: u.university,
+        avatar: u.avatar,
+        streak: u.streak ?? 0,
+        onboardingCompleted: Boolean(u.onboardingCompleted),
+        mustChangePassword: Boolean(u.mustChangePassword),
+        createdAt: u.createdAt,
+        lastLoginDate: u.lastLoginDate,
+        totpEnabled: Boolean(u.totpEnabled),
         subscriptions,
         activeDevices: devices.map((d) => ({
           ...d,

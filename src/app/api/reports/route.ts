@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticateRequest, requireAdminRequest } from '@/lib/server/auth';
+import { extractClientIp, checkRateLimitDistributed } from '@/lib/server/rate-limit';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 export async function GET(request: NextRequest) {
@@ -44,15 +45,36 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const auth = await authenticateRequest(request);
-    const body = await request.json();
-    const { questionId, subjectId, reason, details, userEmail, userName } = body;
+    const clientIp = extractClientIp(request);
+    const rateKey = auth?.user?.id ? `reports:user:${auth.user.id}` : `reports:ip:${clientIp}`;
+    const rate = await checkRateLimitDistributed(rateKey, 10, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: 'RATE_LIMITED', message: 'تم تجاوز الحد المسموح لإرسال البلاغات مؤقتاً.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
+    }
 
-    if (!questionId || !reason || !details) {
+    const body = await request.json();
+    const { questionId, subjectId, reason, details } = body;
+
+    if (
+      typeof questionId !== 'string' ||
+      !questionId.trim() ||
+      typeof reason !== 'string' ||
+      !reason.trim() ||
+      typeof details !== 'string' ||
+      !details.trim()
+    ) {
       return NextResponse.json({ error: 'Missing report fields' }, { status: 400 });
     }
 
-    const finalEmail = auth?.user?.email || userEmail || 'student@medbank.eg';
-    const finalName = auth?.user?.name || userName || 'طالب منصة بنك أسئلة الطب';
+    if (reason.trim().length > 200 || details.trim().length > 2000) {
+      return NextResponse.json({ error: 'Report text exceeds maximum allowed length' }, { status: 400 });
+    }
+
+    const finalEmail = auth?.user?.email || 'guest@medicology.eg';
+    const finalName = auth?.user?.name || 'زائر';
 
     let savedReport = null;
 
@@ -90,8 +112,8 @@ export async function POST(request: NextRequest) {
       savedReport = await db.reports.create({
         questionId,
         subjectId: subjectId || 'general',
-        reason,
-        details,
+        reason: reason.trim() as any,
+        details: details.trim(),
         userEmail: finalEmail,
         userName: finalName,
       });

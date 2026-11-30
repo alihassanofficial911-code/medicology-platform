@@ -173,6 +173,14 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // Security: Admin accounts with TOTP enabled cannot bypass 2FA via OAuth callback
+    const hasTotpEnabled = Boolean(profile?.totp_enabled || (localProfile as any)?.totpEnabled);
+    if (role === 'admin' && hasTotpEnabled) {
+      return NextResponse.redirect(
+        new URL('/login?error=admin_totp_required&redirect=/admin', origin)
+      );
+    }
+
     // 3. Register device session
     const deviceId = `dev_google_${Math.random().toString(36).substring(2, 9)}`;
     const deviceName = 'متصفح Google OAuth';

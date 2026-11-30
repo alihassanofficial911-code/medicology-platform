@@ -1,39 +1,43 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
+function isAuthorizedCronRequest(request: NextRequest): boolean {
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  if (!cronSecret) {
+    return process.env.NODE_ENV !== 'production';
+  }
+  const authHeader = request.headers.get('authorization') || '';
+  const expected = `Bearer ${cronSecret}`;
+  const a = Buffer.from(authHeader);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 export async function GET(request: NextRequest) {
   const startTime = Date.now();
 
+  if (!isAuthorizedCronRequest(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
-    let modulesCount: number | null = null;
-    let questionsCount: number | null = null;
     let dbStatus = 'not_configured';
 
     if (isSupabaseServerConfigured && supabaseAdmin) {
-      // Execute lightweight real read queries to keep PostgreSQL active & prevent 7-day inactivity pause
-      const [modulesRes, questionsRes] = await Promise.all([
-        supabaseAdmin.from('modules').select('id', { count: 'exact', head: true }),
-        supabaseAdmin.from('questions').select('id', { count: 'exact', head: true }),
-      ]);
-
-      modulesCount = modulesRes.count;
-      questionsCount = questionsRes.count;
-      dbStatus = modulesRes.error ? 'degraded' : 'active';
+      const { error } = await supabaseAdmin
+        .from('modules')
+        .select('id', { count: 'exact', head: true });
+      dbStatus = error ? 'degraded' : 'active';
     }
 
     return NextResponse.json(
       {
         success: true,
-        message: 'Supabase keep-alive ping executed successfully',
+        status: dbStatus,
         timestamp: new Date().toISOString(),
-        supabase: {
-          status: dbStatus,
-          isConfigured: isSupabaseServerConfigured,
-          modulesCount,
-          questionsCount,
-        },
         latencyMs: Date.now() - startTime,
       },
       {
@@ -43,11 +47,11 @@ export async function GET(request: NextRequest) {
         },
       }
     );
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || 'Keep-alive ping failed',
+        error: 'Keep-alive ping failed',
         timestamp: new Date().toISOString(),
         latencyMs: Date.now() - startTime,
       },

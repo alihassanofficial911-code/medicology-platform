@@ -55,7 +55,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Question, QuestionType, Difficulty, YearLevel, SubscriptionPlanType, QuestionReport, StudentTestimonial, RefundRequest, Video, VideoAttachment } from '@/lib/types';
 import { getVideoProvider } from '@/lib/video/providers';
 import { BANNED_TEST_VIDEO_IDS } from '@/lib/video/providers/youtube';
-import { getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel } from '@/lib/utils';
+import { getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel, sanitizeSafeUrl } from '@/lib/utils';
 import { universities, allQuestions } from '@/lib/sample-data';
 import { getAllQuestionReports, updateReportStatus } from '@/lib/question-interactions';
 import { getStoredTestimonials, saveTestimonials } from '@/lib/data/testimonials';
@@ -1867,7 +1867,22 @@ export default function AdminPage() {
   }
 
   if (!user) {
-    return <AdminDirectLoginForm login={login} />;
+    if (typeof window !== 'undefined') {
+      window.location.replace('/login?redirect=/admin');
+    }
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center px-4 py-16">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-slate-400">
+            {isAr ? 'جارٍ التحويل إلى صفحة تسجيل الدخول...' : 'Redirecting to login...'}
+          </p>
+          <a href="/login?redirect=/admin" className="text-xs text-primary-500 underline">
+            {isAr ? 'الانتقال إلى تسجيل الدخول' : 'Go to Login'}
+          </a>
+        </div>
+      </div>
+    );
   }
 
   if (!isAdmin) {
@@ -3569,8 +3584,8 @@ export default function AdminPage() {
                         {payment.transferRef && (
                           <span>{isAr ? 'كود العملية / المرجع:' : 'Transaction Reference:'} <strong className="font-mono text-primary-600">{payment.transferRef}</strong></span>
                         )}
-                        {payment.proofImageUrl && (
-                          <a href={payment.proofImageUrl} target="_blank" rel="noreferrer" className="text-teal-600 hover:underline font-bold">
+                        {sanitizeSafeUrl(payment.proofImageUrl) && (
+                          <a href={sanitizeSafeUrl(payment.proofImageUrl)!} target="_blank" rel="noopener noreferrer" className="text-teal-600 hover:underline font-bold">
                             {isAr ? '🔍 معاينة صورة إيصال التحويل' : '🔍 View Payment Receipt'}
                           </a>
                         )}
@@ -5362,9 +5377,9 @@ export default function AdminPage() {
                         </div>
 
                         <div className="flex items-center gap-2">
-                          {att.url && (
+                          {sanitizeSafeUrl(att.url) && (
                             <a
-                              href={att.url}
+                              href={sanitizeSafeUrl(att.url)!}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="py-1 px-2.5 rounded-lg bg-primary-50 dark:bg-primary-950 text-primary-600 dark:text-primary-300 hover:bg-primary-100 text-[11px] font-bold flex items-center gap-1"
@@ -6879,9 +6894,9 @@ export default function AdminPage() {
                                   {att.size && <span className="text-[10px] text-slate-400 font-mono">({att.size})</span>}
                                 </div>
                                 <div className="flex items-center gap-1">
-                                  {att.url && (
+                                  {sanitizeSafeUrl(att.url) && (
                                     <a
-                                      href={att.url}
+                                      href={sanitizeSafeUrl(att.url)!}
                                       target="_blank"
                                       rel="noopener noreferrer"
                                       className="p-1 text-primary-600 hover:text-primary-800"

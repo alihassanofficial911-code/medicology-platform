@@ -7,9 +7,33 @@ import { NextRequest, NextResponse } from 'next/server';
  * and simplify CSP connect-src requirements.
  */
 
+const MAX_ENVELOPE_BYTES = 512 * 1024;
+
 export async function POST(request: NextRequest) {
   try {
+    const configuredDsnRaw = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim();
+    if (!configuredDsnRaw) {
+      return NextResponse.json({ error: 'Sentry tunnel not configured' }, { status: 503 });
+    }
+
+    let configuredDsn: URL;
+    try {
+      configuredDsn = new URL(configuredDsnRaw);
+    } catch {
+      return NextResponse.json({ error: 'Sentry tunnel misconfigured' }, { status: 503 });
+    }
+    const configuredProjectId = configuredDsn.pathname.replace(/^\/+|\/+$/g, '');
+
+    const contentLength = Number(request.headers.get('content-length') || 0);
+    if (contentLength > MAX_ENVELOPE_BYTES) {
+      return NextResponse.json({ error: 'Envelope too large' }, { status: 413 });
+    }
+
     const envelope = await request.text();
+    if (Buffer.byteLength(envelope, 'utf8') > MAX_ENVELOPE_BYTES) {
+      return NextResponse.json({ error: 'Envelope too large' }, { status: 413 });
+    }
+
     const lines = envelope.split('\n');
     if (lines.length < 2) {
       return NextResponse.json({ error: 'Invalid envelope' }, { status: 400 });
@@ -17,21 +41,22 @@ export async function POST(request: NextRequest) {
 
     const header = JSON.parse(lines[0]);
     const dsn = header.dsn;
-    if (!dsn) {
+    if (!dsn || typeof dsn !== 'string') {
       return NextResponse.json({ error: 'Missing DSN in envelope' }, { status: 400 });
     }
 
     const dsnUrl = new URL(dsn);
-    const projectId = dsnUrl.pathname.replace('/', '');
+    const projectId = dsnUrl.pathname.replace(/^\/+|\/+$/g, '');
 
-    // Allow only legitimate sentry domains
-    const allowedHosts = ['.sentry.io', '.ingest.sentry.io', '.ingest.de.sentry.io', '.ingest.us.sentry.io'];
-    const isAllowedHost = allowedHosts.some((h) => dsnUrl.hostname.endsWith(h));
-    if (!isAllowedHost) {
-      return NextResponse.json({ error: 'Target host not allowed' }, { status: 403 });
+    if (
+      dsnUrl.protocol !== 'https:' ||
+      dsnUrl.hostname !== configuredDsn.hostname ||
+      projectId !== configuredProjectId
+    ) {
+      return NextResponse.json({ error: 'Target DSN not allowed' }, { status: 403 });
     }
 
-    const upstreamUrl = `https://${dsnUrl.hostname}/api/${projectId}/envelope/`;
+    const upstreamUrl = `https://${configuredDsn.hostname}/api/${configuredProjectId}/envelope/`;
     const res = await fetch(upstreamUrl, {
       method: 'POST',
       body: envelope,

@@ -23,11 +23,28 @@ function ForgotPasswordForm() {
     }
 
     setLoading(true);
-    // Simulate / Trigger password reset
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(
+          data.message ||
+            (language === 'ar' ? 'تعذّر إرسال رابط التعيين حالياً' : 'Could not send reset link right now')
+        );
+        return;
+      }
       setSubmitted(true);
-    }, 600);
+    } catch {
+      setError(
+        language === 'ar' ? 'حدث خطأ في الاتصال بالخادم' : 'Network error while contacting server'
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

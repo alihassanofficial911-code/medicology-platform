@@ -424,9 +424,15 @@ CREATE POLICY "Admins manage subscriptions" ON public.subscriptions
 CREATE POLICY "Admins manage promo codes" ON public.promo_codes
     FOR ALL USING (public.is_admin());
 
--- Redemptions (Users view own, admins view all)
+-- Redemptions (Users view own only, admins manage)
 CREATE POLICY "Users view own redemptions" ON public.redemptions
-    FOR ALL USING (auth.uid() = user_id OR public.is_admin());
+    FOR SELECT TO authenticated
+    USING (auth.uid() = user_id OR public.is_admin());
+
+CREATE POLICY "Admins manage redemptions" ON public.redemptions
+    FOR ALL TO authenticated
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 -- Testimonials (Only approved non-generated visible to public)
 CREATE POLICY "Public views approved real testimonials" ON public.testimonials
@@ -440,7 +446,15 @@ CREATE POLICY "Users view own payments" ON public.payments
     FOR SELECT USING (auth.uid() = user_id OR public.is_admin());
 
 CREATE POLICY "Users can submit payment proofs" ON public.payments
-    FOR INSERT WITH CHECK (auth.uid() = user_id);
+    FOR INSERT TO authenticated
+    WITH CHECK (
+        auth.uid() = user_id
+        AND status = 'pending'
+        AND reviewed_at IS NULL
+        AND paymob_transaction_id IS NULL
+        AND paymob_order_id IS NULL
+        AND method IN ('vodafone_cash', 'instapay', 'fawry')
+    );
 
 CREATE POLICY "Admins manage payments" ON public.payments
     FOR ALL USING (public.is_admin());
@@ -471,3 +485,240 @@ VALUES
     ('sources_section_visible', '{"visible": false}'::jsonb),
     ('free_trial_limit', '{"max_questions_per_subject": 5}'::jsonb)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+
+
+-- ============================================================================
+-- Atomic Promo Code Redemption RPC
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.redeem_promo_code_atomic(
+  p_code TEXT,
+  p_user_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_trimmed TEXT;
+  v_now TIMESTAMPTZ := pg_catalog.now();
+  v_end TIMESTAMPTZ;
+  v_promo public.promo_codes%ROWTYPE;
+  v_sub public.subscriptions%ROWTYPE;
+  v_tier TEXT;
+  v_plan_title TEXT;
+BEGIN
+  v_trimmed := pg_catalog.btrim(COALESCE(p_code, ''));
+  IF v_trimmed = '' THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'success', FALSE,
+      'code', 'INVALID_CODE',
+      'message', 'يرجى إدخال رمز الكود'
+    );
+  END IF;
+
+  SELECT *
+  INTO v_promo
+  FROM public.promo_codes
+  WHERE pg_catalog.lower(code) = pg_catalog.lower(v_trimmed)
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'success', FALSE,
+      'code', 'NOT_FOUND',
+      'message', 'كود الخصم غير موجود'
+    );
+  END IF;
+
+  IF NOT COALESCE(v_promo.is_active, FALSE) THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'success', FALSE,
+      'code', 'INACTIVE',
+      'message', 'هذا الكود غير مفعّل حالياً'
+    );
+  END IF;
+
+  IF COALESCE(v_promo.times_used, 0) >= v_promo.max_uses THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'success', FALSE,
+      'code', 'MAX_USES_REACHED',
+      'message', 'وصل هذا الكود للحد الأقصى لمرات الاستخدام'
+    );
+  END IF;
+
+  IF v_promo.expires_at IS NOT NULL AND v_promo.expires_at <= v_now THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'success', FALSE,
+      'code', 'EXPIRED',
+      'message', 'انتهت صلاحية هذا الكود'
+    );
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.redemptions
+    WHERE promo_code_id = v_promo.id
+      AND user_id = p_user_id
+  ) THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'success', FALSE,
+      'code', 'ALREADY_REDEEMED',
+      'message', 'لقد استخدمت هذا الكود مسبقاً'
+    );
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.subscriptions s
+    WHERE s.user_id = p_user_id
+      AND s.status = 'active'
+      AND s.end_date > v_now
+      AND (
+        s.plan_type = 'monthly_all'
+        OR (
+          s.plan_type = v_promo.plan_type
+          AND COALESCE(s.subject_id, '') = COALESCE(v_promo.subject_id, '')
+          AND COALESCE(s.year_level, -1) = COALESCE(v_promo.year_level, -1)
+        )
+      )
+  ) THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'success', FALSE,
+      'code', 'ACTIVE_SUBSCRIPTION_EXISTS',
+      'message', 'لديك اشتراك نشط بالفعل يغطي هذه الباقة'
+    );
+  END IF;
+
+  v_end := v_now + (COALESCE(v_promo.duration_days, 30) * INTERVAL '1 day');
+
+  INSERT INTO public.redemptions (promo_code_id, user_id, redeemed_at)
+  VALUES (v_promo.id, p_user_id, v_now);
+
+  UPDATE public.promo_codes
+  SET times_used = COALESCE(times_used, 0) + 1
+  WHERE id = v_promo.id;
+
+  INSERT INTO public.subscriptions (
+    user_id, plan_type, subject_id, year_level, status,
+    start_date, end_date, price_paid, payment_method, payment_ref
+  )
+  VALUES (
+    p_user_id, v_promo.plan_type, v_promo.subject_id, v_promo.year_level, 'active',
+    v_now, v_end, 0, 'code', 'CODE:' || v_promo.code
+  )
+  RETURNING * INTO v_sub;
+
+  v_tier := CASE
+    WHEN v_promo.plan_type IN ('basic', 'pro', 'ultimate') THEN v_promo.plan_type
+    ELSE 'pro'
+  END;
+
+  UPDATE public.profiles
+  SET subscription_tier = v_tier
+  WHERE id = p_user_id;
+
+  v_plan_title := CASE
+    WHEN v_promo.plan_type = 'monthly_all' THEN 'الباقة الشهرية الشاملة'
+    WHEN v_promo.plan_type = 'yearly_year' THEN 'باقة العام الدراسي'
+    ELSE 'اشتراك مادة واحدة'
+  END;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'success', TRUE,
+    'code', 'REDEEMED',
+    'message', pg_catalog.format('تم تفعيل الاشتراك بنجاح بخصم %s%%! 🎉', COALESCE(v_promo.discount_percent, 100)),
+    'discount_percent', COALESCE(v_promo.discount_percent, 100),
+    'subscription', pg_catalog.jsonb_build_object(
+      'id', v_sub.id,
+      'userId', v_sub.user_id,
+      'planType', v_sub.plan_type,
+      'planTitleAr', v_plan_title,
+      'subjectId', v_sub.subject_id,
+      'yearLevel', v_sub.year_level,
+      'startDate', v_sub.start_date,
+      'endDate', v_sub.end_date,
+      'status', v_sub.status,
+      'paymentMethod', 'code',
+      'pricePaid', 0,
+      'transactionRef', v_sub.payment_ref
+    )
+  );
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN pg_catalog.jsonb_build_object(
+      'success', FALSE,
+      'code', 'ALREADY_REDEEMED',
+      'message', 'لقد استخدمت هذا الكود مسبقاً'
+    );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.redeem_promo_code_atomic(TEXT, UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.redeem_promo_code_atomic(TEXT, UUID) TO service_role;
+
+
+-- ============================================================================
+-- Distributed Rate Limits Store
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.rate_limits (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL DEFAULT 1,
+  reset_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.now()
+);
+
+ALTER TABLE public.rate_limits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.rate_limits FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.check_rate_limit_atomic(
+  p_key TEXT,
+  p_max_attempts INTEGER,
+  p_window_ms BIGINT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_now TIMESTAMPTZ := pg_catalog.now();
+  v_window INTERVAL := (GREATEST(p_window_ms, 1000)::TEXT || ' milliseconds')::INTERVAL;
+  v_count INTEGER;
+  v_reset_at TIMESTAMPTZ;
+  v_retry_seconds INTEGER;
+BEGIN
+  INSERT INTO public.rate_limits (key, count, reset_at, updated_at)
+  VALUES (p_key, 1, v_now + v_window, v_now)
+  ON CONFLICT (key) DO UPDATE
+  SET
+    count = CASE
+      WHEN public.rate_limits.reset_at <= v_now THEN 1
+      ELSE public.rate_limits.count + 1
+    END,
+    reset_at = CASE
+      WHEN public.rate_limits.reset_at <= v_now THEN v_now + v_window
+      ELSE public.rate_limits.reset_at
+    END,
+    updated_at = v_now
+  RETURNING count, reset_at INTO v_count, v_reset_at;
+
+  IF v_count > p_max_attempts THEN
+    v_retry_seconds := GREATEST(1, CEIL(EXTRACT(EPOCH FROM (v_reset_at - v_now)))::INTEGER);
+    RETURN pg_catalog.jsonb_build_object(
+      'allowed', FALSE,
+      'remaining', 0,
+      'retryAfterSeconds', v_retry_seconds
+    );
+  END IF;
+
+  RETURN pg_catalog.jsonb_build_object(
+    'allowed', TRUE,
+    'remaining', GREATEST(0, p_max_attempts - v_count),
+    'retryAfterSeconds', 0
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.check_rate_limit_atomic(TEXT, INTEGER, BIGINT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.check_rate_limit_atomic(TEXT, INTEGER, BIGINT) TO service_role;

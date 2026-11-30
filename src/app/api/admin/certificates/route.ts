@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRequest } from '@/lib/server/auth';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
@@ -143,15 +144,17 @@ export async function POST(request: NextRequest) {
       }
 
       const year = new Date().getFullYear();
-      const randomCode = Math.random().toString(36).substring(2, 7).toUpperCase();
+      const randomCode = crypto.randomBytes(6).toString('hex').toUpperCase();
       const verificationCode = `MED-EG-${year}-${randomCode}`;
+      const rawScore = Number(scorePercentage);
+      const safeScore = Number.isFinite(rawScore) ? Math.min(100, Math.max(0, rawScore)) : 100;
 
       const newCert = {
         student_name: studentName.trim(),
         student_email: studentEmail.trim().toLowerCase(),
         subject_id: subjectId || 'general',
         subject_name: subjectName.trim(),
-        score_percentage: Number(scorePercentage) || 100,
+        score_percentage: safeScore,
         verification_code: verificationCode,
         status: 'active',
         issue_date: new Date().toISOString(),

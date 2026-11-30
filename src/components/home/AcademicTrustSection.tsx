@@ -9,9 +9,9 @@ export default function AcademicTrustSection() {
   // MUST default to false so server-rendered HTML never contains unverified claims
   const [isVisible, setIsVisible] = useState(false);
 
-  // Check admin settings toggle on server
+  // Check public settings toggle on server
   useEffect(() => {
-    fetch('/api/admin/settings')
+    fetch('/api/settings/public')
       .then((res) => res.json())
       .then((data) => {
         // Only show if explicitly enabled by admin in site settings

@@ -161,16 +161,6 @@ export async function middleware(request: NextRequest) {
     }
 
     if (!isAdmin) {
-      if (!token && request.nextUrl.pathname === '/admin') {
-        // Allow the direct admin login form on /admin to be displayed
-        const response = NextResponse.next();
-        response.headers.set('x-nonce', nonce);
-        response.headers.set('Content-Security-Policy', cspDirectives.join('; '));
-        response.headers.set('X-Content-Type-Options', 'nosniff');
-        response.headers.set('X-Frame-Options', 'DENY');
-        response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        return response;
-      }
       if (!token) {
         return NextResponse.redirect(new URL('/login?redirect=/admin', request.url));
       }

@@ -81,23 +81,27 @@ export async function POST(request: NextRequest) {
 
     const userId = auth.user.id;
     const body = await request.json();
-    const { streak, targetExamDate, mistakes, notes } = body;
+    const { targetExamDate, mistakes, notes } = body;
 
-    // Update user profile fields
+    // Never trust client-supplied streak; only allow validated targetExamDate
     const updates: any = {};
-    if (typeof streak === 'number') updates.streak = streak;
-    if (targetExamDate) updates.targetExamDate = targetExamDate;
+    if (typeof targetExamDate === 'string' && targetExamDate.trim()) {
+      const parsedDate = Date.parse(targetExamDate);
+      if (!Number.isNaN(parsedDate)) {
+        updates.targetExamDate = new Date(parsedDate).toISOString();
+      }
+    }
     if (Object.keys(updates).length > 0) {
       await db.profiles.update(userId, updates);
     }
 
-    // Sync mistakes if array provided
+    // Sync mistakes if array provided (capped at 100)
     if (Array.isArray(mistakes)) {
-      for (const m of mistakes) {
-        if (m.questionId) {
+      for (const m of mistakes.slice(0, 100)) {
+        if (m && typeof m.questionId === 'string' && m.questionId.trim()) {
           await db.attempts.record({
             userId,
-            questionId: m.questionId,
+            questionId: m.questionId.trim(),
             selectedAnswer: -1,
             isCorrect: m.box > 1,
             mode: 'sync',
@@ -106,10 +110,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Sync notes if object provided
+    // Sync notes if object provided (capped at 100 entries, <= 5000 chars each)
     if (notes && typeof notes === 'object') {
-      for (const [qId, noteText] of Object.entries(notes)) {
-        if (typeof noteText === 'string') {
+      for (const [qId, noteText] of Object.entries(notes).slice(0, 100)) {
+        if (typeof noteText === 'string' && noteText.length <= 5000) {
           await db.notes.save(userId, qId, noteText);
         }
       }

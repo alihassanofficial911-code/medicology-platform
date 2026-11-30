@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRequest } from '@/lib/server/auth';
 import { db } from '@/lib/db';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const adminAuth = await requireAdminRequest(request);
+    if (!adminAuth) {
+      return NextResponse.json({ error: 'غير مصرح لك بالوصول (يتطلب صلاحية مدير)' }, { status: 403 });
+    }
+
     const settings = await db.siteSettings.get();
     return NextResponse.json({ success: true, settings });
   } catch (err) {

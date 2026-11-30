@@ -38,7 +38,7 @@ export async function POST(
 
     const { position, completed, watchDelta } = body;
 
-    if (typeof position !== 'number' || position < 0) {
+    if (typeof position !== 'number' || !Number.isFinite(position) || position < 0) {
       return NextResponse.json(
         { success: false, error: 'موضع المشاهدة غير صالح' },
         { status: 400 }
@@ -53,12 +53,19 @@ export async function POST(
       );
     }
 
+    const maxPosition = Math.max(video.durationSeconds || 86400, 86400);
+    const safePosition = Math.min(Math.floor(position), maxPosition);
+    const safeWatchDelta =
+      typeof watchDelta === 'number' && Number.isFinite(watchDelta)
+        ? Math.min(Math.max(0, Math.floor(watchDelta)), 300)
+        : 0;
+
     const progress = await db.videoProgress.save(
       auth.user.id,
       videoId,
-      position,
+      safePosition,
       Boolean(completed),
-      typeof watchDelta === 'number' ? watchDelta : 0
+      safeWatchDelta
     );
 
     return NextResponse.json({
