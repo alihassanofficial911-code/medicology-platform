@@ -1,0 +1,9 @@
+{
+  "regions": ["cdg1"],
+  "crons": [
+    {
+      "path": "/api/cron/keep-alive",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}

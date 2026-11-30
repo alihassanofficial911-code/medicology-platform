@@ -1,0 +1,26 @@
+# Vercel Ignore Configuration
+
+# Build outputs & caches (Must be built freshly on Vercel Linux)
+.next
+.vercel
+node_modules
+.git
+
+# Local database cache (Persisted in Supabase PostgreSQL)
+.data
+
+# Large SQL files
+supabase/seed_questions.sql
+supabase/*.sql
+
+# Heavy migration & test scripts (preserving scripts/generate-build-info.js for build)
+scripts/seed_*
+scripts/test-*
+scripts/migrate-*
+scripts/install-git-portable.mjs
+scripts/backup-*
+
+# Temporary & Local Logs
+*.log
+.DS_Store
+Thumbs.db

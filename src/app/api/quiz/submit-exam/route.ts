@@ -1,0 +1,147 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
+import { db } from '@/lib/db';
+import { authenticateRequest } from '@/lib/server/auth';
+import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
+
+interface SubmissionItem {
+  questionId: string;
+  selectedAnswer: number | null;
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { sessionId, subjectId, submissions, timeTakenSeconds } = body;
+
+    if (!Array.isArray(submissions)) {
+      return NextResponse.json({ error: 'Invalid submissions list' }, { status: 400 });
+    }
+
+    const auth = await authenticateRequest(request);
+    const userId = auth?.user?.id;
+
+    let correctCount = 0;
+    let wrongCount = 0;
+    let unansweredCount = 0;
+
+    const questionResults = [];
+
+    for (const sub of (submissions as SubmissionItem[])) {
+      const q = await db.questions.findById(sub.questionId, true); // Get full question with answer on server
+      if (!q) continue;
+
+      const isUnanswered = sub.selectedAnswer === null || sub.selectedAnswer === undefined;
+      const isCorrect = !isUnanswered && sub.selectedAnswer === q.correctAnswer;
+
+      if (isUnanswered) {
+        unansweredCount += 1;
+      } else if (isCorrect) {
+        correctCount += 1;
+      } else {
+        wrongCount += 1;
+      }
+
+      // Record attempt and spaced repetition if user is authenticated
+      if (userId && !isUnanswered) {
+        await db.attempts.record({
+          userId,
+          questionId: sub.questionId,
+          selectedAnswer: sub.selectedAnswer!,
+          isCorrect,
+          mode: 'exam',
+          sessionId,
+          timeSpentSeconds: Math.round((timeTakenSeconds || 60) / submissions.length),
+        });
+      }
+
+      // Return answer & explanation only after exam submission
+      questionResults.push({
+        questionId: q.id,
+        userAnswer: sub.selectedAnswer,
+        correctAnswer: q.correctAnswer,
+        isCorrect,
+        explanation: q.explanation,
+        reference: q.reference,
+      });
+    }
+
+    const total = submissions.length;
+    const score = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+    const isUUID = (str?: string) => Boolean(str && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str));
+    const finalSessionId = isUUID(sessionId) ? sessionId : crypto.randomUUID();
+
+    // Sync to Supabase quiz_sessions & user_stats for authenticated students
+    if (userId && isSupabaseServerConfigured && supabaseAdmin && isUUID(userId)) {
+      try {
+        const { error: sessErr } = await supabaseAdmin.from('quiz_sessions').insert({
+          id: finalSessionId,
+          user_id: userId,
+          mode: 'exam',
+          module_id: subjectId || 'anatomy',
+          question_ids: submissions.map((s: SubmissionItem) => s.questionId),
+          total_questions: total,
+          score: score,
+          correct_answers: correctCount,
+          wrong_answers: wrongCount,
+          time_spent_seconds: timeTakenSeconds || 0,
+          answers: submissions,
+          completed: true,
+          completed_at: new Date().toISOString(),
+        });
+
+        if (sessErr) {
+          console.warn('Error inserting quiz session:', sessErr.message);
+        }
+
+        // Update user_stats
+        const { data: curStats } = await supabaseAdmin
+          .from('user_stats')
+          .select('*')
+          .eq('user_id', userId)
+          .maybeSingle();
+
+        const solved = (curStats?.total_questions_solved || 0) + (correctCount + wrongCount);
+        const correct = (curStats?.total_correct || 0) + correctCount;
+        const wrong = (curStats?.total_wrong || 0) + wrongCount;
+        const acc = solved > 0 ? Number(((correct / solved) * 100).toFixed(2)) : 0;
+        const streak = (curStats?.streak || 0) + 1;
+        const longest = Math.max(streak, curStats?.longest_streak || 0);
+
+        await supabaseAdmin.from('user_stats').upsert({
+          user_id: userId,
+          total_questions_solved: solved,
+          total_correct: correct,
+          total_wrong: wrong,
+          accuracy_rate: acc,
+          streak: streak,
+          longest_streak: longest,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'user_id' });
+
+        // Update profile streak
+        await supabaseAdmin
+          .from('profiles')
+          .update({ streak_count: streak, daily_streak: streak, last_active_at: new Date().toISOString() })
+          .eq('id', userId);
+      } catch (syncErr) {
+        console.warn('Error syncing quiz session to Supabase:', syncErr);
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      sessionId: finalSessionId,
+      totalQuestions: total,
+      correctAnswers: correctCount,
+      wrongAnswers: wrongCount,
+      unanswered: unansweredCount,
+      score,
+      timeTaken: timeTakenSeconds || 0,
+      questionResults,
+    });
+  } catch (err) {
+    console.error('Submit exam error:', err);
+    return NextResponse.json({ error: 'Failed to process exam results' }, { status: 500 });
+  }
+}

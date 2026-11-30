@@ -1,0 +1,35 @@
+{
+  "name": "med-question-bank",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "node scripts/generate-build-info.js && next build",
+    "start": "next start",
+    "predeploy": "npx tsx scripts/run-predeploy-checks.ts",
+    "lint": "next lint",
+    "check:env": "npx tsx scripts/check-env.ts",
+    "test:rls": "npx tsx scripts/test-live-rls.ts"
+  },
+  "dependencies": {
+    "@sentry/nextjs": "^11.9.0",
+    "@supabase/auth-helpers-nextjs": "^0.10.0",
+    "@supabase/supabase-js": "^2.118.0",
+    "lucide-react": "^0.441.0",
+    "next": "14.2.15",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.12.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.16.0",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.41",
+    "sharp": "^0.35.5",
+    "tailwindcss": "^3.4.10",
+    "typescript": "^5.5.4",
+    "vercel": "^65.5.0"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "appId": "eg.medicology.app",
+  "appName": "Medicology",
+  "webDir": "public",
+  "server": {
+    "url": "https://med-question-bank.vercel.app",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#0d9488"
+  },
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#0d9488"
+  }
+}

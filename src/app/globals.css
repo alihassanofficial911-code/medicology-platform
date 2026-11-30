@@ -1,0 +1,887 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #0d9488;
+  --color-primary-light: #14b8a6;
+  --color-primary-dark: #0f766e;
+  --color-bg: #ffffff;
+  --color-bg-secondary: #f8fafc;
+  --color-text: #0f172a;
+  --color-text-secondary: #64748b;
+  --color-border: #e2e8f0;
+  --color-card: #ffffff;
+}
+
+.dark {
+  --color-bg: #0f172a;
+  --color-bg-secondary: #1e293b;
+  --color-text: #f1f5f9;
+  --color-text-secondary: #94a3b8;
+  --color-border: #334155;
+  --color-card: #1e293b;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: 'Cairo', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif;
+  font-display: swap;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  min-height: 100vh;
+  transition: background-color 0.3s ease, color 0.3s ease;
+  overflow-x: clip;
+  overflow-y: auto !important;
+  touch-action: pan-y pinch-zoom !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Mixed content direction support */
+.ltr-text {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.rtl-text {
+  direction: rtl;
+  unicode-bidi: isolate;
+}
+
+/* Medical terms in English within Arabic text */
+.medical-term {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-weight: 500;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+
+/* إخفاء أشرطة التمرير الفرعية في التبويبات والقوائم الأفقية */
+.no-scrollbar::-webkit-scrollbar,
+[role="tablist"]::-webkit-scrollbar,
+.overflow-x-auto::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.no-scrollbar,
+[role="tablist"],
+.overflow-x-auto {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+}
+
+@media (max-width: 768px) {
+  html, body {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, a, input, select {
+    -webkit-tap-highlight-color: transparent;
+  }
+  ::-webkit-scrollbar {
+    display: none !important;
+    width: 0px !important;
+    height: 0px !important;
+  }
+}
+
+/* Animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.4s ease-out forwards;
+}
+
+/* Sleek Editorial & Apple-Style Fluid Motion */
+@keyframes sleekBlurIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+.animate-sleek-in {
+  animation: sleekBlurIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity, filter;
+}
+
+@keyframes sleekQuestionSlide {
+  0% {
+    opacity: 0;
+    transform: translateX(12px);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+    filter: blur(0px);
+  }
+}
+
+.animate-sleek-question {
+  animation: sleekQuestionSlide 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity, filter;
+}
+
+/* Sleek Card Hover (AMBOSS & Apple-Style Fluid Motion) */
+.card-sleek {
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-sleek:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 28px -6px rgba(13, 148, 136, 0.08), 0 6px 12px -4px rgba(13, 148, 136, 0.04);
+  border-color: rgba(13, 148, 136, 0.4);
+}
+
+/* Question card animations */
+.question-enter {
+  animation: fadeInUp 0.3s ease-out;
+}
+
+/* Progress bar animation */
+.progress-bar-fill {
+  transition: width 0.5s ease-in-out;
+}
+
+/* Button hover effects */
+.btn-primary {
+  @apply bg-primary-600 text-white px-6 py-3 rounded-xl font-semibold 
+         hover:bg-primary-700 active:scale-95 transition-all duration-200
+         shadow-lg shadow-primary-500/20 hover:shadow-xl hover:shadow-primary-500/30;
+}
+
+.btn-secondary {
+  @apply bg-white dark:bg-slate-800 text-primary-600 dark:text-primary-400 
+         border-2 border-primary-200 dark:border-primary-800 px-6 py-3 rounded-xl 
+         font-semibold hover:bg-primary-50 dark:hover:bg-slate-700 
+         active:scale-95 transition-all duration-200;
+}
+
+.btn-ghost {
+  @apply text-slate-600 dark:text-slate-300 px-4 py-2 rounded-lg 
+         hover:bg-slate-100 dark:hover:bg-slate-800 
+         active:scale-95 transition-all duration-200;
+}
+
+/* Card styles */
+.card {
+  @apply bg-white dark:bg-slate-800 rounded-2xl shadow-sm 
+         border border-slate-100 dark:border-slate-700
+         transition-all duration-200;
+}
+
+/* Input field styles */
+.input-field {
+  @apply bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 
+         border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 
+         focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500 
+         placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors;
+}
+
+.card-hover {
+  @apply card hover:shadow-md hover:border-primary-200 
+         dark:hover:border-primary-800 cursor-pointer
+         hover:-translate-y-0.5;
+}
+
+/* Option button styles for quiz */
+.option-btn {
+  @apply w-full text-start p-2.5 md:p-4 rounded-xl border-2 transition-all duration-200
+         border-slate-200 dark:border-slate-600 
+         hover:border-primary-300 dark:hover:border-primary-600
+         hover:bg-primary-50 dark:hover:bg-primary-900/30
+         active:scale-[0.98];
+}
+
+.option-selected {
+  @apply border-primary-500 bg-primary-50 dark:bg-primary-900/30 
+         dark:border-primary-500;
+}
+
+.option-correct {
+  @apply border-green-500 bg-green-50 dark:bg-green-900/30 
+         dark:border-green-500 !important;
+}
+
+.option-wrong {
+  @apply border-red-500 bg-red-50 dark:bg-red-900/30 
+         dark:border-red-500 !important;
+}
+
+/* Glass morphism effect */
+.glass {
+  @apply bg-white/80 dark:bg-slate-900/80 backdrop-blur-lg;
+}
+
+/* Mobile-first responsive utilities */
+@layer utilities {
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+/* ============================================== */
+/* Professional Animations (GPU-accelerated only) */
+/* ============================================== */
+
+/* Page enter transition */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Question switch (quiz session) */
+@keyframes questionSwitch {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes questionSlideNext {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) translate3d(18px, 0, -20px) rotateY(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) translate3d(0, 0, 0) rotateY(0deg);
+  }
+}
+
+@keyframes questionSlidePrev {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) translate3d(-18px, 0, -20px) rotateY(3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) translate3d(0, 0, 0) rotateY(0deg);
+  }
+}
+
+@keyframes pageTransitionEnter {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) translateY(8px) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-transition-enter {
+  animation: pageTransitionEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Slide down reveal (explanations, tips) */
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Staggered card reveal */
+@keyframes fadeInStagger {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Subtle pulse (selection feedback) */
+@keyframes pulseSubtle {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Route progress bar */
+@keyframes progressGrow {
+  0% {
+    width: 0%;
+  }
+  50% {
+    width: 70%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes progressFade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Floating ambient slow animation (8s cycle) */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(24px, -28px) scale(1.08);
+  }
+  66% {
+    transform: translate(-18px, 20px) scale(0.94);
+  }
+}
+
+@keyframes floatSlowReverse {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(-28px, 22px) scale(0.93);
+  }
+  66% {
+    transform: translate(20px, -24px) scale(1.07);
+  }
+}
+
+/* Shimmer Sweep Effect */
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  40%, 100% {
+    transform: translateX(250%) skewX(-20deg);
+  }
+}
+
+/* Success Pop (Quiz option confirmation) */
+@keyframes successPop {
+  0% {
+    transform: scale(0.96);
+  }
+  45% {
+    transform: scale(1.035);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Error Shake (Quiz wrong option) */
+@keyframes errorShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+/* Tab Switch Wave In */
+@keyframes waveIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Confetti particle fall */
+@keyframes confettiFall {
+  0% {
+    opacity: 1;
+    transform: translateY(-20px) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(160px) rotate(360deg) scale(0.6);
+  }
+}
+
+/* Reveal Spring for Scroll-Triggered sections */
+@keyframes springReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Utility classes */
+.animate-page-enter {
+  animation: pageEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-float-slow {
+  animation: floatSlow 8s ease-in-out infinite;
+}
+
+.animate-float-slow-reverse {
+  animation: floatSlowReverse 10s ease-in-out infinite;
+}
+
+.animate-shimmer-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-shimmer-sweep {
+  /* Clean static style without sweeping glare */
+}
+
+.animate-success-pop {
+  /* Subtle clean pop */
+}
+
+.animate-error-shake {
+  /* Clean static style without shaking */
+}
+
+.animate-wave-in {
+  /* Clean fade-in */
+  animation: fadeIn 200ms ease-out both;
+}
+
+.animate-spring-reveal {
+  /* Clean fade-in */
+  animation: fadeIn 200ms ease-out both;
+}
+
+/* Clean Editorial Medical Card Interactions (AMBOSS / UWorld Style) */
+.card-interactive {
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.card-interactive:hover {
+  border-color: rgba(13, 148, 136, 0.45);
+}
+
+.animate-question-switch {
+  animation: questionSwitch 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-question-next {
+  animation: questionSlideNext 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.animate-question-prev {
+  animation: questionSlidePrev 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+@keyframes pop3D {
+  0% {
+    opacity: 0;
+    transform: perspective(600px) scale(0.6) rotateX(25deg) translateZ(-30px);
+  }
+  60% {
+    transform: perspective(600px) scale(1.15) rotateX(-8deg) translateZ(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) scale(1) rotateX(0deg) translateZ(0);
+  }
+}
+
+.animate-3d-pop {
+  animation: pop3D 380ms cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+@keyframes bounceSubtle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.08);
+  }
+}
+
+.animate-bounce-subtle {
+  animation: bounceSubtle 1.8s ease-in-out infinite;
+}
+
+.animate-slide-down {
+  animation: slideDown 300ms ease-out both;
+}
+
+.animate-stagger {
+  opacity: 0;
+  animation: fadeInStagger 400ms ease-out both;
+}
+
+.animate-pulse-subtle {
+  animation: pulseSubtle 200ms ease-in-out;
+}
+
+.animate-progress-bar {
+  animation: progressGrow 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-progress-fade {
+  animation: progressFade 300ms ease-out 200ms both;
+}
+
+/* Smooth peer percentage bars in quiz */
+.peer-bar-fill {
+  transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Nav active link underline: 100% centered in RTL & LTR */
+.nav-link-active {
+  position: relative !important;
+}
+
+.nav-link-active::after {
+  content: '';
+  position: absolute;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  width: 55% !important;
+  bottom: 2px !important;
+  height: 2.5px;
+  background: #0d9488;
+  border-radius: 9999px !important;
+  pointer-events: none;
+  animation: fadeInStagger 200ms ease-out both;
+}
+
+[dir="rtl"] .nav-link-active::after {
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+}
+
+/* ============================================== */
+/* Accessibility: Reduce motion for those who     */
+/* prefer it                                      */
+/* ============================================== */
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter,
+  .animate-sleek-in,
+  .animate-sleek-question,
+  .animate-question-switch,
+  .animate-question-next,
+  .animate-question-prev,
+  .animate-3d-pop,
+  .animate-bounce-subtle,
+  .animate-slide-down,
+  .animate-stagger,
+  .animate-pulse-subtle,
+  .animate-fade-in-up,
+  .question-enter,
+  .animate-float-slow,
+  .animate-float-slow-reverse,
+  .animate-success-pop,
+  .animate-error-shake,
+  .animate-wave-in,
+  .animate-spring-reveal,
+  .mobile-3d-scroll-enter,
+  .animate-float-3d {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .shimmer-sheen-beam::after {
+    animation: none !important;
+    display: none !important;
+  }
+
+  .card-interactive,
+  .card-sleek {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .peer-bar-fill {
+    transition: none !important;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* 3D Flip Card Utilities for Flashcards */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+/* Mobile 3D Scroll Perspective Entrance */
+@keyframes mobile3DScrollEnter {
+  0% {
+    opacity: 0.85;
+    transform: perspective(900px) rotateX(7deg) translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) translateY(0);
+  }
+}
+
+.mobile-3d-scroll-enter {
+  animation: mobile3DScrollEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+/* Auto-Floating 3D Animation for Mobile / Hero */
+@keyframes float3D {
+  0%, 100% {
+    transform: perspective(1000px) translateY(0px) rotateX(0deg) rotateY(0deg);
+  }
+  33% {
+    transform: perspective(1000px) translateY(-5px) rotateX(1.8deg) rotateY(-1.2deg);
+  }
+  66% {
+    transform: perspective(1000px) translateY(3px) rotateX(-1.2deg) rotateY(1.8deg);
+  }
+}
+
+.animate-float-3d {
+  animation: float3D 6.5s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+/* 3D Shimmer Sheen Beam */
+@keyframes shimmerSheen {
+  0% {
+    transform: translateX(-150%) skewX(-25deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.6;
+  }
+  40% {
+    transform: translateX(250%) skewX(-25deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(250%) skewX(-25deg);
+    opacity: 0;
+  }
+}
+
+.shimmer-sheen-beam {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-sheen-beam::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: shimmerSheen 5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dark .shimmer-sheen-beam::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(20, 184, 166, 0.16) 50%,
+    transparent 100%
+  );
+}
+
+/* Tactile 3D Buttons & Options for Mobile & Desktop */
+.btn-tactile-3d {
+  box-shadow: 0 4px 0 0 rgba(15, 23, 42, 0.08);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.dark .btn-tactile-3d {
+  box-shadow: 0 4px 0 0 rgba(0, 0, 0, 0.4);
+}
+
+.btn-tactile-3d:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 rgba(15, 23, 42, 0.08);
+}
+
+.dark .btn-tactile-3d:active {
+  box-shadow: 0 1px 0 0 rgba(0, 0, 0, 0.4);
+}
+
+/* 3D Depth element lifter inside TiltCard */
+.tilt-pop,
+.tilt-icon,
+[data-tilt-pop] {
+  transform: translateZ(18px);
+  transform-style: preserve-3d;
+  transition: transform 300ms ease-out;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Question Subtle Fade Transition (AMBOSS / UWorld Style) */
+.question-enter-fade {
+  animation: questionFade 150ms ease-out forwards;
+}
+
+@keyframes questionFade {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Mobile Smoothness Overrides (< md / max-width: 767px) */
+@media (max-width: 767px) {
+  .animate-float-3d {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .shimmer-sheen-beam::after {
+    display: none !important;
+    animation: none !important;
+  }
+
+  .backdrop-blur-2xl {
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+  }
+}
