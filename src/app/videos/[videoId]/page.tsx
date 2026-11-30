@@ -39,6 +39,7 @@ import YouTubePlayer from '@/components/video/YouTubePlayer';
 import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { sanitizeSafeUrl } from '@/lib/utils';
 
 import { PublicVideoInfo, VideoAttachment, QuickRecallQuestion, VideoTimestamp } from '@/lib/types';
 
@@ -395,9 +396,10 @@ export default function VideoDetailPage() {
 
   // Download Attachment
   const downloadAttachmentFile = (att: VideoAttachment) => {
-    if (att.url) {
+    const safeAttUrl = sanitizeSafeUrl(att.url);
+    if (safeAttUrl) {
       const a = document.createElement('a');
-      a.href = att.url;
+      a.href = safeAttUrl;
       a.download = att.title || 'attachment';
       a.target = '_blank';
       a.rel = 'noopener noreferrer';

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRequest } from '@/lib/server/auth';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 import { subjects as defaultSubjects } from '@/lib/sample-data';
+import { sanitizeSafeUrl } from '@/lib/utils';
 import fs from 'fs';
 import path from 'path';
 
@@ -269,6 +270,14 @@ export async function POST(request: NextRequest) {
       if (!targetId || !attachment || !attachment.url) {
         return NextResponse.json({ error: 'بيانات المرفق ورابط الملف مطلوبة' }, { status: 400 });
       }
+      const safeAttachmentUrl = sanitizeSafeUrl(attachment.url);
+      if (!safeAttachmentUrl) {
+        return NextResponse.json(
+          { error: 'INVALID_ATTACHMENT_URL', message: 'رابط المرفق غير صالح أو غير آمن' },
+          { status: 400 }
+        );
+      }
+      attachment.url = safeAttachmentUrl;
 
       const table = targetType === 'subject' ? 'subjects' : 'chapters';
 

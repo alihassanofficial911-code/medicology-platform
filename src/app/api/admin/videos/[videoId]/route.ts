@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { getVideoProvider } from '@/lib/video/providers';
 import { BANNED_TEST_VIDEO_IDS } from '@/lib/video/providers/youtube';
 import { VideoProvider } from '@/lib/types';
+import { sanitizeSafeUrl } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,18 @@ export async function PUT(
 
     if (body.timestamps !== undefined) updates.timestamps = Array.isArray(body.timestamps) ? body.timestamps : [];
     if (body.lectureNotes !== undefined) updates.lectureNotes = typeof body.lectureNotes === 'string' ? body.lectureNotes : '';
-    if (body.attachments !== undefined) updates.attachments = Array.isArray(body.attachments) ? body.attachments : [];
+    if (body.attachments !== undefined) {
+      const attList = Array.isArray(body.attachments) ? body.attachments : [];
+      for (const att of attList) {
+        if (att?.url && !sanitizeSafeUrl(att.url)) {
+          return NextResponse.json(
+            { error: 'INVALID_ATTACHMENT_URL', message: 'رابط المرفق غير صالح أو غير آمن' },
+            { status: 400 }
+          );
+        }
+      }
+      updates.attachments = attList;
+    }
     if (body.quickQuestions !== undefined) updates.quickQuestions = Array.isArray(body.quickQuestions) ? body.quickQuestions : [];
     if (body.linkedQuestionIds !== undefined) updates.linkedQuestionIds = Array.isArray(body.linkedQuestionIds) ? body.linkedQuestionIds : [];
     if (body.thumbnailUrl !== undefined) updates.thumbnailUrl = body.thumbnailUrl?.trim() || undefined;

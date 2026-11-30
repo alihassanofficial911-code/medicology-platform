@@ -25,6 +25,7 @@ import {
 import { getDifficultyLabel, getFromStorage } from '@/lib/utils';
 import ProgressBar from '@/components/ui/ProgressBar';
 import { useLanguage } from '@/context/LanguageContext';
+import { sanitizeSafeUrl } from '@/lib/utils';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { PublicVideoInfo } from '@/lib/types';
@@ -123,7 +124,7 @@ export default function SubjectDetailPage() {
             lectureTitle: isAr ? lec.titleAr : (lec.titleEn || lec.titleAr),
             lectureId: lec.id,
             chapterId: lec.chapterId,
-            url: att.url || '#',
+            url: sanitizeSafeUrl(att.url) || '#',
             type: att.type || 'pdf',
             size: att.size || '2.4 MB',
           });

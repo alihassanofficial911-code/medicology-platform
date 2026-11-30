@@ -58,5 +58,5 @@ ALTER TABLE public.unmatched_payments ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "unmatched_payments_admin_only" ON public.unmatched_payments;
 CREATE POLICY "unmatched_payments_admin_only" ON public.unmatched_payments
     FOR ALL
-    USING ((SELECT public.is_admin()))
-    WITH CHECK ((SELECT public.is_admin()));
+    USING ((SELECT private.is_admin()))
+    WITH CHECK ((SELECT private.is_admin()));

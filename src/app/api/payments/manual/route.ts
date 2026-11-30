@@ -3,6 +3,7 @@ import { authenticateRequest } from '@/lib/server/auth';
 import { db } from '@/lib/db';
 import { validateOrderSelection, sanitizePaymobError } from '@/lib/server/paymob';
 import { captureException } from '@/lib/server/error-logger';
+import { sanitizeSafeUrl } from '@/lib/utils';
 
 const ALLOWED_MANUAL_METHODS = new Set(['vodafone_cash', 'instapay', 'fawry']);
 
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { planType, subjectId, yearLevel, amount, method, senderNumber, transferRef, proofImageUrl } = body;
+    const { planType, subjectId, yearLevel, method, senderNumber, transferRef, proofImageUrl } = body;
 
     if (!planType || !method) {
       return NextResponse.json({ error: 'يرجى تقديم تفاصيل الباقة وطريقة الدفع' }, { status: 400 });
@@ -29,12 +30,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: selection.error }, { status: 400 });
     }
 
-    const parsedAmount = Number(amount);
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > selection.amountEgp) {
-      return NextResponse.json(
-        { error: `المبلغ غير صالح لباقة الاشتراك المحددة (الحد الأقصى ${selection.amountEgp} ج.م)` },
-        { status: 400 }
-      );
+    let safeProofUrl: string | undefined;
+    if (typeof proofImageUrl === 'string' && proofImageUrl.trim()) {
+      const sanitized = sanitizeSafeUrl(proofImageUrl);
+      if (!sanitized) {
+        return NextResponse.json(
+          { error: 'INVALID_PROOF_URL', message: 'رابط إثبات الدفع غير صالح أو غير آمن' },
+          { status: 400 }
+        );
+      }
+      safeProofUrl = sanitized;
     }
 
     try {
@@ -45,11 +50,11 @@ export async function POST(request: NextRequest) {
         planType: selection.planType,
         subjectId: selection.subjectId,
         yearLevel: selection.yearLevel,
-        amount: parsedAmount,
+        amount: selection.amountEgp,
         method: method as 'vodafone_cash' | 'instapay' | 'fawry',
         senderNumber,
         transferRef,
-        proofImageUrl,
+        proofImageUrl: safeProofUrl,
       });
 
       return NextResponse.json({

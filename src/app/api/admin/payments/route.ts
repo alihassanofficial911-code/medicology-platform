@@ -35,6 +35,15 @@ export async function POST(request: NextRequest) {
 
     const result = await db.payments.reviewPayment(paymentId, status, adminNote);
     if (!result.success) {
+      if (result.error === 'ALREADY_REVIEWED') {
+        return NextResponse.json(
+          {
+            error: 'ALREADY_REVIEWED',
+            message: 'تمت مراجعة طلب الدفع هذا مسبقاً ولا يمكن معالجته مرة أخرى',
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ error: 'Payment request not found' }, { status: 404 });
     }
 

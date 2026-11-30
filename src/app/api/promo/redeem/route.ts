@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/server/auth';
+import { extractClientIp, checkRateLimitDistributed } from '@/lib/server/rate-limit';
 import { db } from '@/lib/db';
 
 export async function POST(request: NextRequest) {
@@ -7,6 +8,22 @@ export async function POST(request: NextRequest) {
     const auth = await authenticateRequest(request);
     if (!auth) {
       return NextResponse.json({ error: 'يرجى تسجيل الدخول أولاً لتفعيل كود الخصم' }, { status: 401 });
+    }
+
+    const clientIp = extractClientIp(request);
+    const rate = await checkRateLimitDistributed(`promo:redeem:${auth.user.id}:${clientIp}`, 5, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: 'RATE_LIMITED',
+          message: `تم تجاوز الحد المسموح لمحاولات تفعيل الأكواد. يرجى المحاولة بعد ${rate.retryAfterSeconds} ثانية.`,
+          retryAfterSeconds: rate.retryAfterSeconds,
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+        }
+      );
     }
 
     const body = await request.json();

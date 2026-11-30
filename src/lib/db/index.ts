@@ -45,6 +45,26 @@ const DB_FILE = path.join(DATA_DIR, 'database.json');
 // Single Active Device Setting (Configurable via environment, default: 1)
 export const MAX_ACTIVE_DEVICES = parseInt(process.env.MAX_ACTIVE_DEVICES || '1', 10);
 
+const promoRedeemLocks = new Map<string, Promise<unknown>>();
+async function withPromoRedeemLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = promoRedeemLocks.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const next = prev.then(() => gate);
+  promoRedeemLocks.set(key, next);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (promoRedeemLocks.get(key) === next) {
+      promoRedeemLocks.delete(key);
+    }
+  }
+}
+
 /**
  * Validates RFC4122 UUID to prevent PostgreSQL 'invalid input syntax for type uuid' errors
  */
@@ -2190,106 +2210,158 @@ export const db = {
       codeStr: string,
       user: UserProfile
     ): Promise<{ success: boolean; subscription?: UserSubscription; message: string }> {
-      const check = await db.promoCodes.validate(codeStr, user.id);
-      if (!check.valid || !check.code) {
-        return { success: false, message: check.message };
+      const normalizedCode = codeStr.trim();
+      if (!normalizedCode) {
+        return { success: false, message: 'يرجى إدخال رمز الكود' };
       }
 
-      const code = check.code;
-      const state = loadDatabase();
-      code.usedCount += 1;
-
-      state.redemptions.push({
-        id: 'red_' + Date.now().toString(36),
-        promoCode: code.code,
-        userId: user.id,
-        redeemedAt: new Date().toISOString(),
-      });
-
-      const startDate = new Date();
-      const endDate = new Date(startDate.getTime() + code.durationDays * 86400000);
-
-      const sub: UserSubscription = {
-        id: 'sub_' + Date.now().toString(36),
-        userId: user.id,
-        userName: user.name,
-        userEmail: user.email,
-        planType: code.planType,
-        planTitleAr:
-          code.planType === 'monthly_all'
-            ? 'الباقة الشهرية الشاملة'
-            : code.planType === 'yearly_year'
-            ? 'باقة العام الدراسي'
-            : 'اشتراك مادة واحدة',
-        subjectId: code.subjectId,
-        yearLevel: code.yearLevel,
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
-        status: 'active',
-        paymentMethod: 'code',
-        pricePaid: 0,
-        transactionRef: `CODE:${code.code}`,
-      };
-
-      state.subscriptions.unshift(sub);
-      saveDatabase(state);
-
-      if (isSupabaseServerConfigured && supabaseAdmin) {
+      // 1. Atomic PostgreSQL RPC when Supabase is configured and user.id is a UUID
+      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(user.id)) {
         try {
-          const { data: sbPromo } = await supabaseAdmin
-            .from('promo_codes')
-            .select('id, times_used, plan_type, subject_id, year_level')
-            .ilike('code', code.code)
-            .maybeSingle();
+          const { data, error } = await supabaseAdmin.rpc('redeem_promo_code_atomic', {
+            p_code: normalizedCode,
+            p_user_id: user.id,
+          });
 
-          if (sbPromo) {
-            // 1. Increment usage
-            await supabaseAdmin
-              .from('promo_codes')
-              .update({ times_used: (sbPromo.times_used || 0) + 1 })
-              .eq('id', sbPromo.id);
-
-            // 2. Record redemption
-            await supabaseAdmin.from('redemptions').insert({
-              promo_code_id: sbPromo.id,
-              user_id: user.id,
-              redeemed_at: new Date().toISOString(),
-            });
-
-            // 3. Insert subscription
-            await supabaseAdmin.from('subscriptions').insert({
-              user_id: user.id,
-              plan_type: sbPromo.plan_type,
-              subject_id: sbPromo.subject_id || null,
-              year_level: sbPromo.year_level || null,
-              status: 'active',
-              start_date: startDate.toISOString(),
-              end_date: endDate.toISOString(),
-              price_paid: 0,
-              payment_method: 'code',
-              payment_ref: `CODE:${code.code}`,
-            });
-
-            // 4. Update profile subscription tier
-            let tier = 'pro';
-            if (['basic', 'pro', 'ultimate'].includes(sbPromo.plan_type)) {
-              tier = sbPromo.plan_type;
-            }
-            await supabaseAdmin
-              .from('profiles')
-              .update({ subscription_tier: tier })
-              .eq('id', user.id);
+          if (error) {
+            console.error('Supabase atomic promo redeem error:', error);
+            return {
+              success: false,
+              message: 'تعذّر تفعيل كود الخصم حالياً، يرجى المحاولة مرة أخرى',
+            };
           }
+
+          const rpcResult = data as any;
+          if (!rpcResult || rpcResult.success !== true) {
+            return {
+              success: false,
+              message: rpcResult?.message || 'كود الخصم غير صالح',
+            };
+          }
+
+          const rawSub = rpcResult.subscription || {};
+          const subscription: UserSubscription = {
+            id: rawSub.id || 'sub_' + Date.now().toString(36),
+            userId: rawSub.userId || user.id,
+            userName: user.name,
+            userEmail: user.email,
+            planType: rawSub.planType as SubscriptionPlanType,
+            planTitleAr:
+              rawSub.planTitleAr ||
+              (rawSub.planType === 'monthly_all'
+                ? 'الباقة الشهرية الشاملة'
+                : rawSub.planType === 'yearly_year'
+                ? 'باقة العام الدراسي'
+                : 'اشتراك مادة واحدة'),
+            subjectId: rawSub.subjectId || undefined,
+            yearLevel: rawSub.yearLevel || undefined,
+            startDate: rawSub.startDate || new Date().toISOString(),
+            endDate: rawSub.endDate || new Date().toISOString(),
+            status: rawSub.status || 'active',
+            paymentMethod: 'code',
+            pricePaid: 0,
+            transactionRef: rawSub.transactionRef || `CODE:${normalizedCode}`,
+          };
+
+          return {
+            success: true,
+            subscription,
+            message: rpcResult.message || 'تم تفعيل الاشتراك بنجاح! 🎉',
+          };
         } catch (err) {
-          console.warn('Supabase promo redeem sync warning:', err);
+          console.error('Supabase atomic promo redeem exception:', err);
+          return {
+            success: false,
+            message: 'تعذّر تفعيل كود الخصم حالياً، يرجى المحاولة مرة أخرى',
+          };
         }
       }
 
-      return {
-        success: true,
-        subscription: sub,
-        message: `تم تفعيل الاشتراك بنجاح بخصم ${code.discountPercent}%! 🎉`,
-      };
+      // 2. Local JSON fallback with per-code in-process serialized lock
+      return withPromoRedeemLock(normalizedCode.toUpperCase(), async () => {
+        const state = loadDatabase();
+        const code = state.promoCodes.find(
+          (c) => c.code.toUpperCase() === normalizedCode.toUpperCase()
+        );
+
+        if (!code) {
+          return { success: false, message: 'كود الخصم غير موجود' };
+        }
+        if (!code.isActive) {
+          return { success: false, message: 'هذا الكود غير مفعّل حالياً' };
+        }
+        if (code.usedCount >= code.maxUses) {
+          return { success: false, message: 'وصل هذا الكود للحد الأقصى لمرات الاستخدام' };
+        }
+        if (code.expiresAt && new Date(code.expiresAt).getTime() <= Date.now()) {
+          return { success: false, message: 'انتهت صلاحية هذا الكود' };
+        }
+
+        const alreadyRedeemed = state.redemptions.some(
+          (r) => r.promoCode === code.code && r.userId === user.id
+        );
+        if (alreadyRedeemed) {
+          return { success: false, message: 'لقد استخدمت هذا الكود مسبقاً' };
+        }
+
+        const nowMs = Date.now();
+        const hasOverlappingActiveSub = state.subscriptions.some(
+          (s) =>
+            s.userId === user.id &&
+            s.status === 'active' &&
+            new Date(s.endDate).getTime() > nowMs &&
+            (s.planType === 'monthly_all' ||
+              (s.planType === code.planType &&
+                (s.subjectId || '') === (code.subjectId || '') &&
+                (s.yearLevel ?? -1) === (code.yearLevel ?? -1)))
+        );
+        if (hasOverlappingActiveSub) {
+          return { success: false, message: 'لديك اشتراك نشط بالفعل يغطي هذه الباقة' };
+        }
+
+        code.usedCount += 1;
+
+        state.redemptions.push({
+          id: 'red_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          promoCode: code.code,
+          userId: user.id,
+          redeemedAt: new Date(nowMs).toISOString(),
+        });
+
+        const startDate = new Date(nowMs);
+        const endDate = new Date(nowMs + code.durationDays * 86400000);
+
+        const sub: UserSubscription = {
+          id: 'sub_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          userId: user.id,
+          userName: user.name,
+          userEmail: user.email,
+          planType: code.planType,
+          planTitleAr:
+            code.planType === 'monthly_all'
+              ? 'الباقة الشهرية الشاملة'
+              : code.planType === 'yearly_year'
+              ? 'باقة العام الدراسي'
+              : 'اشتراك مادة واحدة',
+          subjectId: code.subjectId,
+          yearLevel: code.yearLevel,
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+          status: 'active',
+          paymentMethod: 'code',
+          pricePaid: 0,
+          transactionRef: `CODE:${code.code}`,
+        };
+
+        state.subscriptions.unshift(sub);
+        saveDatabase(state);
+
+        return {
+          success: true,
+          subscription: sub,
+          message: `تم تفعيل الاشتراك بنجاح بخصم ${code.discountPercent}%! 🎉`,
+        };
+      });
     },
 
     async getAll(): Promise<ActivationCode[]> {
@@ -2407,10 +2479,67 @@ export const db = {
         throw new Error('INVALID_PLAN_TYPE: نوع الباقة غير صالح');
       }
 
+      const now = new Date().toISOString();
+      const trimmedRef = payment.transferRef?.trim() || undefined;
+
+      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(payment.userId)) {
+        if (trimmedRef) {
+          const { data: existingRef } = await supabaseAdmin
+            .from('payments')
+            .select('id')
+            .ilike('transfer_ref', trimmedRef)
+            .maybeSingle();
+
+          if (existingRef) {
+            throw new Error('DUPLICATE_TRANSFER_REF: رقم الحوالة أو إثبات التحويل مستخدم مسبقاً في طلب آخر');
+          }
+        }
+
+        const { data: inserted, error } = await supabaseAdmin
+          .from('payments')
+          .insert({
+            user_id: payment.userId,
+            plan_type: payment.planType,
+            subject_id: payment.subjectId || null,
+            year_level: yearCheck.yearLevel ?? null,
+            amount: payment.amount,
+            currency: 'EGP',
+            method: payment.method,
+            status: 'pending',
+            proof_image_url: payment.proofImageUrl || null,
+            sender_number: payment.senderNumber || null,
+            transfer_ref: trimmedRef || null,
+            created_at: now,
+          })
+          .select('*')
+          .single();
+
+        if (error || !inserted) {
+          throw new Error(error?.message || 'FAILED_TO_CREATE_MANUAL_PAYMENT');
+        }
+
+        return {
+          id: inserted.id,
+          userId: inserted.user_id,
+          userName: payment.userName,
+          userEmail: payment.userEmail,
+          planType: inserted.plan_type as SubscriptionPlanType,
+          subjectId: inserted.subject_id || undefined,
+          yearLevel: (inserted.year_level as YearLevel | null) ?? undefined,
+          amount: Number(inserted.amount),
+          method: inserted.method as ManualPaymentRequest['method'],
+          status: inserted.status as ManualPaymentRequest['status'],
+          proofImageUrl: inserted.proof_image_url || undefined,
+          senderNumber: inserted.sender_number || undefined,
+          transferRef: inserted.transfer_ref || undefined,
+          createdAt: inserted.created_at || now,
+        };
+      }
+
       const state = loadDatabase();
 
-      if (payment.transferRef && payment.transferRef.trim()) {
-        const cleanRef = payment.transferRef.trim().toUpperCase();
+      if (trimmedRef) {
+        const cleanRef = trimmedRef.toUpperCase();
         const duplicate = state.payments.some(
           (p) => p.transferRef && p.transferRef.trim().toUpperCase() === cleanRef
         );
@@ -2421,10 +2550,11 @@ export const db = {
 
       const newPay: ManualPaymentRequest = {
         ...payment,
+        transferRef: trimmedRef,
         yearLevel: yearCheck.yearLevel,
-        id: 'pay_' + Date.now().toString(36),
+        id: 'pay_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
         status: 'pending',
-        createdAt: new Date().toISOString(),
+        createdAt: now,
       };
       state.payments.unshift(newPay);
       saveDatabase(state);
@@ -2432,6 +2562,44 @@ export const db = {
     },
 
     async getAll(status?: ManualPaymentRequest['status']): Promise<ManualPaymentRequest[]> {
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          let query = supabaseAdmin
+            .from('payments')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+          if (status) {
+            query = query.eq('status', status);
+          }
+
+          const { data, error } = await query;
+          if (!error && data && data.length > 0) {
+            return data.map((p: any) => ({
+              id: p.id,
+              userId: p.user_id,
+              userName: p.user_name || 'طالب',
+              userEmail: p.user_email || '',
+              planType: p.plan_type as SubscriptionPlanType,
+              subjectId: p.subject_id || undefined,
+              yearLevel: (p.year_level as YearLevel | null) ?? undefined,
+              amount: Number(p.amount),
+              method: p.method as ManualPaymentRequest['method'],
+              status: p.status as ManualPaymentRequest['status'],
+              proofImageUrl: p.proof_image_url || undefined,
+              senderNumber: p.sender_number || undefined,
+              transferRef: p.transfer_ref || undefined,
+              paymobOrderId: p.paymob_order_id || undefined,
+              adminNote: p.admin_note || undefined,
+              reviewedAt: p.reviewed_at || undefined,
+              createdAt: p.created_at,
+            }));
+          }
+        } catch (err) {
+          console.warn('Supabase payments.getAll fallback:', err);
+        }
+      }
+
       const state = loadDatabase();
       if (!status) return state.payments;
       return state.payments.filter((p) => p.status === status);
@@ -2441,13 +2609,117 @@ export const db = {
       paymentId: string,
       status: 'completed' | 'rejected',
       adminNote?: string
-    ): Promise<{ success: boolean; subscription?: UserSubscription }> {
+    ): Promise<{ success: boolean; error?: 'NOT_FOUND' | 'ALREADY_REVIEWED'; subscription?: UserSubscription }> {
+      const now = new Date().toISOString();
+
+      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(paymentId)) {
+        const updatePayload: Record<string, any> = {
+          status,
+          reviewed_at: now,
+        };
+        if (adminNote) {
+          updatePayload.admin_note = adminNote;
+        }
+
+        const { data: updated, error } = await supabaseAdmin
+          .from('payments')
+          .update(updatePayload)
+          .eq('id', paymentId)
+          .eq('status', 'pending')
+          .select('*')
+          .maybeSingle();
+
+        if (error) {
+          console.error('Supabase reviewPayment error:', error);
+          return { success: false };
+        }
+
+        if (!updated) {
+          const { data: existing } = await supabaseAdmin
+            .from('payments')
+            .select('id, status')
+            .eq('id', paymentId)
+            .maybeSingle();
+
+          if (existing) {
+            return { success: false, error: 'ALREADY_REVIEWED' };
+          }
+          return { success: false, error: 'NOT_FOUND' };
+        }
+
+        if (status === 'completed') {
+          const days =
+            updated.plan_type === 'yearly_year'
+              ? 365
+              : updated.plan_type === 'single_subject'
+              ? 90
+              : 30;
+          const startDate = new Date();
+          const endDate = new Date(startDate.getTime() + days * 86400000);
+
+          const { data: insertedSub, error: subErr } = await supabaseAdmin
+            .from('subscriptions')
+            .insert({
+              user_id: updated.user_id,
+              plan_type: updated.plan_type,
+              subject_id: updated.subject_id || null,
+              year_level: updated.year_level ?? null,
+              status: 'active',
+              start_date: startDate.toISOString(),
+              end_date: endDate.toISOString(),
+              price_paid: Number(updated.amount) || 0,
+              payment_method: updated.method,
+              payment_ref: updated.transfer_ref || updated.id,
+            })
+            .select('*')
+            .single();
+
+          if (subErr || !insertedSub) {
+            console.error('Supabase reviewPayment subscription insert error:', subErr);
+            return { success: false };
+          }
+
+          await supabaseAdmin
+            .from('profiles')
+            .update({ subscription_tier: 'pro' })
+            .eq('id', updated.user_id);
+
+          const sub: UserSubscription = {
+            id: insertedSub.id,
+            userId: insertedSub.user_id,
+            userName: 'طالب',
+            userEmail: '',
+            planType: insertedSub.plan_type as SubscriptionPlanType,
+            planTitleAr:
+              insertedSub.plan_type === 'monthly_all'
+                ? 'الباقة الشهرية الشاملة'
+                : insertedSub.plan_type === 'yearly_year'
+                ? 'باقة العام الدراسي'
+                : 'اشتراك مادة واحدة',
+            subjectId: insertedSub.subject_id || undefined,
+            yearLevel: (insertedSub.year_level as YearLevel | null) ?? undefined,
+            startDate: insertedSub.start_date,
+            endDate: insertedSub.end_date,
+            status: 'active',
+            paymentMethod: insertedSub.payment_method,
+            pricePaid: Number(insertedSub.price_paid) || 0,
+            transactionRef: insertedSub.payment_ref || updated.id,
+          };
+          return { success: true, subscription: sub };
+        }
+
+        return { success: true };
+      }
+
       const state = loadDatabase();
       const pay = state.payments.find((p) => p.id === paymentId);
-      if (!pay) return { success: false };
+      if (!pay) return { success: false, error: 'NOT_FOUND' };
+      if (pay.status !== 'pending') {
+        return { success: false, error: 'ALREADY_REVIEWED' };
+      }
 
       pay.status = status;
-      pay.reviewedAt = new Date().toISOString();
+      pay.reviewedAt = now;
       if (adminNote) pay.adminNote = adminNote;
 
       let sub: UserSubscription | undefined;
@@ -2458,7 +2730,7 @@ export const db = {
         const endDate = new Date(startDate.getTime() + days * 86400000);
 
         sub = {
-          id: 'sub_' + Date.now().toString(36),
+          id: 'sub_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
           userId: pay.userId,
           userName: pay.userName,
           userEmail: pay.userEmail,

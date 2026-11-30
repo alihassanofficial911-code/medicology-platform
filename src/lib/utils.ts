@@ -2,6 +2,33 @@
 // Utility Functions
 // ============================================
 
+/**
+ * Sanitize user-supplied URLs to prevent Stored XSS (javascript:, data:, vbscript:, //).
+ * Allows only relative paths starting with a single `/` or `https://` URLs.
+ */
+export function sanitizeSafeUrl(rawUrl?: string | null): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const cleaned = rawUrl.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (!cleaned) return null;
+
+  if (cleaned.startsWith('/')) {
+    if (cleaned.startsWith('//') || cleaned.startsWith('/\\') || cleaned.includes('\\')) {
+      return null;
+    }
+    return cleaned;
+  }
+
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol === 'https:') {
+      return cleaned;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function cn(...classes: (string | boolean | undefined | null)[]): string {
   return classes.filter(Boolean).join(' ');
 }
