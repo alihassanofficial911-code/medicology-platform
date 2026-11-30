@@ -2,24 +2,138 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { db } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
+import { getSubjectById } from '@/lib/sample-data';
+import { getVisitorIdentity, attachVisitorCookie } from '@/lib/server/visitor';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
+import { Question } from '@/lib/types';
 
 interface SubmissionItem {
   questionId: string;
   selectedAnswer: number | null;
 }
 
+const MAX_EXAM_SUBMISSIONS = 100;
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { sessionId, subjectId, submissions, timeTakenSeconds } = body;
 
-    if (!Array.isArray(submissions)) {
-      return NextResponse.json({ error: 'Invalid submissions list' }, { status: 400 });
+    if (!Array.isArray(submissions) || submissions.length === 0) {
+      return NextResponse.json(
+        { error: 'INVALID_SUBMISSIONS', message: 'Invalid submissions list' },
+        { status: 400 }
+      );
     }
 
+    if (submissions.length > MAX_EXAM_SUBMISSIONS) {
+      return NextResponse.json(
+        {
+          error: 'TOO_MANY_SUBMISSIONS',
+          message: `Maximum ${MAX_EXAM_SUBMISSIONS} submissions per exam`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const seenIds = new Set<string>();
+    for (const item of submissions as SubmissionItem[]) {
+      if (!item || typeof item.questionId !== 'string' || !item.questionId.trim()) {
+        return NextResponse.json(
+          { error: 'INVALID_QUESTION_ID', message: 'Invalid questionId in submissions' },
+          { status: 400 }
+        );
+      }
+      const cleanId = item.questionId.trim();
+      if (seenIds.has(cleanId)) {
+        return NextResponse.json(
+          { error: 'DUPLICATE_QUESTION_IDS', message: 'Duplicate questionId in submissions' },
+          { status: 400 }
+        );
+      }
+      seenIds.add(cleanId);
+    }
+
+    const safeTimeTaken =
+      typeof timeTakenSeconds === 'number' && Number.isFinite(timeTakenSeconds)
+        ? Math.min(Math.max(Math.round(timeTakenSeconds), 0), 86400)
+        : 0;
+
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
     const auth = await authenticateRequest(request);
     const userId = auth?.user?.id;
+    const isAdmin = auth?.user?.role === 'admin';
+    const visitor = getVisitorIdentity(request);
+
+    if (!userId && visitor.rateLimitBlocked) {
+      return NextResponse.json(
+        {
+          error: 'GUEST_LIMIT_EXCEEDED',
+          message: 'تم تجاوز الحد الأقصى للجلسات التجريبية اليومية. يرجى تسجيل حساب للمتابعة.',
+        },
+        { status: 429 }
+      );
+    }
+
+    const siteSettings = await db.siteSettings.get();
+    const freeTrialLimit = siteSettings.freeTrialQuestionsPerSubject || 5;
+
+    const accessCache = new Map<string, boolean>();
+    const hasSubjectAccess = async (qSubjectId: string): Promise<boolean> => {
+      if (isAdmin) return true;
+      if (!userId) return false;
+      if (accessCache.has(qSubjectId)) return accessCache.get(qSubjectId)!;
+      const yearLevel = getSubjectById(qSubjectId)?.yearLevel;
+      const allowed = await db.subscriptions.hasAccess(userId, qSubjectId, yearLevel);
+      accessCache.set(qSubjectId, allowed);
+      return allowed;
+    };
+
+    // Pre-check entitlement for ALL submitted questions before grading or revealing any answers
+    const loadedQuestions: Array<{ sub: SubmissionItem; q: Question }> = [];
+    let unpaidCount = 0;
+
+    for (const sub of submissions as SubmissionItem[]) {
+      const q = await db.questions.findById(sub.questionId.trim(), true);
+      if (!q) continue;
+
+      const entitled = await hasSubjectAccess(q.subjectId);
+      if (!entitled) {
+        unpaidCount += 1;
+        if (unpaidCount > freeTrialLimit) {
+          return NextResponse.json(
+            {
+              error: 'SUBSCRIPTION_REQUIRED',
+              message: 'الحد الأقصى للتجربة المجانية هو 5 أسئلة فقط. يرجى الاشتراك للمتابعة.',
+            },
+            { status: 403 }
+          );
+        }
+
+        const trialCheck = await db.questions.checkAnswer(
+          q.id,
+          typeof sub.selectedAnswer === 'number' ? sub.selectedAnswer : -1,
+          {
+            userId,
+            sessionId: sessionId || visitor.visitorId,
+            ipAddress: ip,
+            mode: 'exam',
+          }
+        );
+
+        if (!trialCheck.allowed) {
+          return NextResponse.json(
+            {
+              error: trialCheck.errorCode || 'SUBSCRIPTION_REQUIRED',
+              message: trialCheck.message || 'الاشتراك مطلوب للمتابعة.',
+            },
+            { status: 403 }
+          );
+        }
+      }
+
+      loadedQuestions.push({ sub, q });
+    }
 
     let correctCount = 0;
     let wrongCount = 0;
@@ -27,10 +141,7 @@ export async function POST(request: NextRequest) {
 
     const questionResults = [];
 
-    for (const sub of (submissions as SubmissionItem[])) {
-      const q = await db.questions.findById(sub.questionId, true); // Get full question with answer on server
-      if (!q) continue;
-
+    for (const { sub, q } of loadedQuestions) {
       const isUnanswered = sub.selectedAnswer === null || sub.selectedAnswer === undefined;
       const isCorrect = !isUnanswered && sub.selectedAnswer === q.correctAnswer;
 
@@ -51,11 +162,11 @@ export async function POST(request: NextRequest) {
           isCorrect,
           mode: 'exam',
           sessionId,
-          timeSpentSeconds: Math.round((timeTakenSeconds || 60) / submissions.length),
+          timeSpentSeconds: Math.round((safeTimeTaken || 60) / loadedQuestions.length),
         });
       }
 
-      // Return answer & explanation only after exam submission
+      // Return answer & explanation only after exam submission & entitlement verification
       questionResults.push({
         questionId: q.id,
         userAnswer: sub.selectedAnswer,
@@ -84,7 +195,7 @@ export async function POST(request: NextRequest) {
           score: score,
           correct_answers: correctCount,
           wrong_answers: wrongCount,
-          time_spent_seconds: timeTakenSeconds || 0,
+          time_spent_seconds: safeTimeTaken,
           answers: submissions,
           completed: true,
           completed_at: new Date().toISOString(),
@@ -129,7 +240,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       sessionId: finalSessionId,
       totalQuestions: total,
@@ -137,9 +248,15 @@ export async function POST(request: NextRequest) {
       wrongAnswers: wrongCount,
       unanswered: unansweredCount,
       score,
-      timeTaken: timeTakenSeconds || 0,
+      timeTaken: safeTimeTaken,
       questionResults,
     });
+
+    if (visitor.rawCookieToSet) {
+      attachVisitorCookie(response, visitor.rawCookieToSet);
+    }
+
+    return response;
   } catch (err) {
     console.error('Submit exam error:', err);
     return NextResponse.json({ error: 'Failed to process exam results' }, { status: 500 });

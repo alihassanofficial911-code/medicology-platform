@@ -98,13 +98,26 @@ export async function GET(
       }
 
       if (!isAdmin) {
-        // Subscription Verification
+        // Subscription Verification (supports monthly_all, single_subject, and yearly_year)
         const activeSubs = await db.subscriptions.getActive(user.id);
-        const hasAccess = activeSubs.some(
-          (sub) =>
-            sub.planType === 'monthly_all' ||
-            (sub.planType === 'single_subject' && sub.subjectId === video.subjectId)
-        );
+        let hasAccess = false;
+        for (const sub of activeSubs) {
+          if (sub.planType === 'monthly_all') {
+            hasAccess = true;
+            break;
+          }
+          if (sub.planType === 'single_subject' && sub.subjectId === video.subjectId) {
+            hasAccess = true;
+            break;
+          }
+          if (sub.planType === 'yearly_year' && sub.yearLevel) {
+            const subject = await db.subjects.findById(video.subjectId);
+            if (subject && subject.yearLevel === sub.yearLevel) {
+              hasAccess = true;
+              break;
+            }
+          }
+        }
 
         if (!hasAccess) {
           return NextResponse.json(

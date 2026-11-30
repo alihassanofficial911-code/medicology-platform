@@ -73,9 +73,9 @@ export async function GET(
       }
     }
 
-    // Fetch linked questions count or basic metadata if any
+    // Fetch linked questions only if user has access to this video
     let linkedQuestions: any[] = [];
-    if (video.linkedQuestionIds && video.linkedQuestionIds.length > 0) {
+    if (hasAccess && video.linkedQuestionIds && video.linkedQuestionIds.length > 0) {
       for (const qId of video.linkedQuestionIds) {
         const q = await db.questions.findById(qId);
         if (q) {
@@ -112,16 +112,16 @@ export async function GET(
       showVideo: Boolean(video.showVideo ?? false),
       linkedQuestionIds: video.linkedQuestionIds,
       linkedQuestions,
-      // STRICT SECURITY: Non-subscribers MUST NOT receive providerVideoId
+      // STRICT SECURITY: Non-subscribers MUST NOT receive providerVideoId or paid lecture materials
       providerVideoId: hasAccess ? video.providerVideoId : null,
       hasAccess,
       userProgress,
-      transcriptAr: video.transcriptAr,
-      transcriptEn: video.transcriptEn,
-      lectureNotes: video.lectureNotes,
-      timestamps: video.timestamps,
-      attachments: video.attachments,
-      quickQuestions: video.quickQuestions,
+      transcriptAr: hasAccess ? video.transcriptAr : undefined,
+      transcriptEn: hasAccess ? video.transcriptEn : undefined,
+      lectureNotes: hasAccess ? video.lectureNotes : undefined,
+      timestamps: hasAccess ? video.timestamps : [],
+      attachments: hasAccess ? video.attachments : [],
+      quickQuestions: hasAccess ? video.quickQuestions : [],
       // Partial email watermark for authenticated students
       userEmailWatermark: auth?.user?.email
         ? `${auth.user.email.slice(0, 3)}***@${auth.user.email.split('@')[1] || 'medbank.eg'}`

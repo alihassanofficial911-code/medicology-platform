@@ -89,14 +89,14 @@ export async function GET(request: NextRequest) {
         isPlaceholder: Boolean(v.isPlaceholder),
         showVideo: Boolean(v.showVideo ?? false),
         linkedQuestionIds: v.linkedQuestionIds,
-        // STRICT SECURITY: Omit secret provider ID unless entitled or free preview
+        // STRICT SECURITY: Omit secret provider ID and paid materials unless entitled or free preview
         providerVideoId: isAccessible ? v.providerVideoId : null,
         hasAccess: isAccessible,
         userProgress: progress,
-        lectureNotes: v.lectureNotes,
-        timestamps: v.timestamps,
-        attachments: v.attachments,
-        quickQuestions: v.quickQuestions,
+        lectureNotes: isAccessible ? v.lectureNotes : undefined,
+        timestamps: isAccessible ? v.timestamps : [],
+        attachments: isAccessible ? v.attachments : [],
+        quickQuestions: isAccessible ? v.quickQuestions : [],
       };
     });
 

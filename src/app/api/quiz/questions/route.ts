@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
+import { getSubjectById } from '@/lib/sample-data';
 import { Difficulty, Question } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -26,26 +27,60 @@ export async function GET(request: NextRequest) {
     const user = auth?.user;
     const isAdmin = user?.role === 'admin';
 
-    // Handle Challenge or Specific IDs request
-    if (idsParam) {
-      const idArray = idsParam.split(',').map((s) => s.trim()).filter(Boolean).slice(0, MAX_BATCH_SIZE);
-      const found: Question[] = [];
-      for (const qId of idArray) {
-        const q = await db.questions.findById(qId);
-        if (q) {
-          const sanitized = { ...q };
-          delete (sanitized as any).correctAnswer;
-          delete (sanitized as any).explanation;
-          found.push(sanitized);
-        }
+    const siteSettings = await db.siteSettings.get();
+    const freeTrialLimit = siteSettings.freeTrialQuestionsPerSubject || 5;
+
+    const accessCache = new Map<string, boolean>();
+    const hasSubjectAccess = async (targetSubjectId?: string): Promise<boolean> => {
+      if (isAdmin) return true;
+      if (!user) return false;
+      const cacheKey = targetSubjectId || 'all';
+      if (accessCache.has(cacheKey)) {
+        return accessCache.get(cacheKey)!;
       }
+      const yearLevel =
+        targetSubjectId && targetSubjectId !== 'all'
+          ? getSubjectById(targetSubjectId)?.yearLevel
+          : undefined;
+      const allowed = await db.subscriptions.hasAccess(user.id, targetSubjectId, yearLevel);
+      accessCache.set(cacheKey, allowed);
+      return allowed;
+    };
+
+    // Handle Challenge or Specific IDs request (strictly capped at freeTrialLimit for non-subscribers)
+    if (idsParam) {
+      const idArray = Array.from(
+        new Set(idsParam.split(',').map((s) => s.trim()).filter(Boolean))
+      ).slice(0, MAX_BATCH_SIZE);
+      const found: Question[] = [];
+      let unpaidCount = 0;
+      let allEntitled = true;
+
+      for (const qId of idArray) {
+        const q = await db.questions.findById(qId, false);
+        if (!q) continue;
+
+        const entitled = await hasSubjectAccess(q.subjectId);
+        if (!entitled) {
+          allEntitled = false;
+          unpaidCount += 1;
+          if (unpaidCount > freeTrialLimit) {
+            continue;
+          }
+        }
+
+        const sanitized = { ...q, correctAnswer: -1 };
+        delete (sanitized as any).explanation;
+        found.push(sanitized);
+      }
+
       return NextResponse.json({
         success: true,
         questions: found,
         total: found.length,
-        isFreeTrial: false,
-        hasSubscription: true,
-        freeTrialLimit: null,
+        isFreeTrial: !allEntitled,
+        hasSubscription: allEntitled,
+        freeTrialLimit: !allEntitled ? freeTrialLimit : null,
         mode,
       });
     }
@@ -55,17 +90,26 @@ export async function GET(request: NextRequest) {
     const isMockBlock = isClinicalMock || isBasicMock;
     const targetSubjects = isClinicalMock ? CLINICAL_SUBJECTS : isBasicMock ? BASIC_SUBJECTS : null;
 
-    // Check user subscription status on server
+    // Check user subscription status on server (never grant free full access to mock blocks)
     let hasSubscription = false;
-    if (isAdmin || isMockBlock) {
+    if (isAdmin) {
       hasSubscription = true;
     } else if (user) {
-      hasSubscription = await db.subscriptions.hasAccess(user.id, subjectId);
+      if (isMockBlock) {
+        const hasGlobal = await db.subscriptions.hasAccess(user.id);
+        if (hasGlobal) {
+          hasSubscription = true;
+        } else {
+          const activeSubs = await db.subscriptions.getActive(user.id);
+          hasSubscription = activeSubs.some((sub) => {
+            if (sub.planType !== 'yearly_year' || !sub.yearLevel) return false;
+            return isClinicalMock ? sub.yearLevel >= 4 && sub.yearLevel <= 6 : sub.yearLevel >= 1 && sub.yearLevel <= 3;
+          });
+        }
+      } else {
+        hasSubscription = await hasSubjectAccess(subjectId);
+      }
     }
-
-    // Free trial limit on server (Max 5 questions per subject for non-subscribers)
-    const siteSettings = await db.siteSettings.get();
-    const freeTrialLimit = siteSettings.freeTrialQuestionsPerSubject || 5;
 
     let limit = requestedCount;
     let isFreeTrial = false;
@@ -80,7 +124,7 @@ export async function GET(request: NextRequest) {
 
     // Multi-subject balanced fetch for EMLE & USMLE Mock Blocks
     if (targetSubjects && targetSubjects.length > 0) {
-      const perSubject = Math.ceil(limit / targetSubjects.length);
+      const perSubject = Math.max(1, Math.ceil(limit / targetSubjects.length));
       const collected: Question[] = [];
 
       for (const sId of targetSubjects) {
@@ -115,7 +159,7 @@ export async function GET(request: NextRequest) {
       total = res.total;
     }
 
-    const response = NextResponse.json({
+    return NextResponse.json({
       success: true,
       questions,
       total,
@@ -124,8 +168,6 @@ export async function GET(request: NextRequest) {
       freeTrialLimit: isFreeTrial ? freeTrialLimit : null,
       mode,
     });
-
-    return response;
   } catch (err: any) {
     console.error('Fetch questions error:', err);
     return NextResponse.json({ error: 'Failed to fetch questions' }, { status: 500 });
