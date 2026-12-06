@@ -56,11 +56,20 @@ import { Question, QuestionType, Difficulty, YearLevel, SubscriptionPlanType, Qu
 import { getVideoProvider } from '@/lib/video/providers';
 import { BANNED_TEST_VIDEO_IDS } from '@/lib/video/providers/youtube';
 import { getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel, sanitizeSafeUrl } from '@/lib/utils';
-import { universities, allQuestions, formatYearLevelLabel } from '@/lib/sample-data';
+import {
+  universities,
+  allQuestions,
+  formatYearLevelLabel,
+  LOTUS_DEPARTMENTS,
+  LOTUS_YEARS,
+  getLotusDepartmentById,
+} from '@/lib/sample-data';
 import { getAllQuestionReports, updateReportStatus } from '@/lib/question-interactions';
 import { getStoredTestimonials, saveTestimonials } from '@/lib/data/testimonials';
 import MarkdownNotesViewer from '@/components/video/MarkdownNotesViewer';
+import LotusVerificationsTab from '@/components/admin/LotusVerificationsTab';
 import { useLanguage } from '@/context/LanguageContext';
+import { FacultyType, LotusDepartmentId } from '@/lib/types';
 
 function AdminDirectLoginForm({ login }: { login: (email: string, pass: string, override?: boolean) => Promise<any> }) {
   const { language } = useLanguage();
@@ -165,8 +174,19 @@ export default function AdminPage() {
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'plans' | 'subscriptions' | 'codes' | 'content' | 'reports' | 'testimonials' | 'payments' | 'security' | 'refunds' | 'audit' | 'videos' | 'certificates'
+    'overview' | 'lotus_verifications' | 'plans' | 'subscriptions' | 'codes' | 'content' | 'reports' | 'testimonials' | 'payments' | 'security' | 'refunds' | 'audit' | 'videos' | 'certificates'
   >('overview');
+  const [lotusPendingCount, setLotusPendingCount] = useState(0);
+
+  // Content & Manager Faculty Filters
+  const [filterFaculty, setFilterFaculty] = useState<'all' | FacultyType>('all');
+  const [filterLotusDept, setFilterLotusDept] = useState<'all' | LotusDepartmentId>('all');
+  const [filterLotusYear, setFilterLotusYear] = useState<'all' | number>('all');
+  const [subjectsManagerFacultyFilter, setSubjectsManagerFacultyFilter] = useState<'all' | FacultyType>('all');
+  const [subjectsManagerDeptFilter, setSubjectsManagerDeptFilter] = useState<'all' | LotusDepartmentId>('all');
+  const [subjectsManagerYearFilter, setSubjectsManagerYearFilter] = useState<'all' | number>('all');
+  const [questionModalFacultyFilter, setQuestionModalFacultyFilter] = useState<'all' | FacultyType>('all');
+  const [questionRefreshTick, setQuestionRefreshTick] = useState(0);
 
   // Certificates Management State
   const [certificatesList, setCertificatesList] = useState<any[]>([]);
@@ -205,6 +225,8 @@ export default function AdminPage() {
     nameAr: '',
     nameEn: '',
     yearLevel: 1,
+    facultyType: 'medicine' as FacultyType,
+    departmentId: '',
     icon: 'BookOpen',
     descriptionAr: '',
     descriptionEn: '',
@@ -607,12 +629,15 @@ export default function AdminPage() {
           nameAr: '',
           nameEn: '',
           yearLevel: 1,
+          facultyType: 'medicine',
+          departmentId: '',
           icon: 'BookOpen',
           descriptionAr: '',
           descriptionEn: '',
           displayOrder: adminSubjectsList.length + 1,
         });
         fetchAdminSubjects();
+        refreshSubjects();
       } else {
         showToast(data.error || (isAr ? 'فشل حفظ المادة' : 'Failed to save subject'), 'error');
       }
@@ -723,6 +748,7 @@ export default function AdminPage() {
           );
           setSubjectAttachmentTarget(null);
           fetchAdminSubjects();
+          refreshSubjects();
         } else {
           showToast(isAr ? 'فشل ربط المرفق بالمادة' : 'Failed to attach file', 'error');
         }
@@ -1420,6 +1446,7 @@ export default function AdminPage() {
   const {
     questions,
     subjects,
+    refreshSubjects,
     addQuestion,
     updateQuestion,
     deleteQuestion,
@@ -1557,9 +1584,59 @@ export default function AdminPage() {
     transferInstructionsAr: paymentSettings.transferInstructionsAr,
   });
 
+  // Filtered Subject Lists for Faculty Cascading Dropdowns
+  const contentFilteredSubjects = useMemo(() => {
+    return subjects.filter((s) => {
+      const f = s.facultyType || 'medicine';
+      if (filterFaculty !== 'all' && f !== filterFaculty) return false;
+      if (f === 'applied_health_lotus') {
+        if (filterLotusDept !== 'all' && s.departmentId !== 'shared' && s.departmentId && s.departmentId !== filterLotusDept) {
+          return false;
+        }
+        if (filterLotusYear !== 'all' && s.yearLevel !== filterLotusYear) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [subjects, filterFaculty, filterLotusDept, filterLotusYear]);
+
+  const adminModalFilteredSubjects = useMemo(() => {
+    return adminSubjectsList.filter((s) => {
+      const f = s.facultyType || (String(s.id).startsWith('lum-') ? 'applied_health_lotus' : 'medicine');
+      if (subjectsManagerFacultyFilter !== 'all' && f !== subjectsManagerFacultyFilter) return false;
+      if (f === 'applied_health_lotus') {
+        if (
+          subjectsManagerDeptFilter !== 'all' &&
+          s.departmentId !== 'shared' &&
+          s.departmentId &&
+          s.departmentId !== subjectsManagerDeptFilter
+        ) {
+          return false;
+        }
+        if (subjectsManagerYearFilter !== 'all' && s.yearLevel !== subjectsManagerYearFilter) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [adminSubjectsList, subjectsManagerFacultyFilter, subjectsManagerDeptFilter, subjectsManagerYearFilter]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    fetch('/api/admin/lotus-verifications?status=pending')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.counts && typeof data.counts.pending === 'number') {
+          setLotusPendingCount(data.counts.pending);
+        }
+      })
+      .catch(() => {});
+  }, [isAdmin]);
+
   // Server-side Paginated Questions (50 per page)
   const [serverQuestions, setServerQuestions] = useState<Question[]>([]);
-  const [totalServerQuestions, setTotalServerQuestions] = useState(4800);
+  const [totalServerQuestions, setTotalServerQuestions] = useState(0);
   const [totalPagesServer, setTotalPagesServer] = useState(1);
   const [isLoadingServerQuestions, setIsLoadingServerQuestions] = useState(false);
 
@@ -1572,6 +1649,10 @@ export default function AdminPage() {
       page: String(currentPage),
       limit: '50',
     });
+    if (filterFaculty !== 'all') params.set('facultyType', filterFaculty);
+    if (filterFaculty === 'applied_health_lotus' && filterLotusDept !== 'all') {
+      params.set('departmentId', filterLotusDept);
+    }
     if (filterSubject !== 'all') params.set('subjectId', filterSubject);
     if (filterChapter !== 'all') params.set('chapterId', filterChapter);
     if (searchQuery.trim()) params.set('search', searchQuery.trim());
@@ -1585,7 +1666,7 @@ export default function AdminPage() {
       .then((data) => {
         if (!isCancelled && data.success) {
           setServerQuestions(data.questions || []);
-          setTotalServerQuestions(data.total || 4800);
+          setTotalServerQuestions(data.total ?? 0);
           setTotalPagesServer(data.totalPages || 1);
         }
       })
@@ -1597,7 +1678,7 @@ export default function AdminPage() {
     return () => {
       isCancelled = true;
     };
-  }, [activeTab, filterSubject, filterChapter, searchQuery, currentPage]);
+  }, [activeTab, filterFaculty, filterLotusDept, filterSubject, filterChapter, searchQuery, currentPage, questionRefreshTick]);
 
   const totalPages = totalPagesServer;
   const paginatedQuestions = serverQuestions;
@@ -1607,9 +1688,13 @@ export default function AdminPage() {
 
   // Open Question Modal for Add
   const handleOpenAddQuestion = () => {
-    const subId = filterSubject !== 'all' ? filterSubject : 'anatomy';
+    const defaultList = contentFilteredSubjects.length > 0 ? contentFilteredSubjects : subjects;
+    const subId = filterSubject !== 'all' ? filterSubject : (defaultList[0]?.id || 'anatomy');
     const subObj = subjects.find((s) => s.id === subId);
     const firstChapter = subObj?.chapters[0]?.id || '';
+    setQuestionModalFacultyFilter(
+      subObj?.facultyType === 'applied_health_lotus' ? 'applied_health_lotus' : filterFaculty
+    );
 
     setEditingQuestionId(null);
     setQuestionFormData({
@@ -1694,39 +1779,83 @@ export default function AdminPage() {
     return missed;
   }, [questions]);
 
-  // Save Question Form
-  const handleSaveQuestion = (e: React.FormEvent) => {
+  // Save Question Form (persisted directly to Supabase & backend DB)
+  const handleSaveQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!questionFormData.text.trim()) {
       alert('يرجى كتابة نص السؤال');
       return;
     }
 
-    if (editingQuestionId) {
-      updateQuestion(editingQuestionId, questionFormData);
-      showToast('تم تعديل السؤال بنجاح! ✏️');
-    } else {
-      addQuestion(questionFormData);
-      showToast('تمت إضافة السؤال بنجاح لبنك الأسئلة! ➕');
+    try {
+      if (editingQuestionId) {
+        const res = await fetch('/api/admin/questions', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: editingQuestionId, ...questionFormData }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          showToast(data.error || 'فشل تعديل السؤال في الخادم', 'error');
+          return;
+        }
+        updateQuestion(editingQuestionId, questionFormData);
+        showToast('تم تعديل السؤال وحفظه في قاعدة البيانات بنجاح! ✏️');
+      } else {
+        const res = await fetch('/api/admin/questions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(questionFormData),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          showToast(data.error || 'فشل إضافة السؤال في الخادم', 'error');
+          return;
+        }
+        addQuestion(questionFormData);
+        showToast('تمت إضافة السؤال وحفظه في Supabase بنجاح! ➕');
+      }
+      setQuestionRefreshTick((t) => t + 1);
+      refreshSubjects();
+      setIsQuestionModalOpen(false);
+    } catch {
+      showToast('حدث خطأ أثناء الاتصال بالخادم', 'error');
     }
-
-    setIsQuestionModalOpen(false);
   };
 
-  // Save Chapter Form
-  const handleSaveChapter = (e: React.FormEvent) => {
+  // Save Chapter Form (persisted directly to Supabase & backend DB)
+  const handleSaveChapter = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newChapterNameAr.trim()) return;
 
-    addChapter(newChapterSubjectId, {
-      nameAr: newChapterNameAr.trim(),
-      nameEn: newChapterNameEn.trim() || newChapterNameAr.trim(),
-    });
-
-    showToast('تمت إضافة الباب الجديد بنجاح! 📖');
-    setNewChapterNameAr('');
-    setNewChapterNameEn('');
-    setIsChapterModalOpen(false);
+    try {
+      const res = await fetch('/api/admin/subjects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'save_chapter',
+          subjectId: newChapterSubjectId,
+          nameAr: newChapterNameAr.trim(),
+          nameEn: newChapterNameEn.trim() || newChapterNameAr.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.error || 'فشل حفظ الباب في الخادم', 'error');
+        return;
+      }
+      addChapter(newChapterSubjectId, {
+        nameAr: newChapterNameAr.trim(),
+        nameEn: newChapterNameEn.trim() || newChapterNameAr.trim(),
+      });
+      refreshSubjects();
+      showToast('تمت إضافة الباب الجديد وحفظه في Supabase بنجاح! 📖');
+      setNewChapterNameAr('');
+      setNewChapterNameEn('');
+      setIsChapterModalOpen(false);
+    } catch {
+      showToast('حدث خطأ أثناء حفظ الفصل', 'error');
+    }
   };
 
   // Save Payment Settings
@@ -2027,7 +2156,23 @@ export default function AdminPage() {
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            <span>{isAr ? `محتوى المواد والأسئلة (${(totalServerQuestions || 4800).toLocaleString()})` : `Subjects & Questions (${(totalServerQuestions || 4800).toLocaleString()})`}</span>
+            <span>{isAr ? `محتوى المواد والأسئلة (${totalServerQuestions.toLocaleString()})` : `Subjects & Questions (${totalServerQuestions.toLocaleString()})`}</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('lotus_verifications')}
+            className={`py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 whitespace-nowrap transition-all ${
+              activeTab === 'lotus_verifications'
+                ? 'bg-indigo-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'
+            }`}
+          >
+            <UserCheck className="w-4 h-4 text-indigo-500" />
+            <span>
+              {isAr
+                ? `🪪 مراجعة كارنيهات جامعة اللوتس (${lotusPendingCount})`
+                : `🪪 Lotus ID Reviews (${lotusPendingCount})`}
+            </span>
           </button>
 
           <button
@@ -2941,8 +3086,8 @@ export default function AdminPage() {
                   </h3>
                   <p className="text-xs text-slate-500">
                     {isAr
-                      ? `أضف أو عدّل أو احذف أي سؤال من بنك الـ ${(totalServerQuestions || 4800).toLocaleString()} سؤال، وأدر الفصول والأبواب.`
-                      : `Manage, edit, or delete MCQs from the active bank of ${(totalServerQuestions || 4800).toLocaleString()} questions, with chapters and tags.`}
+                      ? `أضف أو عدّل أو احذف أي سؤال من بنك الأسئلة (${totalServerQuestions.toLocaleString()} سؤال مطابق للفلتر)، لكل من الطب البشري وجامعة اللوتس.`
+                      : `Manage MCQs (${totalServerQuestions.toLocaleString()} matching filter) for Human Medicine and Lotus Applied Health.`}
                   </p>
                 </div>
 
@@ -2989,6 +3134,77 @@ export default function AdminPage() {
                 </div>
               </div>
 
+              {/* Faculty / Lotus Department & Year Filter Bar */}
+              <div className="p-3 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-800/50 mb-4 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-indigo-800 dark:text-indigo-300">
+                  {isAr ? 'الكلية / المسار:' : 'Faculty Track:'}
+                </span>
+                {(
+                  [
+                    { id: 'all', ar: 'جميع الكليات', en: 'All Faculties' },
+                    { id: 'medicine', ar: '🩺 الطب البشري', en: '🩺 Medicine' },
+                    { id: 'applied_health_lotus', ar: '🔬 علوم صحية — اللوتس', en: '🔬 Lotus Applied Health' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setFilterFaculty(item.id);
+                      setFilterSubject('all');
+                      setFilterChapter('all');
+                      setCurrentPage(1);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer transition-all ${
+                      filterFaculty === item.id
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    {isAr ? item.ar : item.en}
+                  </button>
+                ))}
+
+                {filterFaculty === 'applied_health_lotus' && (
+                  <>
+                    <select
+                      value={filterLotusDept}
+                      onChange={(e) => {
+                        setFilterLotusDept(e.target.value as any);
+                        setFilterSubject('all');
+                        setCurrentPage(1);
+                      }}
+                      className="p-1.5 px-2.5 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-[11px] font-bold"
+                    >
+                      <option value="all">{isAr ? 'كل الأقسام الأربعة' : 'All 4 Departments'}</option>
+                      {LOTUS_DEPARTMENTS.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.icon} {isAr ? d.nameAr : d.nameEn}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={filterLotusYear}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFilterLotusYear(val === 'all' ? 'all' : Number(val));
+                        setFilterSubject('all');
+                        setCurrentPage(1);
+                      }}
+                      className="p-1.5 px-2.5 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-[11px] font-bold"
+                    >
+                      <option value="all">{isAr ? 'كل الفرق (1–4)' : 'All Years (1–4)'}</option>
+                      {LOTUS_YEARS.map((yr) => (
+                        <option key={yr.year} value={yr.year}>
+                          {isAr ? yr.titleAr : yr.titleEn}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+              </div>
+
               {/* Filters */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
                 {/* Subject Filter */}
@@ -3006,11 +3222,13 @@ export default function AdminPage() {
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold"
                   >
                     <option value="all">
-                      {isAr ? 'كل المواد (الـ 16 مادة)' : 'All Subjects (16 Total)'}
+                      {isAr
+                        ? `كل المواد المطابقة (${contentFilteredSubjects.length} مادة)`
+                        : `All Matching Subjects (${contentFilteredSubjects.length})`}
                     </option>
-                    {subjects.map((s) => (
+                    {contentFilteredSubjects.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.icon} {isAr ? s.nameAr : s.nameEn} ({isAr ? s.nameEn : s.nameAr})
+                        {s.icon} {isAr ? s.nameAr : s.nameEn} ({s.facultyType === 'applied_health_lotus' ? 'LUM' : 'Med'})
                       </option>
                     ))}
                   </select>
@@ -3123,10 +3341,19 @@ export default function AdminPage() {
                             <Edit className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => {
+                            onClick={async () => {
                               if (confirm(isAr ? `هل أنت متأكد من حذف السؤال رقم (${q.id})؟` : `Are you sure you want to delete question #${q.id}?`)) {
-                                deleteQuestion(q.id);
-                                showToast(isAr ? 'تم حذف السؤال.' : 'Question deleted.');
+                                const delRes = await fetch(`/api/admin/questions?id=${encodeURIComponent(q.id)}`, {
+                                  method: 'DELETE',
+                                });
+                                if (delRes.ok) {
+                                  deleteQuestion(q.id);
+                                  setQuestionRefreshTick((t) => t + 1);
+                                  refreshSubjects();
+                                  showToast(isAr ? 'تم حذف السؤال نهائياً من قاعدة البيانات.' : 'Question deleted from DB.');
+                                } else {
+                                  showToast(isAr ? 'فشل حذف السؤال' : 'Delete failed', 'error');
+                                }
                               }
                             }}
                             className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
@@ -4424,6 +4651,17 @@ export default function AdminPage() {
         )}
 
         {/* ======================================================== */}
+        {/* TAB 12B: LOTUS APPLIED HEALTH ID VERIFICATIONS */}
+        {/* ======================================================== */}
+        {activeTab === 'lotus_verifications' && (
+          <LotusVerificationsTab
+            isAr={isAr}
+            onShowToast={showToast}
+            onCountsChange={(c) => setLotusPendingCount(c.pending)}
+          />
+        )}
+
+        {/* ======================================================== */}
         {/* TAB 13: CERTIFICATES MANAGEMENT */}
         {/* ======================================================== */}
         {activeTab === 'certificates' && (
@@ -5603,6 +5841,44 @@ export default function AdminPage() {
             </h3>
 
             <form onSubmit={handleSaveQuestion} className="space-y-4">
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                  {isAr ? 'الكلية:' : 'Faculty:'}
+                </span>
+                {(
+                  [
+                    { id: 'all', ar: 'الكل', en: 'All' },
+                    { id: 'medicine', ar: '🩺 الطب البشري', en: '🩺 Medicine' },
+                    { id: 'applied_health_lotus', ar: '🔬 جامعة اللوتس (LUM)', en: '🔬 Lotus LUM' },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      setQuestionModalFacultyFilter(f.id);
+                      const firstMatch = subjects.find((s) =>
+                        f.id === 'all' ? true : (s.facultyType || 'medicine') === f.id
+                      );
+                      if (firstMatch) {
+                        setQuestionFormData((prev) => ({
+                          ...prev,
+                          subjectId: firstMatch.id,
+                          chapterId: firstMatch.chapters[0]?.id || '',
+                        }));
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                      questionModalFacultyFilter === f.id
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    {isAr ? f.ar : f.en}
+                  </button>
+                ))}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold mb-1">
@@ -5621,11 +5897,17 @@ export default function AdminPage() {
                     }}
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
                   >
-                    {subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.icon} {isAr ? s.nameAr : s.nameEn}
-                      </option>
-                    ))}
+                    {subjects
+                      .filter((s) =>
+                        questionModalFacultyFilter === 'all'
+                          ? true
+                          : (s.facultyType || 'medicine') === questionModalFacultyFilter
+                      )
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.icon} {isAr ? s.nameAr : s.nameEn} ({s.facultyType === 'applied_health_lotus' ? `LUM Y${s.yearLevel}` : `Med Y${s.yearLevel}`})
+                        </option>
+                      ))}
                   </select>
                 </div>
 
@@ -6654,6 +6936,8 @@ export default function AdminPage() {
                           nameAr: '',
                           nameEn: '',
                           yearLevel: 1,
+                          facultyType: 'medicine',
+                          departmentId: '',
                           icon: 'BookOpen',
                           descriptionAr: '',
                           descriptionEn: '',
@@ -6711,7 +6995,39 @@ export default function AdminPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        {isAr ? 'الكلية:' : 'Faculty:'}
+                      </label>
+                      <select
+                        value={newSubjectForm.facultyType}
+                        onChange={(e) => setNewSubjectForm({ ...newSubjectForm, facultyType: e.target.value as FacultyType })}
+                        className="input-field text-xs py-2 w-full font-bold"
+                      >
+                        <option value="medicine">{isAr ? '🩺 الطب البشري' : 'Human Medicine'}</option>
+                        <option value="applied_health_lotus">{isAr ? '🔬 العلوم الصحية — اللوتس' : 'Lotus Applied Health'}</option>
+                      </select>
+                    </div>
+                    {newSubjectForm.facultyType === 'applied_health_lotus' && (
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          {isAr ? 'قسم جامعة اللوتس:' : 'Lotus Dept:'}
+                        </label>
+                        <select
+                          value={newSubjectForm.departmentId || 'shared'}
+                          onChange={(e) => setNewSubjectForm({ ...newSubjectForm, departmentId: e.target.value })}
+                          className="input-field text-xs py-2 w-full font-bold"
+                        >
+                          <option value="shared">{isAr ? 'مشترك (الفرقة 1)' : 'Shared (Year 1)'}</option>
+                          {LOTUS_DEPARTMENTS.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {isAr ? d.nameAr : d.nameEn}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         {isAr ? 'السنة الدراسية:' : 'Year Level:'}
@@ -6725,8 +7041,12 @@ export default function AdminPage() {
                         <option value={2}>{isAr ? 'الفرقة الثانية (Year 2)' : 'Year 2'}</option>
                         <option value={3}>{isAr ? 'الفرقة الثالثة (Year 3)' : 'Year 3'}</option>
                         <option value={4}>{isAr ? 'الفرقة الرابعة (Year 4)' : 'Year 4'}</option>
-                        <option value={5}>{isAr ? 'الفرقة الخامسة (Year 5)' : 'Year 5'}</option>
-                        <option value={6}>{isAr ? 'الامتياز وEMLE (نظام 5+2)' : 'Internship & EMLE (5+2)'}</option>
+                        {newSubjectForm.facultyType !== 'applied_health_lotus' && (
+                          <>
+                            <option value={5}>{isAr ? 'الفرقة الخامسة (Year 5)' : 'Year 5'}</option>
+                            <option value={6}>{isAr ? 'الامتياز وEMLE (نظام 5+2)' : 'Internship & EMLE (5+2)'}</option>
+                          </>
+                        )}
                       </select>
                     </div>
                     <div>
@@ -6739,18 +7059,6 @@ export default function AdminPage() {
                         onChange={(e) => setNewSubjectForm({ ...newSubjectForm, icon: e.target.value })}
                         placeholder="🩺, 🧠, 🔬, 📚"
                         className="input-field text-xs py-2 w-full font-bold text-center"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        {isAr ? 'ترتيب الظهور:' : 'Display Order:'}
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={newSubjectForm.displayOrder}
-                        onChange={(e) => setNewSubjectForm({ ...newSubjectForm, displayOrder: Number(e.target.value) || 1 })}
-                        className="input-field text-xs py-2 w-full font-bold"
                       />
                     </div>
                   </div>
@@ -6786,11 +7094,70 @@ export default function AdminPage() {
                 </div>
               )}
 
-              {/* Subjects List */}
+              {/* Subjects List Filter & Items */}
               <div className="space-y-3">
+                <div className="p-3 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-800/50 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold text-indigo-800 dark:text-indigo-300">
+                    {isAr ? 'عرض مواد:' : 'Filter:'}
+                  </span>
+                  {(
+                    [
+                      { id: 'all', labelAr: 'الكل', labelEn: 'All' },
+                      { id: 'medicine', labelAr: '🩺 الطب البشري', labelEn: '🩺 Medicine' },
+                      { id: 'applied_health_lotus', labelAr: '🔬 جامعة اللوتس (LUM)', labelEn: '🔬 Lotus (LUM)' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setSubjectsManagerFacultyFilter(f.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                        subjectsManagerFacultyFilter === f.id
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {isAr ? f.labelAr : f.labelEn}
+                    </button>
+                  ))}
+
+                  {subjectsManagerFacultyFilter === 'applied_health_lotus' && (
+                    <>
+                      <select
+                        value={subjectsManagerDeptFilter}
+                        onChange={(e) => setSubjectsManagerDeptFilter(e.target.value as any)}
+                        className="p-1 px-2 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-[11px] font-bold"
+                      >
+                        <option value="all">{isAr ? 'كل الأقسام' : 'All Depts'}</option>
+                        {LOTUS_DEPARTMENTS.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.icon} {isAr ? d.nameAr : d.nameEn}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={subjectsManagerYearFilter}
+                        onChange={(e) =>
+                          setSubjectsManagerYearFilter(e.target.value === 'all' ? 'all' : Number(e.target.value))
+                        }
+                        className="p-1 px-2 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 text-[11px] font-bold"
+                      >
+                        <option value="all">{isAr ? 'كل الفرق (1–4)' : 'All Years'}</option>
+                        {LOTUS_YEARS.map((y) => (
+                          <option key={y.year} value={y.year}>
+                            {isAr ? y.titleAr : y.titleEn}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
+                </div>
+
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    {isAr ? `قائمة المواد الدراسية (${adminSubjectsList.length})` : `Academic Subjects List (${adminSubjectsList.length})`}
+                    {isAr
+                      ? `قائمة المواد الدراسية (${adminModalFilteredSubjects.length} / ${adminSubjectsList.length})`
+                      : `Academic Subjects List (${adminModalFilteredSubjects.length} / ${adminSubjectsList.length})`}
                   </h4>
                   {isAdminSubjectsLoading && (
                     <span className="text-[11px] text-slate-400 flex items-center gap-1">
@@ -6801,7 +7168,7 @@ export default function AdminPage() {
                 </div>
 
                 <div className="space-y-3">
-                  {adminSubjectsList.map((sub) => (
+                  {adminModalFilteredSubjects.map((sub) => (
                     <div
                       key={sub.id}
                       className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-slate-300 dark:hover:border-slate-700 transition-all space-y-3"
@@ -6811,11 +7178,17 @@ export default function AdminPage() {
                         <div className="flex items-center gap-2.5">
                           <span className="text-xl">{sub.icon || '📚'}</span>
                           <div>
-                            <div className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                            <div className="font-bold text-sm text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                               <span>{isAr ? sub.nameAr : sub.nameEn}</span>
                               <span className="text-xs font-normal text-slate-400">({sub.id})</span>
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                                {formatYearLevelLabel(sub.yearLevel, isAr ? 'ar' : 'en', true)}
+                                {sub.facultyType === 'applied_health_lotus'
+                                  ? `${isAr ? `اللوتس • الفرقة ${sub.yearLevel}` : `LUM • Year ${sub.yearLevel}`}${
+                                      sub.departmentId && sub.departmentId !== 'shared'
+                                        ? ` • ${getLotusDepartmentById(sub.departmentId)?.shortNameAr || sub.departmentId}`
+                                        : ''
+                                    }`
+                                  : formatYearLevelLabel(sub.yearLevel, isAr ? 'ar' : 'en', true)}
                               </span>
                             </div>
                             <div className="text-[11px] text-slate-400">
@@ -6848,6 +7221,8 @@ export default function AdminPage() {
                                 nameAr: sub.nameAr || '',
                                 nameEn: sub.nameEn || '',
                                 yearLevel: sub.yearLevel || 1,
+                                facultyType: (sub.facultyType === 'applied_health_lotus' ? 'applied_health_lotus' : 'medicine') as FacultyType,
+                                departmentId: sub.departmentId || '',
                                 icon: sub.icon || 'BookOpen',
                                 descriptionAr: sub.descriptionAr || '',
                                 descriptionEn: sub.descriptionEn || '',

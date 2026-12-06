@@ -3,32 +3,53 @@
 import React, { useState, useMemo, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Search, CheckCircle2, Sparkles, Building2, Calendar } from 'lucide-react';
+import {
+  Search,
+  CheckCircle2,
+  Sparkles,
+  Building2,
+  Calendar,
+  FileText,
+  Lock,
+} from 'lucide-react';
 import {
   years,
   UNIVERSITY_CURRICULA,
   resolveUniversityCurriculum,
   getSubjectYearForUniversity,
   formatYearLevelLabel,
+  LOTUS_DEPARTMENTS,
+  LOTUS_YEARS,
+  LOTUS_UNIVERSITY_NAME_AR,
+  LOTUS_UNIVERSITY_NAME_EN,
+  getLotusDepartmentById,
 } from '@/lib/sample-data';
 import { getFromStorage } from '@/lib/utils';
 import ProgressBar from '@/components/ui/ProgressBar';
 import TiltCard from '@/components/ui/TiltCard';
 import SubjectIcon from '@/components/ui/SubjectIcon';
+import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
-import { YearLevel } from '@/lib/types';
+import { FacultyType, LotusDepartmentId, YearLevel } from '@/lib/types';
 
 function SubjectsContent() {
   const { language } = useLanguage();
   const isAr = language === 'ar';
-  const { subjects } = useContent();
+  const { subjects, countsBySubject } = useContent();
   const { hasAccessToSubject } = useSubscription();
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const yearParam = searchParams.get('year');
+  const facultyParam = searchParams.get('faculty');
+
+  const [facultyTrack, setFacultyTrack] = useState<FacultyType>(() => {
+    if (facultyParam === 'applied_health_lotus') return 'applied_health_lotus';
+    if (facultyParam === 'medicine') return 'medicine';
+    return 'medicine';
+  });
 
   const [selectedYear, setSelectedYear] = useState<number | null>(() => {
     if (yearParam) {
@@ -38,38 +59,81 @@ function SubjectsContent() {
     return null;
   });
 
+  const [selectedLotusDept, setSelectedLotusDept] = useState<LotusDepartmentId | 'all'>('lab_tech');
   const [selectedUnivId, setSelectedUnivId] = useState<string>(() => {
     return resolveUniversityCurriculum(user?.university).id;
   });
-
-  // Sync automatically when logged-in student profile loads
-  useEffect(() => {
-    if (user?.university) {
-      setSelectedUnivId(resolveUniversityCurriculum(user.university).id);
-    }
-    if (!yearParam && user?.yearLevel && user.yearLevel >= 1 && user.yearLevel <= 6) {
-      setSelectedYear((prev) => (prev === null ? user.yearLevel : prev));
-    }
-  }, [user?.university, user?.yearLevel, yearParam]);
-
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Auto-sync student faculty, department, university, and year on auth load
+  useEffect(() => {
+    if (!user) return;
+    if (!facultyParam && user.facultyType === 'applied_health_lotus') {
+      setFacultyTrack('applied_health_lotus');
+      if (user.departmentId) setSelectedLotusDept(user.departmentId);
+      if (!yearParam && user.yearLevel >= 1 && user.yearLevel <= 4) {
+        setSelectedYear((prev) => (prev === null ? user.yearLevel : prev));
+      }
+    } else if (!facultyParam && user.university) {
+      setSelectedUnivId(resolveUniversityCurriculum(user.university).id);
+      if (!yearParam && user.yearLevel >= 1 && user.yearLevel <= 6) {
+        setSelectedYear((prev) => (prev === null ? user.yearLevel : prev));
+      }
+    }
+  }, [user, yearParam, facultyParam]);
 
   const activeCurriculum = useMemo(
     () => resolveUniversityCurriculum(selectedUnivId),
     [selectedUnivId]
   );
 
-  // Build ordered list of subjects according to the active university's 5+2 curriculum
+  const isLotusStudent = user?.facultyType === 'applied_health_lotus';
+  const isAdmin = user?.role === 'admin';
+  const isVerifiedLotus =
+    isAdmin || (isLotusStudent && user?.verificationStatus === 'verified');
+
   const filteredSubjects = useMemo(() => {
-    let result = [...subjects];
+    if (facultyTrack === 'applied_health_lotus') {
+      let lotusList = subjects.filter(
+        (s) => s.facultyType === 'applied_health_lotus'
+      );
+
+      if (selectedYear && selectedYear >= 1 && selectedYear <= 4) {
+        lotusList = lotusList.filter((s) => s.yearLevel === selectedYear);
+      }
+
+      if (selectedLotusDept !== 'all') {
+        lotusList = lotusList.filter(
+          (s) =>
+            s.departmentId === 'shared' ||
+            !s.departmentId ||
+            s.departmentId === selectedLotusDept
+        );
+      }
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        lotusList = lotusList.filter(
+          (s) =>
+            s.nameAr.toLowerCase().includes(q) ||
+            s.nameEn.toLowerCase().includes(q) ||
+            (s.description || '').toLowerCase().includes(q) ||
+            s.id.toLowerCase().includes(q)
+        );
+      }
+
+      return lotusList;
+    }
+
+    // Medicine 5+2 track
+    let result = subjects.filter((s) => (s.facultyType || 'medicine') === 'medicine');
 
     if (selectedYear && selectedYear >= 1 && selectedYear <= 6) {
       const allowedIds = activeCurriculum.years[selectedYear as YearLevel]?.subjects || [];
       result = allowedIds
-        .map((id) => subjects.find((s) => s.id === id))
+        .map((id) => result.find((s) => s.id === id))
         .filter((s): s is NonNullable<typeof s> => Boolean(s));
     } else {
-      // Order all 16 subjects according to university Year 1 -> Year 5 sequence
       const orderRank = new Map<string, number>();
       let idx = 0;
       for (const lvl of [1, 2, 3, 4, 5] as YearLevel[]) {
@@ -94,7 +158,7 @@ function SubjectsContent() {
       );
     }
     return result;
-  }, [subjects, selectedYear, activeCurriculum, searchQuery]);
+  }, [subjects, facultyTrack, selectedYear, selectedLotusDept, activeCurriculum, searchQuery]);
 
   const getSubjectProgress = (subjectId: string) => {
     const history = getFromStorage<any[]>('quiz-history', []);
@@ -106,48 +170,143 @@ function SubjectsContent() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-4 md:py-8" dir={isAr ? 'rtl' : 'ltr'}>
-      <div className="text-center mb-6 animate-sleek-in">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-xs font-bold mb-2.5">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>{isAr ? activeCurriculum.badgeAr : activeCurriculum.badgeEn}</span>
+      {/* Pending / Rejected Lotus Verification Banner */}
+      {isLotusStudent && user?.verificationStatus !== 'verified' && !isAdmin && (
+        <div className="mb-6">
+          <LotusVerificationBanner />
         </div>
-        <h1 className="text-xl sm:text-2xl md:text-4xl font-black mb-2 text-slate-900 dark:text-white">
-          {isAr ? 'المواد والمقررات الدراسية (نظام 5+2)' : 'Medical Courses & Modules (5+2 System)'}
-        </h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm max-w-2xl mx-auto">
-          {selectedYear
-            ? isAr
-              ? activeCurriculum.years[selectedYear as YearLevel]?.modulesSummaryAr
-              : activeCurriculum.years[selectedYear as YearLevel]?.modulesSummaryEn
-            : isAr
-              ? 'مرتبة تلقائياً وفق لائحة كليتك المعتمدة بنظام 5+2 (5 سنوات دراسية + سنتين امتياز وEMLE)'
-              : 'Automatically ordered according to your faculty 5+2 integrated curriculum & EMLE track'}
-        </p>
+      )}
+
+      {/* Faculty Track Tabs */}
+      <div className="flex justify-center mb-6">
+        <div className="inline-flex p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setFacultyTrack('medicine');
+              setSelectedYear(null);
+            }}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
+              facultyTrack === 'medicine'
+                ? 'bg-teal-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700'
+            }`}
+          >
+            <span>🩺</span>
+            <span>{isAr ? 'الطب البشري (5+2)' : 'Human Medicine (5+2)'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setFacultyTrack('applied_health_lotus');
+              if (selectedYear && selectedYear > 4) setSelectedYear(1);
+            }}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
+              facultyTrack === 'applied_health_lotus'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700'
+            }`}
+          >
+            <span>🔬</span>
+            <span>
+              {isAr
+                ? 'العلوم الصحية التطبيقية — جامعة اللوتس'
+                : 'Applied Health — Lotus Univ (LUM)'}
+            </span>
+          </button>
+        </div>
       </div>
 
-      {/* University Curriculum Selector & Search Bar */}
+      {/* Page Heading */}
+      <div className="text-center mb-6 animate-sleek-in">
+        {facultyTrack === 'applied_health_lotus' ? (
+          <>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-bold mb-2.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>
+                {isAr
+                  ? 'حصري لطلاب جامعة اللوتس بالمنيا (LUM) — نظام الساعات المعتمدة'
+                  : 'Exclusive to Lotus University in Minya (LUM) • Credit Hours'}
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl md:text-4xl font-black mb-2 text-slate-900 dark:text-white">
+              {isAr
+                ? 'مقررات كلية تكنولوجيا العلوم الصحية التطبيقية'
+                : 'Applied Health Sciences Technology Courses'}
+            </h1>
+            <p className="text-slate-500 dark:text-slate-400 text-sm max-w-2xl mx-auto">
+              {isAr
+                ? 'الأقسام الرسمية الأربعة بجامعة اللوتس (المختبرات، الأشعة، تركيبات الأسنان، الأجهزة الطبية) للفرق من الأولى إلى الرابعة.'
+                : 'Official 4 departments at Lotus University (Minya) across Academic Years 1 to 4.'}
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-xs font-bold mb-2.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{isAr ? activeCurriculum.badgeAr : activeCurriculum.badgeEn}</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl md:text-4xl font-black mb-2 text-slate-900 dark:text-white">
+              {isAr ? 'المواد والمقررات الدراسية (نظام 5+2)' : 'Medical Courses & Modules (5+2 System)'}
+            </h1>
+            <p className="text-slate-500 dark:text-slate-400 text-sm max-w-2xl mx-auto">
+              {selectedYear
+                ? isAr
+                  ? activeCurriculum.years[selectedYear as YearLevel]?.modulesSummaryAr
+                  : activeCurriculum.years[selectedYear as YearLevel]?.modulesSummaryEn
+                : isAr
+                  ? 'مرتبة تلقائياً وفق لائحة كليتك المعتمدة بنظام 5+2 (5 سنوات دراسية + سنتين امتياز وEMLE)'
+                  : 'Automatically ordered according to your faculty 5+2 integrated curriculum & EMLE track'}
+            </p>
+          </>
+        )}
+      </div>
+
+      {/* Selectors & Search Bar */}
       <div className="max-w-3xl mx-auto mb-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="relative">
-          <Building2 className={`absolute ${isAr ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 w-4 h-4 text-teal-600 pointer-events-none`} />
-          <select
-            value={selectedUnivId}
-            onChange={(e) => setSelectedUnivId(e.target.value)}
-            aria-label={isAr ? 'اختر منهج الجامعة' : 'Select University Curriculum'}
-            className={`w-full ${isAr ? 'pr-10 pl-3' : 'pl-10 pr-3'} py-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/40 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer`}
-          >
-            {UNIVERSITY_CURRICULA.map((u) => (
-              <option key={u.id} value={u.id}>
-                {isAr ? `منهج: ${u.nameAr}` : `Curriculum: ${u.nameEn}`}
+        {facultyTrack === 'applied_health_lotus' ? (
+          <div className="relative">
+            <Building2 className={`absolute ${isAr ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 w-4 h-4 text-indigo-600 pointer-events-none`} />
+            <select
+              value={selectedLotusDept}
+              onChange={(e) => setSelectedLotusDept(e.target.value as any)}
+              aria-label={isAr ? 'اختر القسم العلمي بجامعة اللوتس' : 'Select Lotus Department'}
+              className={`w-full ${isAr ? 'pr-10 pl-3' : 'pl-10 pr-3'} py-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/40 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer`}
+            >
+              <option value="all">
+                {isAr ? 'كل أقسام جامعة اللوتس الأربعة' : 'All 4 Lotus Departments'}
               </option>
-            ))}
-          </select>
-        </div>
+              {LOTUS_DEPARTMENTS.map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.icon} {isAr ? dept.nameAr : dept.nameEn}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div className="relative">
+            <Building2 className={`absolute ${isAr ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 w-4 h-4 text-teal-600 pointer-events-none`} />
+            <select
+              value={selectedUnivId}
+              onChange={(e) => setSelectedUnivId(e.target.value)}
+              aria-label={isAr ? 'اختر منهج الجامعة' : 'Select University Curriculum'}
+              className={`w-full ${isAr ? 'pr-10 pl-3' : 'pl-10 pr-3'} py-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/40 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer`}
+            >
+              {UNIVERSITY_CURRICULA.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {isAr ? `منهج: ${u.nameAr}` : `Curriculum: ${u.nameEn}`}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className="relative">
           <Search className={`absolute ${isAr ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400`} />
           <input
             type="text"
-            placeholder={isAr ? 'ابحث عن مادة أو فرع طبي...' : 'Search subjects, topics...'}
+            placeholder={isAr ? 'ابحث عن مادة أو مقرر...' : 'Search subjects, topics...'}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className={`w-full ${isAr ? 'pr-10 pl-4' : 'pl-10 pr-4'} py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500 text-xs sm:text-sm`}
@@ -155,45 +314,83 @@ function SubjectsContent() {
         </div>
       </div>
 
-      {/* Year Filter (Years 1..5 + Internship/EMLE) */}
-      <div className="flex gap-2 overflow-x-auto pb-2 mb-6 justify-center flex-wrap no-scrollbar">
-        <button
-          onClick={() => setSelectedYear(null)}
-          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all duration-200 active:scale-[0.97] cursor-pointer ${
-            selectedYear === null
-              ? 'bg-teal-600 text-white shadow-xs shadow-teal-600/30'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-          }`}
-        >
-          {isAr ? 'جميع المواد (16)' : 'All Courses (16)'}
-        </button>
-        {years.map((year) => (
+      {/* Year Filter */}
+      {facultyTrack === 'applied_health_lotus' ? (
+        <div className="flex gap-2 overflow-x-auto pb-2 mb-6 justify-center flex-wrap no-scrollbar">
           <button
-            key={year.level}
-            onClick={() => setSelectedYear(year.level)}
+            onClick={() => setSelectedYear(null)}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
+              selectedYear === null
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }`}
+          >
+            {isAr ? 'جميع فرق اللوتس' : 'All Years (1–4)'}
+          </button>
+          {LOTUS_YEARS.map((yr) => (
+            <button
+              key={yr.year}
+              onClick={() => setSelectedYear(yr.year)}
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all cursor-pointer ${
+                selectedYear === yr.year
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              {isAr ? yr.titleAr : yr.titleEn}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="flex gap-2 overflow-x-auto pb-2 mb-6 justify-center flex-wrap no-scrollbar">
+          <button
+            onClick={() => setSelectedYear(null)}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all duration-200 active:scale-[0.97] cursor-pointer ${
-              selectedYear === year.level
+              selectedYear === null
                 ? 'bg-teal-600 text-white shadow-xs shadow-teal-600/30'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
             }`}
           >
-            {isAr ? year.nameAr : (year.shortNameEn || `Year ${year.level}`)}
+            {isAr ? 'جميع المواد (16)' : 'All Courses (16)'}
           </button>
-        ))}
-      </div>
+          {years.map((year) => (
+            <button
+              key={year.level}
+              onClick={() => setSelectedYear(year.level)}
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all duration-200 active:scale-[0.97] cursor-pointer ${
+                selectedYear === year.level
+                  ? 'bg-teal-600 text-white shadow-xs shadow-teal-600/30'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
+              }`}
+            >
+              {isAr ? year.nameAr : (year.shortNameEn || `Year ${year.level}`)}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Academic Schedule Info Strip */}
+      {/* Academic Schedule Strip */}
       <div className="mb-7 p-3 sm:px-5 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
         <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
           <Calendar className="w-3.5 h-3.5 text-teal-600 shrink-0" />
           <span>
-            {isAr
+            {facultyTrack === 'applied_health_lotus'
+              ? isAr
+                ? `${LOTUS_UNIVERSITY_NAME_AR} — نظام الساعات المعتمدة (الفصل الأول: يناير • الفصل الثاني: مايو–يونيو)`
+                : `${LOTUS_UNIVERSITY_NAME_EN} — Credit Hours (Sem 1: Jan • Sem 2: May–Jun)`
+              : isAr
               ? `${activeCurriculum.shortNameAr}: الترم الأول (${activeCurriculum.schedule.semester1Final.windowAr}) • الترم الثاني (${activeCurriculum.schedule.semester2Final.windowAr}) • أدوار EMLE (فبراير / مايو / نوفمبر)`
               : `${activeCurriculum.shortNameEn}: Sem 1 (${activeCurriculum.schedule.semester1Final.windowEn}) • Sem 2 (${activeCurriculum.schedule.semester2Final.windowEn}) • EMLE (Feb / May / Nov)`}
           </span>
         </span>
         <span className="text-[10px] text-slate-400">
-          {isAr ? 'تُعتمد المواعيد النهائية وفق إعلان الكلية والمجلس الصحي المصري' : 'Final dates per Faculty & Egyptian Health Council'}
+          {facultyTrack === 'applied_health_lotus'
+            ? isAr
+              ? 'حصري للطلاب المعتمدين بكارنيه جامعة اللوتس'
+              : 'Verified LUM ID required'
+            : isAr
+            ? 'تُعتمد المواعيد النهائية وفق إعلان الكلية والمجلس الصحي المصري'
+            : 'Final dates per Faculty & Egyptian Health Council'}
         </span>
       </div>
 
@@ -210,17 +407,26 @@ function SubjectsContent() {
         </div>
       ) : (
         <div
-          key={`${selectedUnivId}-${selectedYear ?? 'all'}`}
+          key={`${facultyTrack}-${selectedUnivId}-${selectedLotusDept}-${selectedYear ?? 'all'}`}
           className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3"
         >
           {filteredSubjects.map((subject, idx) => {
+            const isLotusSub = subject.facultyType === 'applied_health_lotus';
             const isSubscribed = hasAccessToSubject(subject.id);
             const progress = getSubjectProgress(subject.id);
-            const univYear = getSubjectYearForUniversity(
-              subject.id,
-              activeCurriculum.id,
-              subject.yearLevel
-            );
+            const univYear = isLotusSub
+              ? subject.yearLevel
+              : getSubjectYearForUniversity(subject.id, activeCurriculum.id, subject.yearLevel);
+            const liveQCount = countsBySubject[subject.id] ?? subject.questionCount ?? 0;
+            const liveAttCount =
+              subject.attachmentsCount ??
+              ((subject.attachments?.length || 0) +
+                (subject.chapters || []).reduce((acc, c) => acc + (c.attachments?.length || 0), 0));
+            const deptInfo =
+              isLotusSub && subject.departmentId && subject.departmentId !== 'shared'
+                ? getLotusDepartmentById(subject.departmentId)
+                : null;
+            const isLockedLotusCard = isLotusSub && !isVerifiedLotus;
 
             return (
               <TiltCard
@@ -230,7 +436,7 @@ function SubjectsContent() {
                 className="rounded-xl md:rounded-2xl h-full"
               >
                 <div
-                  style={{ animationDelay: `${idx * 55}ms` }}
+                  style={{ animationDelay: `${idx * 45}ms` }}
                   className="animate-sleek-in card-sleek bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl md:rounded-2xl overflow-hidden shadow-xs h-full flex flex-col justify-between group cursor-pointer"
                 >
                   <div>
@@ -243,7 +449,19 @@ function SubjectsContent() {
                             <h3 className="font-extrabold text-xs sm:text-sm md:text-lg text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors line-clamp-1">
                               {isAr ? subject.nameAr : subject.nameEn}
                             </h3>
-                            {isSubscribed ? (
+                            {isLotusSub ? (
+                              isVerifiedLotus ? (
+                                <span className="inline-flex items-center gap-0.5 md:gap-1 text-[9px] md:text-[10px] bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 px-1.5 md:px-2 py-0.5 rounded-full font-bold shrink-0">
+                                  <CheckCircle2 className="w-2.5 h-2.5 md:w-3 md:h-3" />
+                                  <span>{isAr ? 'معتمد' : 'Verified'}</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-0.5 md:gap-1 text-[9px] md:text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-1.5 md:px-2 py-0.5 rounded-full font-bold shrink-0">
+                                  <Lock className="w-2.5 h-2.5 md:w-3 md:h-3" />
+                                  <span>{isAr ? 'يتطلب اعتماد' : 'ID Required'}</span>
+                                </span>
+                              )
+                            ) : isSubscribed ? (
                               <span className="inline-flex items-center gap-0.5 md:gap-1 text-[9px] md:text-[10px] bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300 px-1.5 md:px-2 py-0.5 rounded-full font-bold shrink-0">
                                 <CheckCircle2 className="w-2.5 h-2.5 md:w-3 md:h-3" />
                                 <span>{isAr ? 'مفعلة' : 'Active'}</span>
@@ -255,49 +473,113 @@ function SubjectsContent() {
                               </span>
                             )}
                           </div>
-                          {isAr ? (
-                            <p className="text-[10px] md:text-sm text-slate-500 dark:text-slate-400 line-clamp-1">
-                              {subject.nameEn}
-                            </p>
-                          ) : (
-                            <p className="text-[10px] md:text-sm text-slate-500 dark:text-slate-400 line-clamp-1">
-                              {activeCurriculum.shortNameEn} · {selectedYear === 6 ? 'EMLE Track' : formatYearLevelLabel(univYear, 'en')}
-                            </p>
-                          )}
+                          <p className="text-[10px] md:text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                            {isLotusSub
+                              ? deptInfo
+                                ? `${deptInfo.icon} ${isAr ? deptInfo.shortNameAr : deptInfo.shortNameEn}`
+                                : isAr
+                                ? 'تأسيسي مشترك — اللوتس'
+                                : 'Foundational Shared — LUM'
+                              : isAr
+                              ? subject.nameEn
+                              : `${activeCurriculum.shortNameEn} · ${selectedYear === 6 ? 'EMLE Track' : formatYearLevelLabel(univYear, 'en')}`}
+                          </p>
                         </div>
                         <span className="text-[9px] md:text-xs bg-slate-100 dark:bg-slate-700 px-1.5 md:px-2 py-0.5 md:py-1 rounded-full whitespace-nowrap font-bold">
-                          {selectedYear === 6
+                          {isLotusSub
+                            ? isAr
+                              ? `الفرقة ${subject.yearLevel}`
+                              : `Year ${subject.yearLevel}`
+                            : selectedYear === 6
                             ? (isAr ? 'امتياز/EMLE' : 'EMLE')
                             : formatYearLevelLabel(univYear, language, true)}
                         </span>
                       </div>
 
                       <p className="hidden md:line-clamp-3 text-sm text-slate-600 dark:text-slate-400 mb-4">
-                        {isAr ? subject.description : (subject.descriptionEn || subject.description)}
+                        {isAr
+                          ? subject.description
+                          : subject.descriptionEn || subject.description}
                       </p>
 
-                      <div className="flex justify-between items-center text-[10px] md:text-sm text-slate-500 dark:text-slate-400 mb-2 md:mb-3">
-                        <span>
-                          {isAr
-                            ? `${subject.chapters.length} أبواب`
-                            : `${subject.chapters.length} Chapters`}
-                        </span>
-                        <span className="font-bold text-teal-600 dark:text-teal-400">
-                          {isAr ? '+300 سؤال' : '300+ Cases'}
-                        </span>
-                      </div>
+                      {isLotusSub ? (
+                        <div className="space-y-1.5 mb-2 md:mb-3 text-[10px] md:text-xs">
+                          <div className="flex justify-between items-center text-slate-500 dark:text-slate-400">
+                            <span>
+                              {isAr
+                                ? `${subject.chapters.length} وحدات`
+                                : `${subject.chapters.length} Units`}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-bold text-slate-600 dark:text-slate-300">
+                              <FileText className="w-3 h-3 text-indigo-500" />
+                              {isAr ? `${liveAttCount} مذكرات` : `${liveAttCount} Handouts`}
+                            </span>
+                          </div>
+                          <div
+                            className={`text-[10px] md:text-xs font-bold px-2 py-1 rounded-lg ${
+                              liveQCount > 0
+                                ? 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {liveQCount > 0
+                              ? isAr
+                                ? `${liveQCount} سؤالاً متاحاً`
+                                : `${liveQCount} Questions Ready`
+                              : isAr
+                              ? '0 أسئلة — قريباً / بانتظار إضافة الأسئلة'
+                              : '0 Questions — Coming Soon'}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex justify-between items-center text-[10px] md:text-sm text-slate-500 dark:text-slate-400 mb-2 md:mb-3">
+                          <span>
+                            {isAr
+                              ? `${subject.chapters.length} أبواب`
+                              : `${subject.chapters.length} Chapters`}
+                          </span>
+                          <span className="font-bold text-teal-600 dark:text-teal-400">
+                            {isAr ? '+300 سؤال' : '300+ Cases'}
+                          </span>
+                        </div>
+                      )}
 
                       <ProgressBar value={progress} showPercentage size="sm" />
                     </div>
                   </div>
 
                   <div className="px-3 pb-3 md:px-6 md:pb-6 pt-0">
-                    <Link
-                      href={`/subjects/${subject.id}`}
-                      className="w-full text-center block text-xs md:text-sm py-1.5 md:py-2.5 rounded-lg md:rounded-xl font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-xs transition-all active:scale-[0.97] duration-200"
-                    >
-                      {isAr ? 'ابدأ المذاكرة' : 'Start Course'}
-                    </Link>
+                    {isLockedLotusCard ? (
+                      <Link
+                        href={user ? '/verification-pending' : '/register'}
+                        className="w-full text-center block text-xs md:text-sm py-1.5 md:py-2.5 rounded-lg md:rounded-xl font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition-all"
+                      >
+                        {user
+                          ? isAr
+                            ? 'يتطلب اعتماد الكارنيه'
+                            : 'Verification Pending'
+                          : isAr
+                          ? 'سجّل بكارنيه جامعة اللوتس'
+                          : 'Register with LUM ID'}
+                      </Link>
+                    ) : (
+                      <Link
+                        href={`/subjects/${subject.id}`}
+                        className={`w-full text-center block text-xs md:text-sm py-1.5 md:py-2.5 rounded-lg md:rounded-xl font-bold text-white shadow-xs transition-all active:scale-[0.97] duration-200 ${
+                          isLotusSub
+                            ? 'bg-indigo-600 hover:bg-indigo-700'
+                            : 'bg-teal-600 hover:bg-teal-700'
+                        }`}
+                      >
+                        {isLotusSub
+                          ? isAr
+                            ? 'عرض المقرر والمذكرات'
+                            : 'Open Course & Notes'
+                          : isAr
+                          ? 'ابدأ المذاكرة'
+                          : 'Start Course'}
+                      </Link>
+                    )}
                   </div>
                 </div>
               </TiltCard>

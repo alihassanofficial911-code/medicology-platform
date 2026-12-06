@@ -2,11 +2,13 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { Question, Subject, Chapter } from '@/lib/types';
-import { subjects as initialSubjects } from '@/lib/data/subjects';
+import { allSubjectsCatalog } from '@/lib/sample-data';
 
 interface ContentContextType {
   questions: Question[];
   subjects: Subject[];
+  countsBySubject: Record<string, number>;
+  refreshSubjects: () => Promise<void>;
   addQuestion: (question: Omit<Question, 'id'>) => Question;
   updateQuestion: (questionId: string, data: Partial<Question>) => void;
   deleteQuestion: (questionId: string) => void;
@@ -29,8 +31,24 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
   const [editedQuestions, setEditedQuestions] = useState<Record<string, Partial<Question>>>({});
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   const [customChapters, setCustomChapters] = useState<Record<string, Chapter[]>>({});
+  const [serverSubjects, setServerSubjects] = useState<Subject[] | null>(null);
+  const [countsBySubject, setCountsBySubject] = useState<Record<string, number>>({});
 
-  // Load from localStorage on mount
+  const refreshSubjects = useCallback(async () => {
+    try {
+      const res = await fetch('/api/subjects', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.subjects)) {
+        setServerSubjects(data.subjects);
+      }
+      if (data.countsBySubject && typeof data.countsBySubject === 'object') {
+        setCountsBySubject(data.countsBySubject);
+      }
+    } catch {}
+  }, []);
+
+  // Load from localStorage and server on mount
   useEffect(() => {
     try {
       const storedCustom = localStorage.getItem('med_custom_questions');
@@ -48,7 +66,8 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
       console.error('Error loading content modifications from localStorage', e);
     }
     setMounted(true);
-  }, []);
+    refreshSubjects();
+  }, [refreshSubjects]);
 
   // Save changes to localStorage
   useEffect(() => {
@@ -63,17 +82,21 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
     }
   }, [customQuestions, editedQuestions, deletedIds, customChapters, mounted]);
 
-  // Merge subjects with custom chapters
+  // Merge subjects with server catalog and custom chapters
   const subjects = useMemo(() => {
-    return initialSubjects.map((sub) => {
+    const baseList = serverSubjects && serverSubjects.length > 0 ? serverSubjects : allSubjectsCatalog;
+    return baseList.map((sub) => {
       const extraChapters = customChapters[sub.id] || [];
       if (extraChapters.length === 0) return sub;
+      const existingIds = new Set((sub.chapters || []).map((c) => c.id));
+      const newExtra = extraChapters.filter((c) => !existingIds.has(c.id));
+      if (newExtra.length === 0) return sub;
       return {
         ...sub,
-        chapters: [...sub.chapters, ...extraChapters],
+        chapters: [...(sub.chapters || []), ...newExtra],
       };
     });
-  }, [customChapters]);
+  }, [serverSubjects, customChapters]);
 
   // Active custom/edited questions only (Base 4,800 questions are queried on-demand from server/API)
   const questions = useMemo(() => {
@@ -191,6 +214,8 @@ export function ContentProvider({ children }: { children: React.ReactNode }) {
       value={{
         questions,
         subjects,
+        countsBySubject,
+        refreshSubjects,
         addQuestion,
         updateQuestion,
         deleteQuestion,

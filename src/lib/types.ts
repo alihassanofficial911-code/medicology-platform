@@ -14,6 +14,14 @@ export type QuizMode = 'practice' | 'exam';
 export type AcademicStudyYear = 1 | 2 | 3 | 4 | 5;
 export type YearLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type YearLevelInput = YearLevel | 'internship';
+export type FacultyType = 'medicine' | 'applied_health_lotus';
+export type LotusDepartmentId =
+  | 'lab_tech'
+  | 'radiology_tech'
+  | 'dental_prosthetics'
+  | 'biomedical_equip';
+export type LotusYearLevel = 1 | 2 | 3 | 4;
+export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
 
 export interface Question {
   id: string;
@@ -66,6 +74,8 @@ export interface Chapter {
   nameEn: string;
   subjectId: string;
   order: number;
+  attachments?: VideoAttachment[];
+  questionCount?: number;
 }
 
 export interface Subject {
@@ -73,11 +83,16 @@ export interface Subject {
   nameAr: string;
   nameEn: string;
   yearLevel: YearLevel;
+  facultyType?: FacultyType;
+  departmentId?: LotusDepartmentId | 'shared';
   icon: string;
   color: string;
   description: string;
   descriptionEn?: string;
   chapters: Chapter[];
+  attachments?: VideoAttachment[];
+  questionCount?: number;
+  attachmentsCount?: number;
 }
 
 export interface YearInfo {
@@ -127,8 +142,16 @@ export interface UserProfile {
   name: string;
   email: string;
   role?: 'student' | 'admin';
+  facultyType?: FacultyType;
+  departmentId?: LotusDepartmentId;
   yearLevel: YearLevel;
   university: string;
+  studentIdNumber?: string;
+  studentIdCardPath?: string;
+  verificationStatus?: VerificationStatus;
+  verificationRejectionReason?: string;
+  verifiedAt?: string;
+  verifiedBy?: string;
   avatar?: string;
   createdAt: string;
   lastLoginDate: string;

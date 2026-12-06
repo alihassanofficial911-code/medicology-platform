@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRequest } from '@/lib/server/auth';
 import { db } from '@/lib/db';
+import { allSubjectsCatalog } from '@/lib/sample-data';
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,13 +13,40 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const subjectId = searchParams.get('subjectId') || undefined;
     const chapterId = searchParams.get('chapterId') || undefined;
+    const facultyType = searchParams.get('facultyType') || undefined;
+    const departmentId = searchParams.get('departmentId') || undefined;
     const search = searchParams.get('search') || undefined;
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10), 100);
     const offset = (page - 1) * limit;
 
+    let subjectIds: string[] | undefined = undefined;
+    if ((!subjectId || subjectId === 'all') && (facultyType || departmentId)) {
+      const matchingSubs = allSubjectsCatalog.filter((s) => {
+        if (facultyType && facultyType !== 'all' && (s.facultyType || 'medicine') !== facultyType) {
+          return false;
+        }
+        if (departmentId && departmentId !== 'all') {
+          return !s.departmentId || s.departmentId === 'shared' || s.departmentId === departmentId;
+        }
+        return true;
+      });
+      subjectIds = matchingSubs.map((s) => s.id);
+      if (subjectIds.length === 0) {
+        return NextResponse.json({
+          success: true,
+          questions: [],
+          total: 0,
+          page,
+          limit,
+          totalPages: 0,
+        });
+      }
+    }
+
     const { questions, total } = await db.questions.findMany({
       subjectId: subjectId !== 'all' ? subjectId : undefined,
+      subjectIds,
       chapterId: chapterId !== 'all' ? chapterId : undefined,
       search,
       page,

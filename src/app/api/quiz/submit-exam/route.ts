@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { db } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
-import { getSubjectById } from '@/lib/sample-data';
+import { allSubjectsCatalog, getSubjectById } from '@/lib/sample-data';
+import { subjects as canonicalMedicineSubjects } from '@/lib/data/subjects';
 import { getVisitorIdentity, attachVisitorCookie } from '@/lib/server/visitor';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 import { Question } from '@/lib/types';
@@ -189,7 +190,7 @@ export async function POST(request: NextRequest) {
           id: finalSessionId,
           user_id: userId,
           mode: 'exam',
-          module_id: subjectId || 'anatomy',
+          module_id: canonicalMedicineSubjects.some((s) => s.id === subjectId) ? subjectId : null,
           question_ids: submissions.map((s: SubmissionItem) => s.questionId),
           total_questions: total,
           score: score,

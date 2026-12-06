@@ -29,6 +29,7 @@ interface AuthContextType {
   loginAsGuest: () => void;
   logout: () => void;
   updateProfile: (data: Partial<UserProfile>) => void;
+  refreshSession: () => Promise<void>;
   revokeDevice: (deviceId: string) => Promise<void>;
   currentDeviceId: string;
 }
@@ -117,8 +118,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             email: authUser.email || profile.email || '',
             name: profile.full_name || profile.name || authUser.user_metadata?.full_name || 'طالب',
             role: (profile.role as 'student' | 'admin') || 'student',
+            facultyType:
+              profile.faculty_type === 'applied_health_lotus'
+                ? 'applied_health_lotus'
+                : 'medicine',
+            departmentId: profile.department_id || undefined,
             yearLevel: (profile.year_level as YearLevel) || 1,
             university: profile.university || 'كلية الطب البشري',
+            studentIdNumber: profile.student_id_number || undefined,
+            studentIdCardPath: profile.student_id_card_path || undefined,
+            verificationStatus: profile.verification_status || 'unverified',
+            verificationRejectionReason: profile.verification_rejection_reason || undefined,
+            verifiedAt: profile.verified_at || undefined,
             createdAt: profile.created_at || authUser.created_at || new Date().toISOString(),
             lastLoginDate: authUser.last_sign_in_at || new Date().toISOString(),
             streak: profile.streak_count || profile.daily_streak || 0,
@@ -138,18 +149,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return null;
   }, []);
 
-  const revalidateServerSession = useCallback(() => {
-    fetch('/api/auth/me')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.user) {
-          setUser(data.user);
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        setMounted(true);
-      });
+  const revalidateServerSession = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.user) {
+        setUser(data.user);
+      }
+    } catch {
+    } finally {
+      setMounted(true);
+    }
   }, []);
 
   // Primary Auth Listener: Supabase Auth
@@ -428,6 +438,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginAsGuest,
         logout,
         updateProfile,
+        refreshSession: revalidateServerSession,
         revokeDevice,
         currentDeviceId,
       }}

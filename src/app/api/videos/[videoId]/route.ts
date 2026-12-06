@@ -37,9 +37,13 @@ export async function GET(
       );
     }
 
+    const isUnverifiedLotus =
+      auth?.user?.facultyType === 'applied_health_lotus' &&
+      auth.user.verificationStatus !== 'verified';
+
     let hasAccess = Boolean(video.isFreePreview || isAdmin);
 
-    if (userId && !hasAccess) {
+    if (userId && !hasAccess && !isUnverifiedLotus) {
       const activeSubs = await db.subscriptions.getActive(userId);
       for (const sub of activeSubs) {
         if (sub.planType === 'monthly_all') {

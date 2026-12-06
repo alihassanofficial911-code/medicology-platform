@@ -750,8 +750,8 @@ export default function PricingPage() {
               <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                 <td className="py-3 px-4 sm:px-6 font-semibold">{language === 'ar' ? 'امتحانات الموديولات ومراجعات الفاينال' : 'Module Reviews & Final Exam Prep'}</td>
                 <td className="py-3 px-4 text-center text-slate-400">✗</td>
-                <td className="py-3 px-4 text-center text-green-600 font-bold bg-primary-50/30 dark:bg-primary-950/10">✓ متاح</td>
-                <td className="py-3 px-4 text-center text-green-600 font-bold">✓ متاح مع مراجعة ليلة الامتحان</td>
+                <td className="py-3 px-4 text-center text-green-600 font-bold bg-primary-50/30 dark:bg-primary-950/10">{language === 'ar' ? '✓ متاح' : '✓ Included'}</td>
+                <td className="py-3 px-4 text-center text-green-600 font-bold">{language === 'ar' ? '✓ متاح مع مراجعة ليلة الامتحان' : '✓ Included + Night-Before Review'}</td>
               </tr>
               <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/30">
                 <td className="py-3 px-4 sm:px-6 font-semibold">{language === 'ar' ? 'مدة الصلاحية' : 'Access Validity'}</td>

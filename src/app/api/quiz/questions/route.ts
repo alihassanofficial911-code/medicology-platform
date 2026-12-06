@@ -27,6 +27,29 @@ export async function GET(request: NextRequest) {
     const user = auth?.user;
     const isAdmin = user?.role === 'admin';
 
+    // Strict verification gate for Lotus Applied Health track & subjects
+    const isLotusSubject = subjectId.startsWith('lum-');
+    if (
+      !isAdmin &&
+      ((user?.facultyType === 'applied_health_lotus' &&
+        user.verificationStatus !== 'verified') ||
+        (isLotusSubject &&
+          (!user ||
+            user.facultyType !== 'applied_health_lotus' ||
+            user.verificationStatus !== 'verified')))
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'LOTUS_VERIFICATION_REQUIRED',
+          error: 'يتطلب الوصول لمحتوى جامعة اللوتس اعتماد الكارنيه الجامعي أولاً',
+          questions: [],
+          total: 0,
+        },
+        { status: 403 }
+      );
+    }
+
     const siteSettings = await db.siteSettings.get();
     const freeTrialLimit = siteSettings.freeTrialQuestionsPerSubject || 5;
 

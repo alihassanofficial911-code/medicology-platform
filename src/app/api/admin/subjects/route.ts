@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminRequest } from '@/lib/server/auth';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
-import { subjects as defaultSubjects } from '@/lib/sample-data';
+import { allSubjectsCatalog } from '@/lib/sample-data';
+import { db } from '@/lib/db';
 import { sanitizeSafeUrl } from '@/lib/utils';
 import fs from 'fs';
 import path from 'path';
@@ -10,6 +11,16 @@ export const dynamic = 'force-dynamic';
 
 const DB_FILE = path.join(process.cwd(), '.data', 'database.json');
 
+function ensureLocalCatalogLoaded(jsonDb: any) {
+  if (!Array.isArray(jsonDb.subjects)) jsonDb.subjects = [];
+  const existingIds = new Set(jsonDb.subjects.map((s: any) => s.id));
+  for (const s of allSubjectsCatalog) {
+    if (!existingIds.has(s.id)) {
+      jsonDb.subjects.push(JSON.parse(JSON.stringify(s)));
+    }
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const adminAuth = await requireAdminRequest(request);
@@ -17,72 +28,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'صلاحيات غير كافية - يتطلب حساب الأدمن' }, { status: 403 });
     }
 
-    let subjectsList: any[] = [];
-    let chaptersList: any[] = [];
-
-    if (isSupabaseServerConfigured && supabaseAdmin) {
-      try {
-        const { data: subs, error: subErr } = await supabaseAdmin
-          .from('subjects')
-          .select('*')
-          .order('display_order', { ascending: true });
-
-        const { data: chaps, error: chapErr } = await supabaseAdmin
-          .from('chapters')
-          .select('*')
-          .order('display_order', { ascending: true });
-
-        if (!subErr && subs && subs.length > 0) {
-          subjectsList = subs.map((s: any) => ({
-            id: s.id,
-            nameAr: s.name_ar,
-            nameEn: s.name_en,
-            yearLevel: s.year_level,
-            icon: s.icon,
-            descriptionAr: s.description_ar,
-            descriptionEn: s.description_en,
-            displayOrder: s.display_order,
-            isActive: s.is_active,
-            attachments: Array.isArray(s.attachments) ? s.attachments : [],
-            chapters: (chaps || [])
-              .filter((c: any) => c.subject_id === s.id)
-              .map((c: any) => ({
-                id: c.id,
-                subjectId: c.subject_id,
-                nameAr: c.name_ar,
-                nameEn: c.name_en,
-                displayOrder: c.display_order,
-                attachments: Array.isArray(c.attachments) ? c.attachments : [],
-              })),
-          }));
-          chaptersList = chaps || [];
-        }
-      } catch (e) {
-        console.warn('Supabase subjects fetch fallback:', e);
-      }
-    }
-
-    // Fallback to local
-    if (subjectsList.length === 0) {
-      if (fs.existsSync(DB_FILE)) {
-        try {
-          const raw = fs.readFileSync(DB_FILE, 'utf-8');
-          const db = JSON.parse(raw);
-          if (Array.isArray(db.subjects) && db.subjects.length > 0) {
-            subjectsList = db.subjects;
-          }
-        } catch (e) {}
-      }
-      if (subjectsList.length === 0) {
-        subjectsList = defaultSubjects;
-      }
-    }
+    const subjectsList = await db.subjects.getAll();
+    const totalChapters = subjectsList.reduce((acc, s) => acc + (s.chapters?.length || 0), 0);
 
     return NextResponse.json({
       success: true,
       subjects: subjectsList,
       totalSubjects: subjectsList.length,
-      totalChapters: chaptersList.length,
+      totalChapters,
     });
   } catch (error: any) {
     console.error('Error in GET /api/admin/subjects:', error);
@@ -102,18 +55,36 @@ export async function POST(request: NextRequest) {
 
     // 1. Add / Update Subject
     if (action === 'save_subject') {
-      const { id, nameAr, nameEn, yearLevel = 1, icon = 'BookOpen', descriptionAr = '', descriptionEn = '', displayOrder = 1, isActive = true } = body;
+      const {
+        id,
+        nameAr,
+        nameEn,
+        yearLevel = 1,
+        facultyType = 'medicine',
+        departmentId = null,
+        icon = 'BookOpen',
+        descriptionAr = '',
+        descriptionEn = '',
+        displayOrder = 1,
+        isActive = true,
+      } = body;
       if (!nameAr || !nameEn) {
         return NextResponse.json({ error: 'اسم المادة بالعربية والإنجليزية حقلان إلزاميان' }, { status: 400 });
       }
 
       const subjectId = id || nameEn.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+      const normalizedFaculty =
+        facultyType === 'applied_health_lotus' || subjectId.startsWith('lum-')
+          ? 'applied_health_lotus'
+          : 'medicine';
 
       const subjectRow = {
         id: subjectId,
         name_ar: nameAr.trim(),
         name_en: nameEn.trim(),
         year_level: Number(yearLevel) || 1,
+        faculty_type: normalizedFaculty,
+        department_id: departmentId || (normalizedFaculty === 'applied_health_lotus' ? 'shared' : null),
         icon: icon || 'BookOpen',
         description_ar: descriptionAr.trim(),
         description_en: descriptionEn.trim(),
@@ -129,24 +100,28 @@ export async function POST(request: NextRequest) {
       if (fs.existsSync(DB_FILE)) {
         try {
           const raw = fs.readFileSync(DB_FILE, 'utf-8');
-          const db = JSON.parse(raw);
-          if (!Array.isArray(db.subjects)) db.subjects = [];
-          const idx = db.subjects.findIndex((s: any) => s.id === subjectId);
+          const jsonDb = JSON.parse(raw);
+          ensureLocalCatalogLoaded(jsonDb);
+          const idx = jsonDb.subjects.findIndex((s: any) => s.id === subjectId);
+          const existingSub = idx >= 0 ? jsonDb.subjects[idx] : null;
           const mapped = {
             id: subjectId,
             nameAr: nameAr.trim(),
             nameEn: nameEn.trim(),
             yearLevel: Number(yearLevel) || 1,
+            facultyType: normalizedFaculty,
+            departmentId: departmentId || existingSub?.departmentId || undefined,
             icon,
             descriptionAr,
             descriptionEn,
             displayOrder: Number(displayOrder) || 1,
             isActive: Boolean(isActive),
-            chapters: idx >= 0 ? db.subjects[idx].chapters || [] : [],
+            attachments: existingSub?.attachments || [],
+            chapters: existingSub?.chapters || [],
           };
-          if (idx >= 0) db.subjects[idx] = mapped;
-          else db.subjects.push(mapped);
-          fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
+          if (idx >= 0) jsonDb.subjects[idx] = { ...existingSub, ...mapped };
+          else jsonDb.subjects.push(mapped);
+          fs.writeFileSync(DB_FILE, JSON.stringify(jsonDb, null, 2), 'utf-8');
         } catch (e) {}
       }
 
@@ -208,22 +183,22 @@ export async function POST(request: NextRequest) {
       if (fs.existsSync(DB_FILE)) {
         try {
           const raw = fs.readFileSync(DB_FILE, 'utf-8');
-          const db = JSON.parse(raw);
-          if (Array.isArray(db.subjects)) {
-            const sub = db.subjects.find((s: any) => s.id === subjectId);
-            if (sub) {
-              if (!Array.isArray(sub.chapters)) sub.chapters = [];
-              const cIdx = sub.chapters.findIndex((c: any) => c.id === chapterId);
-              const mapped = {
-                id: chapterId,
-                nameAr: nameAr.trim(),
-                nameEn: (nameEn || nameAr).trim(),
-                questionsCount: 0,
-              };
-              if (cIdx >= 0) sub.chapters[cIdx] = mapped;
-              else sub.chapters.push(mapped);
-              fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
-            }
+          const jsonDb = JSON.parse(raw);
+          ensureLocalCatalogLoaded(jsonDb);
+          const sub = jsonDb.subjects.find((s: any) => s.id === subjectId);
+          if (sub) {
+            if (!Array.isArray(sub.chapters)) sub.chapters = [];
+            const cIdx = sub.chapters.findIndex((c: any) => c.id === chapterId);
+            const mapped = {
+              id: chapterId,
+              nameAr: nameAr.trim(),
+              nameEn: (nameEn || nameAr).trim(),
+              questionsCount: cIdx >= 0 ? sub.chapters[cIdx].questionsCount || 0 : 0,
+              attachments: cIdx >= 0 ? sub.chapters[cIdx].attachments || [] : [],
+            };
+            if (cIdx >= 0) sub.chapters[cIdx] = { ...sub.chapters[cIdx], ...mapped };
+            else sub.chapters.push(mapped);
+            fs.writeFileSync(DB_FILE, JSON.stringify(jsonDb, null, 2), 'utf-8');
           }
         } catch (e) {}
       }
@@ -302,27 +277,26 @@ export async function POST(request: NextRequest) {
       if (fs.existsSync(DB_FILE)) {
         try {
           const raw = fs.readFileSync(DB_FILE, 'utf-8');
-          const db = JSON.parse(raw);
-          if (Array.isArray(db.subjects)) {
-            if (targetType === 'subject') {
-              const sub = db.subjects.find((s: any) => s.id === targetId);
-              if (sub) {
-                if (!Array.isArray(sub.attachments)) sub.attachments = [];
-                sub.attachments.push(attachment);
-              }
-            } else {
-              for (const sub of db.subjects) {
-                if (Array.isArray(sub.chapters)) {
-                  const chap = sub.chapters.find((c: any) => c.id === targetId);
-                  if (chap) {
-                    if (!Array.isArray(chap.attachments)) chap.attachments = [];
-                    chap.attachments.push(attachment);
-                  }
+          const jsonDb = JSON.parse(raw);
+          ensureLocalCatalogLoaded(jsonDb);
+          if (targetType === 'subject') {
+            const sub = jsonDb.subjects.find((s: any) => s.id === targetId);
+            if (sub) {
+              if (!Array.isArray(sub.attachments)) sub.attachments = [];
+              sub.attachments.push(attachment);
+            }
+          } else {
+            for (const sub of jsonDb.subjects) {
+              if (Array.isArray(sub.chapters)) {
+                const chap = sub.chapters.find((c: any) => c.id === targetId);
+                if (chap) {
+                  if (!Array.isArray(chap.attachments)) chap.attachments = [];
+                  chap.attachments.push(attachment);
                 }
               }
             }
-            fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
           }
+          fs.writeFileSync(DB_FILE, JSON.stringify(jsonDb, null, 2), 'utf-8');
         } catch (e) {}
       }
 

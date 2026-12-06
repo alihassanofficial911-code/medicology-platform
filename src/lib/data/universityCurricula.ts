@@ -1,4 +1,17 @@
 import { YearLevel } from '../types';
+import {
+  LOTUS_BADGE_AR,
+  LOTUS_BADGE_EN,
+  LOTUS_BYLAW_AR,
+  LOTUS_BYLAW_EN,
+  LOTUS_SHORT_NAME_AR,
+  LOTUS_SHORT_NAME_EN,
+  LOTUS_UNIVERSITY_ID,
+  LOTUS_UNIVERSITY_NAME_AR,
+  LOTUS_UNIVERSITY_NAME_EN,
+  isLotusUniversity,
+  formatLotusYearLabel,
+} from './lotusAppliedHealth';
 
 // ============================================================================
 // Medicology — Egyptian Medical Faculties Curricula & Schedules (5+2 System)
@@ -1459,6 +1472,56 @@ export function getSmartExamSuggestions(
   presets: SuggestedExamOption[];
   curriculum: UniversityCurriculumProfile;
 } {
+  if (isLotusUniversity(universityNameOrId)) {
+    const lotusYear = Math.min(Math.max(normalizeYearLevel(yearLevel) || 1, 1), 4);
+    const sem1Date = nextOccurrenceIso('01-12', referenceDate);
+    const sem2Date = nextOccurrenceIso('05-25', referenceDate);
+    const yrAr = formatLotusYearLabel(lotusYear, 'ar', true);
+    const yrEn = formatLotusYearLabel(lotusYear, 'en', true);
+
+    const sem1Option: SuggestedExamOption = {
+      id: 'lotus-sem1',
+      nameAr: `امتحانات نهاية الفصل الأول — جامعة اللوتس (${yrAr})`,
+      nameEn: `Semester 1 Finals — LUM Applied Health (${yrEn})`,
+      date: sem1Date,
+      badgeAr: 'يناير (فصل 1)',
+      badgeEn: 'Jan (Term 1)',
+    };
+    const sem2Option: SuggestedExamOption = {
+      id: 'lotus-sem2',
+      nameAr: `امتحانات نهاية الفصل الثاني — جامعة اللوتس (${yrAr})`,
+      nameEn: `Semester 2 Finals — LUM Applied Health (${yrEn})`,
+      date: sem2Date,
+      badgeAr: 'مايو (فصل 2)',
+      badgeEn: 'May (Term 2)',
+    };
+    const academicOptions = [sem1Option, sem2Option].sort((a, b) => a.date.localeCompare(b.date));
+    const lotusCurriculum: UniversityCurriculumProfile = {
+      id: LOTUS_UNIVERSITY_ID,
+      nameAr: LOTUS_UNIVERSITY_NAME_AR,
+      nameEn: LOTUS_UNIVERSITY_NAME_EN,
+      shortNameAr: LOTUS_SHORT_NAME_AR,
+      shortNameEn: LOTUS_SHORT_NAME_EN,
+      badgeAr: LOTUS_BADGE_AR,
+      badgeEn: LOTUS_BADGE_EN,
+      bylawNameAr: LOTUS_BYLAW_AR,
+      bylawNameEn: LOTUS_BYLAW_EN,
+      aliases: ['lotus', 'جامعة اللوتس'],
+      years: UNIVERSITY_CURRICULA[0].years,
+      schedule: makeStandardSchedule(
+        '01-12',
+        '05-25',
+        'نظام الساعات المعتمدة: تقييمات منتصف الفصل (Midterm) + عملي المعامل + الفاينال الفصلي',
+        'Credit-Hour System: Midterms + Practical Lab Assessments + Semester Finals'
+      ),
+    };
+    return {
+      recommended: academicOptions[0],
+      presets: academicOptions,
+      curriculum: lotusCurriculum,
+    };
+  }
+
   const curriculum = resolveUniversityCurriculum(universityNameOrId);
   const yr = normalizeYearLevel(yearLevel) || 1;
 

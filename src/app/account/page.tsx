@@ -17,13 +17,24 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { DeviceSession, YearLevel } from '@/lib/types';
+import {
+  DeviceSession,
+  FacultyType,
+  LotusDepartmentId,
+  LotusYearLevel,
+  YearLevel,
+} from '@/lib/types';
 import {
   subjects,
   UNIVERSITY_CURRICULA,
   resolveUniversityCurriculum,
   formatYearLevelLabel,
+  getLotusDepartmentById,
+  getLotusSubjectsForStudent,
+  LOTUS_UNIVERSITY_NAME_AR,
 } from '@/lib/sample-data';
+import FacultyTrackSelector from '@/components/auth/FacultyTrackSelector';
+import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
 
 export default function AccountPage() {
   const router = useRouter();
@@ -35,10 +46,14 @@ export default function AccountPage() {
   const [loadingDevices, setLoadingDevices] = useState(true);
   const [actionMessage, setActionMessage] = useState('');
 
-  // Editable Academic Profile (University + 5+2 Year Level)
+  // Editable Academic Profile (Faculty + University / Lotus Dept + Year Level)
   const [isEditingAcademic, setIsEditingAcademic] = useState(false);
+  const [editFacultyType, setEditFacultyType] = useState<FacultyType>('medicine');
   const [editUniversity, setEditUniversity] = useState('');
   const [editYearLevel, setEditYearLevel] = useState<YearLevel>(1);
+  const [editDepartmentId, setEditDepartmentId] = useState<LotusDepartmentId>('lab_tech');
+  const [editStudentIdNumber, setEditStudentIdNumber] = useState('');
+  const [editIdCardFile, setEditIdCardFile] = useState<File | null>(null);
   const [savingAcademic, setSavingAcademic] = useState(false);
 
   useEffect(() => {
@@ -48,8 +63,17 @@ export default function AccountPage() {
     }
 
     if (user) {
-      const matched = resolveUniversityCurriculum(user.university);
-      setEditUniversity(matched.id === 'other' && user.university ? user.university : matched.nameAr);
+      const fType: FacultyType =
+        user.facultyType === 'applied_health_lotus' ? 'applied_health_lotus' : 'medicine';
+      setEditFacultyType(fType);
+      if (fType === 'applied_health_lotus') {
+        setEditUniversity(LOTUS_UNIVERSITY_NAME_AR);
+        if (user.departmentId) setEditDepartmentId(user.departmentId);
+        if (user.studentIdNumber) setEditStudentIdNumber(user.studentIdNumber);
+      } else {
+        const matched = resolveUniversityCurriculum(user.university);
+        setEditUniversity(matched.id === 'other' && user.university ? user.university : matched.nameAr);
+      }
       setEditYearLevel((user.yearLevel as YearLevel) || 1);
     }
 
@@ -72,30 +96,65 @@ export default function AccountPage() {
   const handleSaveAcademicProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingAcademic(true);
+    setActionMessage('');
     try {
-      const res = await fetch('/api/auth/onboarding', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          university: editUniversity,
-          yearLevel: editYearLevel,
-          phone: user?.phone || '',
-          studyGoal: user?.studyGoal || 'college_exams',
-        }),
-      });
+      let res: Response;
+      if (editFacultyType === 'applied_health_lotus') {
+        if (!editStudentIdNumber.trim()) {
+          setActionMessage(isAr ? 'يرجى إدخال الرقم الجامعي أولاً' : 'Student ID number is required');
+          setSavingAcademic(false);
+          return;
+        }
+        if (!editIdCardFile && !user?.studentIdCardPath) {
+          setActionMessage(isAr ? 'يرجى رفع صورة الكارنيه الجامعي أولاً' : 'ID card photo is required');
+          setSavingAcademic(false);
+          return;
+        }
+        const formData = new FormData();
+        formData.append('facultyType', 'applied_health_lotus');
+        formData.append('university', LOTUS_UNIVERSITY_NAME_AR);
+        formData.append('departmentId', editDepartmentId);
+        formData.append('yearLevel', String(editYearLevel > 4 || editYearLevel < 1 ? 1 : editYearLevel));
+        formData.append('studentIdNumber', editStudentIdNumber.trim());
+        if (editIdCardFile) formData.append('studentIdCard', editIdCardFile);
+        else if (user?.studentIdCardPath) formData.append('studentIdCardPath', user.studentIdCardPath);
+        formData.append('phone', user?.phone || '');
+        formData.append('studyGoal', user?.studyGoal || 'college_exams');
+        res = await fetch('/api/auth/onboarding', { method: 'POST', body: formData });
+      } else {
+        res = await fetch('/api/auth/onboarding', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            facultyType: 'medicine',
+            university: editUniversity,
+            yearLevel: editYearLevel,
+            phone: user?.phone || '',
+            studyGoal: user?.studyGoal || 'college_exams',
+          }),
+        });
+      }
       const data = await res.json();
       if (res.ok && data.success) {
-        updateProfile({
-          university: editUniversity,
-          yearLevel: editYearLevel,
-          onboardingCompleted: true,
-        });
+        updateProfile(
+          data.user || {
+            facultyType: editFacultyType,
+            departmentId: editFacultyType === 'applied_health_lotus' ? editDepartmentId : undefined,
+            university: editFacultyType === 'applied_health_lotus' ? LOTUS_UNIVERSITY_NAME_AR : editUniversity,
+            yearLevel: editYearLevel,
+            onboardingCompleted: true,
+          }
+        );
+        setEditIdCardFile(null);
         setIsEditingAcademic(false);
         setActionMessage(
-          isAr
-            ? `تم تحديث ملفك الأكاديمي إلى (${activeCurriculum.badgeAr} — ${formatYearLevelLabel(editYearLevel, 'ar')}) بنجاح!`
-            : `Updated academic profile to (${activeCurriculum.badgeEn} — ${formatYearLevelLabel(editYearLevel, 'en')})!`
+          data.message ||
+            (isAr
+              ? `تم تحديث ملفك الأكاديمي بنجاح!`
+              : `Academic profile updated successfully!`)
         );
+      } else {
+        setActionMessage(data.error || (isAr ? 'تعذر حفظ التعديلات' : 'Failed to save changes'));
       }
     } catch {
       setActionMessage(isAr ? 'تعذر حفظ التعديلات حالياً' : 'Failed to save changes');
@@ -129,6 +188,14 @@ export default function AccountPage() {
     );
   }
 
+  const isLotusUser = user.facultyType === 'applied_health_lotus';
+  const lotusDept = getLotusDepartmentById(user.departmentId);
+  const lotusYearCourses = isLotusUser
+    ? getLotusSubjectsForStudent(
+        user.departmentId || 'lab_tech',
+        ((user.yearLevel >= 1 && user.yearLevel <= 4 ? user.yearLevel : 1) as LotusYearLevel)
+      )
+    : [];
   const currentYearCurriculum = activeCurriculum.years[(isEditingAcademic ? editYearLevel : (user.yearLevel as YearLevel)) || 1];
 
   return (
@@ -137,7 +204,7 @@ export default function AccountPage() {
         {/* Header Profile Card */}
         <div className="card p-6 sm:p-8 bg-gradient-to-r from-primary-900 to-slate-900 text-white rounded-3xl shadow-xl flex flex-col sm:flex-row items-center sm:items-start gap-6">
           <div className="w-20 h-20 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-3xl flex-shrink-0 shadow-inner">
-            👨‍⚕️
+            {isLotusUser ? '🔬' : '👨‍⚕️'}
           </div>
           <div className="flex-1 text-center sm:text-start">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-2">
@@ -145,6 +212,10 @@ export default function AccountPage() {
               {user.role === 'admin' ? (
                 <span className="px-2.5 py-0.5 rounded-full bg-red-500/20 text-red-300 text-xs font-bold border border-red-500/30">
                   {isAr ? 'مدير المنصة' : 'Administrator'}
+                </span>
+              ) : isLotusUser ? (
+                <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/30 text-indigo-200 text-xs font-bold border border-indigo-400/40">
+                  {isAr ? 'جامعة اللوتس — علوم صحية تطبيقية' : 'Lotus University (LUM)'}
                 </span>
               ) : (
                 <span className="px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 text-xs font-bold border border-teal-500/30">
@@ -157,12 +228,18 @@ export default function AccountPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-300">
               <div className="flex items-center gap-2 justify-center sm:justify-start">
                 <Building2 className="w-4 h-4 text-primary-400 shrink-0" />
-                <span>{user.university || activeCurriculum.nameAr}</span>
+                <span>
+                  {isLotusUser
+                    ? LOTUS_UNIVERSITY_NAME_AR
+                    : user.university || activeCurriculum.nameAr}
+                </span>
               </div>
               <div className="flex items-center gap-2 justify-center sm:justify-start">
                 <GraduationCap className="w-4 h-4 text-primary-400 shrink-0" />
                 <span>
-                  {isAr
+                  {isLotusUser
+                    ? `${lotusDept ? (isAr ? lotusDept.nameAr : lotusDept.nameEn) + ' • ' : ''}${isAr ? `الفرقة ${user.yearLevel || 1}` : `Year ${user.yearLevel || 1}`}`
+                    : isAr
                     ? `السنة / المسار: ${formatYearLevelLabel(user.yearLevel || 1, 'ar')}`
                     : `Track: ${formatYearLevelLabel(user.yearLevel || 1, 'en')}`}
                 </span>
@@ -204,23 +281,42 @@ export default function AccountPage() {
           </div>
         )}
 
-        {/* Academic Curriculum & University Settings Card (5+2 System) */}
+        {/* Lotus Student Verification Card */}
+        {isLotusUser && <LotusVerificationBanner />}
+
+        {/* Academic Curriculum & University Settings Card */}
         <div className="card p-6 rounded-3xl border border-teal-200 dark:border-teal-800/60 bg-white dark:bg-slate-900 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <GraduationCap className="w-5 h-5 text-teal-600" />
                 <span>
-                  {isAr ? 'منهج جامعتك المخصص (نظام 5+2)' : 'Your Personalized 5+2 University Curriculum'}
+                  {isLotusUser
+                    ? isAr
+                      ? 'منهج تكنولوجيا العلوم الصحية — جامعة اللوتس'
+                      : 'Lotus Applied Health Sciences Curriculum'
+                    : isAr
+                    ? 'منهج جامعتك المخصص (نظام 5+2)'
+                    : 'Your Personalized 5+2 University Curriculum'}
                 </span>
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {isAr ? activeCurriculum.bylawNameAr : activeCurriculum.bylawNameEn}
+                {isLotusUser
+                  ? isAr
+                    ? `${lotusDept?.nameAr || ''} — نظام الساعات المعتمدة`
+                    : `${lotusDept?.nameEn || ''} — Credit Hours System`
+                  : isAr
+                  ? activeCurriculum.bylawNameAr
+                  : activeCurriculum.bylawNameEn}
               </p>
             </div>
             {!isEditingAcademic && (
               <Link
-                href={`/subjects?year=${user.yearLevel || 1}`}
+                href={
+                  isLotusUser
+                    ? '/subjects'
+                    : `/subjects?year=${user.yearLevel || 1}`
+                }
                 className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline"
               >
                 {isAr ? 'استعراض مواد فرقتي ←' : 'Browse My Courses →'}
@@ -230,71 +326,23 @@ export default function AccountPage() {
 
           {isEditingAcademic ? (
             <form onSubmit={handleSaveAcademicProfile} className="space-y-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  {isAr ? '1. اختر الجامعة / كلية الطب:' : '1. Select University / Medical Faculty:'}
-                </label>
-                <select
-                  value={editUniversity}
-                  onChange={(e) => setEditUniversity(e.target.value)}
-                  className="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm font-bold"
-                >
-                  {UNIVERSITY_CURRICULA.map((u) => (
-                    <option key={u.id} value={u.nameAr}>
-                      {isAr ? u.nameAr : u.nameEn}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  {isAr ? '2. اختر الفرقة الدراسية أو الامتياز (5+2):' : '2. Select Academic Year or Internship (5+2):'}
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {([1, 2, 3, 4, 5, 6] as YearLevel[]).map((lvl) => (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => setEditYearLevel(lvl)}
-                      className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-between cursor-pointer transition-all ${
-                        editYearLevel === lvl
-                          ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200 ring-1 ring-teal-500'
-                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                      }`}
-                    >
-                      <span>{formatYearLevelLabel(lvl, language)}</span>
-                      {editYearLevel === lvl && <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs">
-                <div className="font-bold text-slate-800 dark:text-slate-200 mb-1">
-                  {isAr
-                    ? `المقررات المعتمدة لهذه السنة في ${activeCurriculum.shortNameAr}:`
-                    : `Courses for this year at ${activeCurriculum.shortNameEn}:`}
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-2">
-                  {isAr ? currentYearCurriculum.modulesSummaryAr : currentYearCurriculum.modulesSummaryEn}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {currentYearCurriculum.subjects.map((subId) => {
-                    const s = subjects.find((item) => item.id === subId);
-                    if (!s) return null;
-                    return (
-                      <span
-                        key={s.id}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold"
-                      >
-                        <span>{s.icon}</span>
-                        <span>{isAr ? s.nameAr : s.nameEn}</span>
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
+              <FacultyTrackSelector
+                language={language}
+                facultyType={editFacultyType}
+                onFacultyTypeChange={setEditFacultyType}
+                university={editUniversity}
+                onUniversityChange={setEditUniversity}
+                yearLevel={editYearLevel}
+                onYearLevelChange={setEditYearLevel}
+                departmentId={editDepartmentId}
+                onDepartmentIdChange={setEditDepartmentId}
+                studentIdNumber={editStudentIdNumber}
+                onStudentIdNumberChange={setEditStudentIdNumber}
+                idCardFile={editIdCardFile}
+                onIdCardFileChange={setEditIdCardFile}
+                existingIdCardPath={user.studentIdCardPath}
+                isIdentityLocked={user.verificationStatus === 'verified'}
+              />
 
               <div className="flex items-center gap-2">
                 <button
@@ -314,6 +362,26 @@ export default function AccountPage() {
                 </button>
               </div>
             </form>
+          ) : isLotusUser ? (
+            <div className="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 space-y-2.5">
+              <div className="text-xs font-bold text-indigo-900 dark:text-indigo-200">
+                {isAr
+                  ? `مقررات الفرقة ${user.yearLevel || 1} — ${lotusDept?.nameAr || 'جامعة اللوتس'}`
+                  : `Year ${user.yearLevel || 1} Courses — ${lotusDept?.nameEn || 'Lotus University'}`}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {lotusYearCourses.map((s) => (
+                  <Link
+                    key={s.id}
+                    href={`/subjects/${s.id}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-xs font-bold text-slate-800 dark:text-slate-200 hover:border-indigo-500 transition-colors"
+                  >
+                    <span>{s.icon}</span>
+                    <span>{isAr ? s.nameAr : s.nameEn}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
           ) : (
             <div className="p-4 rounded-2xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-100 dark:border-teal-900/50 space-y-2.5">
               <div className="text-xs font-bold text-teal-900 dark:text-teal-200">

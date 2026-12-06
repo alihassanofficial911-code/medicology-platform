@@ -1,5 +1,6 @@
 import { Subject, YearInfo, University, YearLevel } from '../types';
 import { UNIVERSITY_CURRICULA } from './universityCurricula';
+import { LOTUS_CURRICULUM_SUBJECTS, isLotusSubjectId } from './lotusAppliedHealth';
 
 // ============================================
 // الجامعات المصرية (نظام 5+2 المعتمد)
@@ -84,6 +85,11 @@ export function doesYearPassCoverSubject(
   subjectYearLevel?: number | null
 ): boolean {
   if (!passYearLevel) return false;
+  if (isLotusSubjectId(subjectId)) {
+    const lotusSub = LOTUS_CURRICULUM_SUBJECTS.find((s) => s.id === subjectId);
+    const effectiveYear = subjectYearLevel || lotusSub?.yearLevel;
+    return Boolean(effectiveYear && passYearLevel === effectiveYear);
+  }
   if (subjectYearLevel && passYearLevel === subjectYearLevel) return true;
   const yearEntry = years.find((y) => y.level === (passYearLevel as YearLevel));
   if (yearEntry && yearEntry.subjects.includes(subjectId)) return true;

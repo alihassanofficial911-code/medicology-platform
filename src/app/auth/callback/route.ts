@@ -164,8 +164,13 @@ export async function GET(request: NextRequest) {
         name,
         email: cleanEmail,
         role: role as any,
+        facultyType: (profile?.faculty_type as any) || 'medicine',
+        departmentId: profile?.department_id || undefined,
         yearLevel: profile?.year_level || 1,
         university: profile?.university || '',
+        studentIdNumber: profile?.student_id_number || undefined,
+        studentIdCardPath: profile?.student_id_card_path || undefined,
+        verificationStatus: (profile?.verification_status as any) || 'unverified',
         onboardingCompleted: isComplete,
         avatar: avatarUrl || undefined,
         createdAt: new Date().toISOString(),
@@ -203,7 +208,15 @@ export async function GET(request: NextRequest) {
     });
 
     // 5. Determine redirection
-    const redirectPath = isComplete ? '/subjects' : '/onboarding';
+    const isPendingLotus =
+      profile?.faculty_type === 'applied_health_lotus' &&
+      profile?.verification_status !== 'verified' &&
+      isComplete;
+    const redirectPath = isPendingLotus
+      ? '/verification-pending'
+      : isComplete
+      ? '/subjects'
+      : '/onboarding';
     const response = NextResponse.redirect(new URL(redirectPath, origin));
 
     // Set official session cookies (med_auth_token, med_token, med_session, sb-access-token)

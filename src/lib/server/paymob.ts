@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { SubscriptionPlanType, YearLevel } from '@/lib/types';
-import { subjects } from '@/lib/data/subjects';
+import { allSubjectsCatalog } from '@/lib/sample-data';
 import { redactPII } from '@/lib/server/error-logger';
 
 export const VALID_PLAN_TYPES: readonly SubscriptionPlanType[] = [
@@ -129,7 +129,7 @@ export function validateOrderSelection(params: {
       };
     }
     const candidate = params.subjectId.trim();
-    const subjectExists = subjects.some((s) => s.id === candidate);
+    const subjectExists = allSubjectsCatalog.some((s) => s.id === candidate);
     if (!subjectExists) {
       return {
         valid: false,

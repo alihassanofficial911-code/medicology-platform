@@ -32,11 +32,15 @@ export async function GET(request: NextRequest) {
     });
     const videos = rawVideos.filter((v) => isAdmin || v.isPublished || v.isPlaceholder);
 
+    const isUnverifiedLotus =
+      auth?.user?.facultyType === 'applied_health_lotus' &&
+      auth.user.verificationStatus !== 'verified';
+
     // Check user subscriptions if logged in
     let hasAllAccess = isAdmin;
     const userSubscribedSubjectIds = new Set<string>();
 
-    if (userId && !isAdmin) {
+    if (userId && !isAdmin && !isUnverifiedLotus) {
       const activeSubs = await db.subscriptions.getActive(userId);
       for (const sub of activeSubs) {
         if (sub.planType === 'monthly_all') {

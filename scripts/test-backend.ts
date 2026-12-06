@@ -59,6 +59,14 @@ import { GET as getVideosList } from '../src/app/api/videos/route';
 import { GET as getVideoDetail } from '../src/app/api/videos/[videoId]/route';
 import { sanitizeSafeUrl } from '../src/lib/utils';
 import { POST as postManualPayment } from '../src/app/api/payments/manual/route';
+import { POST as postAuthRegister } from '../src/app/api/auth/register/route';
+import { POST as postStudentIdUpload } from '../src/app/api/student-id/upload/route';
+import {
+  GET as getAdminLotusVerifications,
+  POST as postAdminLotusVerifications,
+} from '../src/app/api/admin/lotus-verifications/route';
+import { GET as getSubjectsCatalog } from '../src/app/api/subjects/route';
+import { LOTUS_CURRICULUM_SUBJECTS, LOTUS_DEPARTMENTS } from '../src/lib/data/lotusAppliedHealth';
 
 let passed = 0;
 let failed = 0;
@@ -1276,6 +1284,206 @@ async function runTests() {
       certBody.certificate?.score_percentage === 100,
     'POST /api/admin/certificates uses 12-hex crypto verification_code and clamps scorePercentage <= 100'
   );
+
+  // -------------------------------------------------------------
+  // 22. Lotus Applied Health Track & Mandatory ID Verification Suite
+  // -------------------------------------------------------------
+  console.log('\n🧪 Running Phase 22: Lotus Applied Health & Private ID Verification Tests...');
+
+  assert(
+    LOTUS_DEPARTMENTS.length === 4 && LOTUS_CURRICULUM_SUBJECTS.length === 54,
+    'Lotus Applied Health curriculum has 4 official departments and 54 subjects across Years 1-4'
+  );
+
+  const uniqueSuffix = Date.now().toString(36);
+  // 22a. Reject registering Lotus student without ID card or studentIdNumber (400 ID_CARD_REQUIRED)
+  const missingIdRegRes = await postAuthRegister(
+    new NextRequest('http://localhost:3000/api/auth/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-forwarded-for': `10.10.${Math.floor(Math.random() * 200) + 1}.1`,
+      },
+      body: JSON.stringify({
+        facultyType: 'applied_health_lotus',
+        departmentId: 'lab_tech',
+        yearLevel: 2,
+        name: 'طالب بدون كارنيه',
+        email: `no-id-${uniqueSuffix}@example.com`,
+        password: 'Password123!',
+      }),
+    })
+  );
+  const missingIdRegBody = await missingIdRegRes.json();
+  assert(
+    missingIdRegRes.status === 400 && missingIdRegBody.code === 'ID_CARD_REQUIRED',
+    'POST /api/auth/register rejects Lotus Applied Health registration without student ID card (400 ID_CARD_REQUIRED)'
+  );
+
+  // 22b. Reject invalid/fake image upload (non-image/SVG magic bytes disguised as JPEG) -> 400
+  const fakeStudentId = `u_lotus_fake_${uniqueSuffix}`;
+  await db.profiles.create({
+    id: fakeStudentId,
+    name: 'Lotus Test Upload',
+    email: `${fakeStudentId}@example.com`,
+    role: 'student',
+    facultyType: 'applied_health_lotus',
+    departmentId: 'radiology_tech',
+    yearLevel: 2,
+    verificationStatus: 'unverified',
+  });
+  const fakeStudentToken = createToken({
+    userId: fakeStudentId,
+    email: `${fakeStudentId}@example.com`,
+    role: 'student',
+    deviceId: 'dev_lotus_test_1',
+  });
+
+  const fakeFormData = new FormData();
+  const maliciousPayload = new Blob(['<svg onload=alert(1)>fake-image</svg>'], {
+    type: 'image/jpeg',
+  });
+  fakeFormData.append('file', maliciousPayload, 'fake-id.jpg');
+  fakeFormData.append('studentIdNumber', '20249999');
+
+  const fakeUploadRes = await postStudentIdUpload(
+    new NextRequest('http://localhost:3000/api/student-id/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fakeStudentToken}` },
+      body: fakeFormData,
+    })
+  );
+  assert(
+    fakeUploadRes.status === 400,
+    'POST /api/student-id/upload rejects fake/malicious non-image binary disguised as JPEG (400)'
+  );
+
+  // 22c. Valid PNG Magic Bytes upload succeeds & stores privately -> sets verificationStatus='pending'
+  const validPngBytes = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89,
+  ]);
+  const validFormData = new FormData();
+  validFormData.append('file', new Blob([validPngBytes], { type: 'image/png' }), 'lotus-id.png');
+  validFormData.append('studentIdNumber', `LUM-${uniqueSuffix}`);
+  validFormData.append('departmentId', 'radiology_tech');
+  validFormData.append('yearLevel', '2');
+
+  const validUploadRes = await postStudentIdUpload(
+    new NextRequest('http://localhost:3000/api/student-id/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fakeStudentToken}` },
+      body: validFormData,
+    })
+  );
+  const validUploadBody = await validUploadRes.json();
+  assert(
+    validUploadRes.status === 200 &&
+      validUploadBody.verificationStatus === 'pending' &&
+      Boolean(validUploadBody.signedUrl),
+    'POST /api/student-id/upload accepts valid PNG magic bytes, stores privately, and returns Signed URL'
+  );
+
+  // 22d. Non-admin is strictly blocked (403) from reading or approving/rejecting IDs
+  const nonAdminGetRes = await getAdminLotusVerifications(
+    new NextRequest('http://localhost:3000/api/admin/lotus-verifications', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${fakeStudentToken}` },
+    })
+  );
+  const nonAdminApproveRes = await postAdminLotusVerifications(
+    new NextRequest('http://localhost:3000/api/admin/lotus-verifications', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fakeStudentToken}` },
+      body: JSON.stringify({ userId: fakeStudentId, action: 'approve' }),
+    })
+  );
+  assert(
+    nonAdminGetRes.status === 403 && nonAdminApproveRes.status === 403,
+    'GET/POST /api/admin/lotus-verifications enforces admin RBAC (403 for students)'
+  );
+
+  // Admin approves & rejects
+  const adminRejectNoReasonRes = await postAdminLotusVerifications(
+    new NextRequest('http://localhost:3000/api/admin/lotus-verifications', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ userId: fakeStudentId, action: 'reject' }),
+    })
+  );
+  assert(
+    adminRejectNoReasonRes.status === 400,
+    'POST /api/admin/lotus-verifications requires rejectionReason when rejecting (400)'
+  );
+
+  const adminApproveRes = await postAdminLotusVerifications(
+    new NextRequest('http://localhost:3000/api/admin/lotus-verifications', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ userId: fakeStudentId, action: 'approve' }),
+    })
+  );
+  const adminApproveBody = await adminApproveRes.json();
+  assert(
+    adminApproveRes.status === 200 && adminApproveBody.user?.verificationStatus === 'verified',
+    'Admin POST /api/admin/lotus-verifications approves student ID and activates Lotus account'
+  );
+
+  const adminRejectRes = await postAdminLotusVerifications(
+    new NextRequest('http://localhost:3000/api/admin/lotus-verifications', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        userId: fakeStudentId,
+        action: 'reject',
+        rejectionReason: 'الصورة غير واضحة',
+      }),
+    })
+  );
+  const adminRejectBody = await adminRejectRes.json();
+  assert(
+    adminRejectRes.status === 200 &&
+      adminRejectBody.user?.verificationStatus === 'rejected' &&
+      adminRejectBody.user?.verificationRejectionReason === 'الصورة غير واضحة',
+    'Admin POST /api/admin/lotus-verifications rejects student ID with clear rejection reason'
+  );
+
+  // 22e. All 54 Lotus subjects default to strictly 0 fake questions
+  const lotusSubjectsRes = await getSubjectsCatalog(
+    new NextRequest('http://localhost:3000/api/subjects?facultyType=applied_health_lotus', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+  );
+  const lotusSubjectsBody = await lotusSubjectsRes.json();
+  const nonZeroDefaultLotus = (lotusSubjectsBody.subjects || []).filter(
+    (s: any) => (s.questionCount ?? 0) > 0
+  );
+  assert(
+    lotusSubjectsRes.status === 200 &&
+      Array.isArray(lotusSubjectsBody.subjects) &&
+      lotusSubjectsBody.subjects.length === 54 &&
+      nonZeroDefaultLotus.length === 0,
+    'All 54 Lotus Applied Health courses have strictly 0 fake questions by default'
+  );
+
+  // Clean up test private file if created locally
+  if (validUploadBody.studentIdCardPath) {
+    const testLocalCardPath = path.join(
+      process.cwd(),
+      '.data',
+      'private-student-ids',
+      validUploadBody.studentIdCardPath
+    );
+    if (fs.existsSync(testLocalCardPath)) {
+      try {
+        fs.unlinkSync(testLocalCardPath);
+        fs.rmdirSync(path.dirname(testLocalCardPath));
+      } catch {}
+    }
+  }
 
   // -------------------------------------------------------------
   // Summary

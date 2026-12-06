@@ -98,6 +98,19 @@ export async function GET(
       }
 
       if (!isAdmin) {
+        if (
+          user.facultyType === 'applied_health_lotus' &&
+          user.verificationStatus !== 'verified'
+        ) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'LOTUS_VERIFICATION_REQUIRED',
+              message: 'يتطلب تشغيل محاضرات جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
+            },
+            { status: 403 }
+          );
+        }
         // Subscription Verification (supports monthly_all, single_subject, and yearly_year)
         const activeSubs = await db.subscriptions.getActive(user.id);
         let hasAccess = false;

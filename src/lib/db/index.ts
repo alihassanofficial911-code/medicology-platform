@@ -27,8 +27,18 @@ import {
   VideoProgress,
   PublicVideoInfo,
   VideoProvider,
+  FacultyType,
+  LotusDepartmentId,
+  VerificationStatus,
 } from '@/lib/types';
-import { allQuestions, subjects, doesYearPassCoverSubject } from '@/lib/sample-data';
+import {
+  allQuestions,
+  subjects,
+  allSubjectsCatalog,
+  doesYearPassCoverSubject,
+  getSubjectById as getCatalogSubjectById,
+} from '@/lib/sample-data';
+import { isLotusDepartmentId, LOTUS_UNIVERSITY_NAME_AR } from '@/lib/data/lotusAppliedHealth';
 import { hashPassword, validateAdminPasswordComplexity } from '@/lib/server/auth';
 import {
   isValidPlanType,
@@ -305,7 +315,7 @@ function getInitialDatabase(): DatabaseSchema {
     deviceSwitches: [],
     deviceResets: [],
     questions: getSeededQuestions(),
-    subjects: subjects,
+    subjects: allSubjectsCatalog,
     attempts: [],
     mistakes: [],
     notes: [],
@@ -387,11 +397,87 @@ function saveDatabase(data: DatabaseSchema) {
 // -------------------------------------------------------------
 // Database Operations Interface
 // -------------------------------------------------------------
+function isCanonicalMedicineSubject(subjectId?: string | null): boolean {
+  if (!subjectId) return false;
+  return subjects.some((s) => s.id === subjectId);
+}
+
+function mapSupabaseProfileRow(p: any): UserProfile {
+  const facultyType: FacultyType =
+    p.faculty_type === 'applied_health_lotus' ? 'applied_health_lotus' : 'medicine';
+  return {
+    id: p.id,
+    name: p.full_name || p.name || 'مستخدم',
+    email: p.email,
+    role: (p.role as 'student' | 'admin') || 'student',
+    facultyType,
+    departmentId: isLotusDepartmentId(p.department_id) ? p.department_id : undefined,
+    yearLevel: (p.year_level as YearLevel) || 1,
+    university:
+      p.university ||
+      (facultyType === 'applied_health_lotus'
+        ? LOTUS_UNIVERSITY_NAME_AR
+        : 'كلية الطب البشري'),
+    studentIdNumber: p.student_id_number || undefined,
+    studentIdCardPath: p.student_id_card_path || undefined,
+    verificationStatus: (p.verification_status as VerificationStatus) || 'unverified',
+    verificationRejectionReason: p.verification_rejection_reason || undefined,
+    verifiedAt: p.verified_at || undefined,
+    verifiedBy: p.verified_by || undefined,
+    createdAt: p.created_at || new Date().toISOString(),
+    lastLoginDate: p.last_active_at || p.created_at || new Date().toISOString(),
+    streak: p.streak_count || 0,
+    isSuspended: p.status === 'banned' || Boolean(p.is_suspended),
+    suspensionReason: p.suspension_reason || undefined,
+    phone: p.phone || undefined,
+    studyGoal: p.study_goal || undefined,
+    targetExamDate: p.target_exam_date || undefined,
+    onboardingCompleted: Boolean(p.onboarding_completed),
+    dailyAnswerCount: 0,
+    dailyAnswerDate: new Date().toISOString().split('T')[0],
+    apiRequestsCount: 0,
+  };
+}
+
+function buildSupabaseProfileUpdates(updates: Partial<UserProfile>): Record<string, any> {
+  const sb: Record<string, any> = {};
+  if (updates.name !== undefined) {
+    sb.name = updates.name;
+    sb.full_name = updates.name;
+  }
+  if (updates.university !== undefined) sb.university = updates.university;
+  if (updates.yearLevel !== undefined) {
+    sb.year_level = updates.yearLevel;
+    sb.academic_year = updates.yearLevel;
+  }
+  if (updates.facultyType !== undefined) sb.faculty_type = updates.facultyType;
+  if (updates.departmentId !== undefined) sb.department_id = updates.departmentId ?? null;
+  if (updates.studentIdNumber !== undefined) sb.student_id_number = updates.studentIdNumber ?? null;
+  if (updates.studentIdCardPath !== undefined) sb.student_id_card_path = updates.studentIdCardPath ?? null;
+  if (updates.verificationStatus !== undefined) sb.verification_status = updates.verificationStatus;
+  if (updates.verificationRejectionReason !== undefined) {
+    sb.verification_rejection_reason = updates.verificationRejectionReason ?? null;
+  }
+  if (updates.verifiedAt !== undefined) sb.verified_at = updates.verifiedAt ?? null;
+  if (updates.verifiedBy !== undefined) sb.verified_by = updates.verifiedBy ?? null;
+  if (updates.onboardingCompleted !== undefined) sb.onboarding_completed = updates.onboardingCompleted;
+  if (updates.phone !== undefined) sb.phone = updates.phone ?? null;
+  if (updates.studyGoal !== undefined) sb.study_goal = updates.studyGoal ?? null;
+  if (updates.targetExamDate !== undefined) {
+    sb.target_exam_date = updates.targetExamDate ? updates.targetExamDate.slice(0, 10) : null;
+  }
+  if (Object.keys(sb).length > 0) {
+    sb.updated_at = new Date().toISOString();
+  }
+  return sb;
+}
+
 export const db = {
   // -----------------------------------------------------------
   // Profiles & Users
   // -----------------------------------------------------------
   profiles: {
+
     async findById(id: string): Promise<UserProfile | null> {
       if (isSupabaseServerConfigured && supabaseAdmin && isUuid(id)) {
         try {
@@ -402,26 +488,7 @@ export const db = {
             .maybeSingle();
 
           if (p) {
-            return {
-              id: p.id,
-              name: p.full_name || p.name || 'مستخدم',
-              email: p.email,
-              role: (p.role as 'student' | 'admin') || 'student',
-              yearLevel: (p.year_level as YearLevel) || 1,
-              university: p.university || 'كلية الطب البشري',
-              createdAt: p.created_at || new Date().toISOString(),
-              lastLoginDate: p.last_active_at || p.created_at || new Date().toISOString(),
-              streak: p.streak_count || 0,
-              isSuspended: p.status === 'banned' || Boolean(p.is_suspended),
-              suspensionReason: p.suspension_reason || undefined,
-              phone: p.phone || undefined,
-              studyGoal: p.study_goal || undefined,
-              targetExamDate: p.target_exam_date || undefined,
-              onboardingCompleted: Boolean(p.onboarding_completed),
-              dailyAnswerCount: 0,
-              dailyAnswerDate: new Date().toISOString().split('T')[0],
-              apiRequestsCount: 0,
-            };
+            return mapSupabaseProfileRow(p);
           }
         } catch (err) {
           console.warn('Supabase findById error:', err);
@@ -445,26 +512,7 @@ export const db = {
             .maybeSingle();
 
           if (p) {
-            return {
-              id: p.id,
-              name: p.full_name || p.name || 'مستخدم',
-              email: p.email,
-              role: (p.role as 'student' | 'admin') || 'student',
-              yearLevel: (p.year_level as YearLevel) || 1,
-              university: p.university || 'كلية الطب البشري',
-              createdAt: p.created_at || new Date().toISOString(),
-              lastLoginDate: p.last_active_at || p.created_at || new Date().toISOString(),
-              streak: p.streak_count || 0,
-              isSuspended: p.status === 'banned' || Boolean(p.is_suspended),
-              suspensionReason: p.suspension_reason || undefined,
-              phone: p.phone || undefined,
-              studyGoal: p.study_goal || undefined,
-              targetExamDate: p.target_exam_date || undefined,
-              onboardingCompleted: Boolean(p.onboarding_completed),
-              dailyAnswerCount: 0,
-              dailyAnswerDate: new Date().toISOString().split('T')[0],
-              apiRequestsCount: 0,
-            };
+            return mapSupabaseProfileRow(p);
           }
         } catch (err) {
           console.warn('Supabase findByEmail error:', err);
@@ -488,13 +536,28 @@ export const db = {
         ? hashPassword(user.password)
         : hashPassword(crypto.randomBytes(24).toString('hex'));
 
+      const facultyType: FacultyType =
+        user.facultyType === 'applied_health_lotus' ? 'applied_health_lotus' : 'medicine';
       const newUser: UserProfile & { passwordHash: string } = {
         id: newId,
         name: user.name,
         email: user.email,
         role: user.role || 'student',
+        facultyType,
+        departmentId: user.departmentId,
         yearLevel: user.yearLevel || 1,
-        university: user.university || 'كلية الطب البشري',
+        university:
+          user.university ||
+          (facultyType === 'applied_health_lotus'
+            ? LOTUS_UNIVERSITY_NAME_AR
+            : 'كلية الطب البشري'),
+        studentIdNumber: user.studentIdNumber,
+        studentIdCardPath: user.studentIdCardPath,
+        verificationStatus:
+          user.verificationStatus ||
+          (facultyType === 'applied_health_lotus' ? 'pending' : 'unverified'),
+        verificationRejectionReason: user.verificationRejectionReason,
+        onboardingCompleted: user.onboardingCompleted ?? false,
         createdAt: user.createdAt || new Date().toISOString(),
         lastLoginDate: user.lastLoginDate || new Date().toISOString(),
         streak: user.streak || 0,
@@ -513,23 +576,28 @@ export const db = {
     },
 
     async update(id: string, updates: Partial<UserProfile>): Promise<UserProfile | null> {
-      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(id) && updates.targetExamDate) {
+      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(id)) {
         try {
-          await supabaseAdmin
-            .from('profiles')
-            .update({
-              target_exam_date: updates.targetExamDate.slice(0, 10),
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', id);
+          const sbUpdates = buildSupabaseProfileUpdates(updates);
+          if (Object.keys(sbUpdates).length > 0) {
+            await supabaseAdmin
+              .from('profiles')
+              .update(sbUpdates)
+              .eq('id', id);
+          }
         } catch (err) {
-          console.warn('Supabase target_exam_date update warning:', err);
+          console.warn('Supabase profile update warning:', err);
         }
       }
 
       const state = loadDatabase();
       const idx = state.users.findIndex((u) => u.id === id);
-      if (idx === -1) return null;
+      if (idx === -1) {
+        if (isSupabaseServerConfigured && supabaseAdmin && isUuid(id)) {
+          return await db.profiles.findById(id);
+        }
+        return null;
+      }
 
       state.users[idx] = {
         ...state.users[idx],
@@ -690,9 +758,92 @@ export const db = {
 
     async getAllStudents(): Promise<UserProfile[]> {
       const state = loadDatabase();
-      return state.users
+      const localStudents = state.users
         .filter((u) => u.role !== 'admin')
         .map(({ passwordHash, ...p }) => p);
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data } = await supabaseAdmin
+            .from('profiles')
+            .select('*')
+            .neq('role', 'admin')
+            .order('created_at', { ascending: false });
+          if (data) {
+            const byId = new Map<string, UserProfile>();
+            for (const row of data) {
+              const mapped = mapSupabaseProfileRow(row);
+              byId.set(mapped.id, mapped);
+            }
+            for (const localU of localStudents) {
+              if (!byId.has(localU.id)) {
+                byId.set(localU.id, localU);
+              }
+            }
+            return Array.from(byId.values());
+          }
+        } catch (err) {
+          console.warn('Supabase getAllStudents warning:', err);
+        }
+      }
+
+      return localStudents;
+    },
+
+    async getLotusVerifications(
+      statusFilter: VerificationStatus | 'all' = 'all'
+    ): Promise<{
+      requests: UserProfile[];
+      counts: { pending: number; verified: number; rejected: number; unverified: number; total: number };
+    }> {
+      const state = loadDatabase();
+      const byId = new Map<string, UserProfile>();
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data } = await supabaseAdmin
+            .from('profiles')
+            .select('*')
+            .eq('faculty_type', 'applied_health_lotus')
+            .neq('role', 'admin')
+            .order('created_at', { ascending: false });
+          if (data) {
+            for (const row of data) {
+              const mapped = mapSupabaseProfileRow(row);
+              byId.set(mapped.id, mapped);
+            }
+          }
+        } catch (err) {
+          console.warn('Supabase getLotusVerifications warning:', err);
+        }
+      }
+
+      for (const localU of state.users) {
+        if (localU.role === 'admin') continue;
+        if (localU.facultyType === 'applied_health_lotus' && !byId.has(localU.id)) {
+          const { passwordHash, ...profile } = localU;
+          byId.set(profile.id, profile);
+        }
+      }
+
+      const allLotus = Array.from(byId.values()).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+
+      const counts = {
+        pending: allLotus.filter((u) => (u.verificationStatus || 'pending') === 'pending').length,
+        verified: allLotus.filter((u) => u.verificationStatus === 'verified').length,
+        rejected: allLotus.filter((u) => u.verificationStatus === 'rejected').length,
+        unverified: allLotus.filter((u) => !u.verificationStatus || u.verificationStatus === 'unverified').length,
+        total: allLotus.length,
+      };
+
+      const requests =
+        statusFilter === 'all'
+          ? allLotus
+          : allLotus.filter((u) => (u.verificationStatus || 'pending') === statusFilter);
+
+      return { requests, counts };
     },
   },
 
@@ -1009,7 +1160,31 @@ export const db = {
           const limit = filters.limit ? Math.min(filters.limit, 100) : 50;
           query = query.range(offset, offset + limit - 1).order('id', { ascending: true });
 
+          const isLotusQuery =
+            Boolean(filters.subjectId && filters.subjectId.startsWith('lum-')) ||
+            Boolean(filters.subjectIds && filters.subjectIds.length > 0 && filters.subjectIds.every((id) => id.startsWith('lum-')));
+
           const { data, count, error } = await query;
+          if (!error && data && (data.length > 0 || isLotusQuery)) {
+            if (isLotusQuery && data.length === 0) {
+              // Merge only explicitly created local Lotus questions (never Medicine fallbacks)
+              const localState = loadDatabase();
+              const targetIds = filters.subjectIds?.length
+                ? new Set(filters.subjectIds)
+                : filters.subjectId && filters.subjectId !== 'all'
+                ? new Set(filters.subjectId.split(',').map((s) => s.trim()))
+                : null;
+              const localLotus = localState.questions.filter((q) => {
+                if (!q.subjectId.startsWith('lum-')) return false;
+                if (targetIds && !targetIds.has(q.subjectId)) return false;
+                if (filters.chapterId && filters.chapterId !== 'all' && q.chapterId !== filters.chapterId) return false;
+                return true;
+              });
+              if (localLotus.length === 0) {
+                return { questions: [], total: 0 };
+              }
+            }
+          }
           if (!error && data && data.length > 0) {
             const mapped = data.map((q: any) => {
               const isApprovedHumanReview =
@@ -1595,10 +1770,10 @@ export const db = {
 
       if (isSupabaseServerConfigured && supabaseAdmin) {
         try {
-          await supabaseAdmin.from('questions').upsert({
+          const { error: sbErr } = await supabaseAdmin.from('questions').upsert({
             id: newId,
             subject_id: newQ.subjectId,
-            module_id: newQ.subjectId,
+            module_id: isCanonicalMedicineSubject(newQ.subjectId) ? newQ.subjectId : null,
             chapter_id: newQ.chapterId || null,
             type: newQ.type || 'mcq',
             text: newQ.text,
@@ -1616,6 +1791,9 @@ export const db = {
             is_active: true,
             is_free_trial: false,
           });
+          if (sbErr) {
+            console.warn('Supabase questions.create sync warning:', sbErr.message);
+          }
         } catch (sbErr) {
           console.warn('Supabase questions.create sync warning:', sbErr);
         }
@@ -1638,7 +1816,10 @@ export const db = {
       if (isSupabaseServerConfigured && supabaseAdmin) {
         try {
           const row: any = {};
-          if (updates.subjectId) { row.subject_id = updates.subjectId; row.module_id = updates.subjectId; }
+          if (updates.subjectId) {
+            row.subject_id = updates.subjectId;
+            row.module_id = isCanonicalMedicineSubject(updates.subjectId) ? updates.subjectId : null;
+          }
           if (updates.chapterId !== undefined) row.chapter_id = updates.chapterId || null;
           if (updates.text !== undefined) { row.text = updates.text; row.question_text = updates.text; }
           if (updates.options !== undefined) row.options = updates.options;
@@ -1696,7 +1877,7 @@ export const db = {
         sbRows.push({
           id: newId,
           subject_id: q.subjectId,
-          module_id: q.subjectId,
+          module_id: isCanonicalMedicineSubject(q.subjectId) ? q.subjectId : null,
           chapter_id: q.chapterId || null,
           type: q.type || 'mcq',
           text: q.text,
@@ -1722,13 +1903,54 @@ export const db = {
 
       if (isSupabaseServerConfigured && supabaseAdmin && sbRows.length > 0) {
         try {
-          await supabaseAdmin.from('questions').insert(sbRows);
+          const { error: sbErr } = await supabaseAdmin.from('questions').insert(sbRows);
+          if (sbErr) {
+            console.warn('Supabase bulkImport warning:', sbErr.message);
+          }
         } catch (sbErr) {
           console.warn('Supabase bulkImport warning:', sbErr);
         }
       }
 
       return count;
+    },
+
+    async getCounts(): Promise<Record<string, number>> {
+      const counts: Record<string, number> = {};
+      const state = loadDatabase();
+      for (const q of state.questions) {
+        const sid = q.subjectId || 'general';
+        counts[sid] = (counts[sid] || 0) + 1;
+      }
+
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const { data, error } = await supabaseAdmin
+            .from('questions')
+            .select('subject_id');
+          if (!error && Array.isArray(data)) {
+            const sbCounts: Record<string, number> = {};
+            for (const row of data as Array<{ subject_id?: string | null }>) {
+              if (!row.subject_id) continue;
+              sbCounts[row.subject_id] = (sbCounts[row.subject_id] || 0) + 1;
+            }
+            // Prefer exact Supabase counts when configured, plus any unsynced local-only items
+            for (const [sid, c] of Object.entries(sbCounts)) {
+              counts[sid] = Math.max(c, 0);
+            }
+            for (const sub of allSubjectsCatalog) {
+              if (sub.facultyType === 'applied_health_lotus' && sbCounts[sub.id] === undefined) {
+                // Keep real count 0 (never inflated) for unpopulated Lotus subjects
+                counts[sub.id] = state.questions.filter((q) => q.subjectId === sub.id).length;
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('Supabase questions.getCounts warning:', err);
+        }
+      }
+
+      return counts;
     },
   },
 
@@ -1738,11 +1960,108 @@ export const db = {
   subjects: {
     async getAll(): Promise<Subject[]> {
       const state = loadDatabase();
-      return state.subjects;
+      const map = new Map<string, Subject>();
+
+      // 1. Seed canonical Medicine + Lotus catalog
+      for (const base of allSubjectsCatalog) {
+        map.set(base.id, {
+          ...base,
+          attachments: Array.isArray(base.attachments) ? [...base.attachments] : [],
+          chapters: base.chapters.map((c) => ({
+            ...c,
+            attachments: Array.isArray(c.attachments) ? [...c.attachments] : [],
+          })),
+        });
+      }
+
+      // 2. Overlay local DB subjects / custom chapters / attachments
+      for (const localSub of state.subjects || []) {
+        const existing = map.get(localSub.id);
+        if (existing) {
+          const chapMap = new Map(existing.chapters.map((c) => [c.id, { ...c }]));
+          for (const lc of localSub.chapters || []) {
+            const ec = chapMap.get(lc.id);
+            chapMap.set(lc.id, ec ? { ...ec, ...lc } : { ...lc });
+          }
+          map.set(localSub.id, {
+            ...existing,
+            ...localSub,
+            facultyType: localSub.facultyType || existing.facultyType || 'medicine',
+            departmentId: localSub.departmentId || existing.departmentId,
+            attachments:
+              Array.isArray(localSub.attachments) && localSub.attachments.length > 0
+                ? localSub.attachments
+                : existing.attachments || [],
+            chapters: Array.from(chapMap.values()),
+          });
+        } else {
+          map.set(localSub.id, localSub);
+        }
+      }
+
+      // 3. Overlay Supabase live subjects & chapters (source of truth for attachments and custom chapters)
+      if (isSupabaseServerConfigured && supabaseAdmin) {
+        try {
+          const [{ data: sbSubs }, { data: sbChaps }] = await Promise.all([
+            supabaseAdmin
+              .from('subjects')
+              .select('id, name_ar, name_en, year_level, faculty_type, department_id, icon, description_ar, description_en, display_order, is_active, attachments')
+              .order('display_order', { ascending: true }),
+            supabaseAdmin
+              .from('chapters')
+              .select('id, subject_id, name_ar, name_en, display_order, attachments')
+              .order('display_order', { ascending: true }),
+          ]);
+
+          const chapsBySubject = new Map<string, Chapter[]>();
+          for (const c of (sbChaps || []) as any[]) {
+            const list = chapsBySubject.get(c.subject_id) || [];
+            list.push({
+              id: c.id,
+              subjectId: c.subject_id,
+              nameAr: c.name_ar,
+              nameEn: c.name_en,
+              order: c.display_order || list.length + 1,
+              questionCount: 0,
+              attachments: Array.isArray(c.attachments) ? c.attachments : [],
+            });
+            chapsBySubject.set(c.subject_id, list);
+          }
+
+          for (const s of (sbSubs || []) as any[]) {
+            const existing = map.get(s.id);
+            const sbSubChaps = chapsBySubject.get(s.id) || [];
+            const mergedChaps =
+              sbSubChaps.length > 0 ? sbSubChaps : existing?.chapters || [];
+            map.set(s.id, {
+              id: s.id,
+              nameAr: s.name_ar || existing?.nameAr || s.id,
+              nameEn: s.name_en || existing?.nameEn || s.id,
+              yearLevel: (s.year_level || existing?.yearLevel || 1) as YearLevel,
+              facultyType:
+                (s.faculty_type as FacultyType) ||
+                existing?.facultyType ||
+                (s.id.startsWith('lum-') ? 'applied_health_lotus' : 'medicine'),
+              departmentId: s.department_id || existing?.departmentId,
+              icon: s.icon || existing?.icon || '🩺',
+              color: existing?.color || '#0d9488',
+              description: s.description_ar || existing?.description || '',
+              descriptionEn: s.description_en || existing?.descriptionEn || '',
+              questionCount: existing?.questionCount ?? 0,
+              attachments: Array.isArray(s.attachments) ? s.attachments : existing?.attachments || [],
+              chapters: mergedChaps,
+            });
+          }
+        } catch (err) {
+          console.warn('Supabase subjects.getAll fallback:', err);
+        }
+      }
+
+      return Array.from(map.values());
     },
     async findById(id: string): Promise<Subject | null> {
-      const state = loadDatabase();
-      return state.subjects.find((s) => s.id === id) || null;
+      const all = await db.subjects.getAll();
+      return all.find((s) => s.id === id) || null;
     },
   },
 
@@ -1978,10 +2297,32 @@ export const db = {
     },
 
     async hasAccess(userId: string, subjectId?: string, yearLevel?: number): Promise<boolean> {
+      const targetSubject =
+        subjectId && subjectId !== 'all' ? getCatalogSubjectById(subjectId) : undefined;
+
       if (userId) {
         const profile = await db.profiles.findById(userId);
         if (profile?.role === 'admin') return true;
+
+        // Enforce mandatory ID verification for Lotus Applied Health students & subjects
+        if (
+          profile?.facultyType === 'applied_health_lotus' &&
+          profile.verificationStatus !== 'verified'
+        ) {
+          return false;
+        }
+        if (targetSubject?.facultyType === 'applied_health_lotus') {
+          if (
+            profile?.facultyType !== 'applied_health_lotus' ||
+            profile.verificationStatus !== 'verified'
+          ) {
+            return false;
+          }
+        }
+
         if ((profile as any)?.subscriptionTier === 'ultimate' || (profile as any)?.subscription_tier === 'ultimate') return true;
+      } else if (targetSubject?.facultyType === 'applied_health_lotus') {
+        return false;
       }
 
       const active = await db.subscriptions.getActive(userId);

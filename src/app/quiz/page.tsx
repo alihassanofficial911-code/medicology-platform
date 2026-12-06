@@ -31,20 +31,25 @@ import {
   resolveUniversityCurriculum,
   getSubjectYearForUniversity,
   formatYearLevelLabel,
+  getLotusSubjectsForStudent,
 } from '@/lib/sample-data';
-import { YearLevel } from '@/lib/types';
+import { LotusYearLevel, YearLevel } from '@/lib/types';
 import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
 import StreakAndCountdownWidget from '@/components/stats/StreakAndCountdownWidget';
+import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
 
 function QuizSetupForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { startQuiz } = useQuiz();
   const { language, t } = useLanguage();
-  const { subjects, getSubjectById, getQuestionsBySubject } = useContent();
+  const { subjects, getSubjectById, getQuestionsBySubject, countsBySubject } = useContent();
   const { hasAccessToSubject, getSubjectFreeTrialCount, getSubjectPrice } = useSubscription();
   const { user } = useAuth();
+
+  const isLotusStudent = user?.facultyType === 'applied_health_lotus';
+  const isUnverifiedLotus = isLotusStudent && user?.role !== 'admin' && user?.verificationStatus !== 'verified';
 
   const activeCurriculum = useMemo(
     () => resolveUniversityCurriculum(user?.university),
@@ -53,9 +58,20 @@ function QuizSetupForm() {
   const activeUserYear = ((user?.yearLevel && user.yearLevel >= 1 && user.yearLevel <= 6 ? user.yearLevel : 1) as YearLevel);
 
   const prioritizedSubjects = useMemo(() => {
+    if (isLotusStudent) {
+      const lotusAll = subjects.filter((s) => s.facultyType === 'applied_health_lotus');
+      const targetYear = ((activeUserYear >= 1 && activeUserYear <= 4 ? activeUserYear : 1) as LotusYearLevel);
+      const matched = getLotusSubjectsForStudent(user?.departmentId || 'lab_tech', targetYear);
+      const matchedIds = new Set(matched.map((s) => s.id));
+      const currentYearList = lotusAll.filter((s) => matchedIds.has(s.id));
+      const otherList = lotusAll.filter((s) => !matchedIds.has(s.id));
+      return { currentYearList, otherList };
+    }
+
+    const medSubjects = subjects.filter((s) => (s.facultyType || 'medicine') === 'medicine');
     const currentYearIds = activeCurriculum.years[activeUserYear]?.subjects || [];
     const currentYearList = currentYearIds
-      .map((id) => subjects.find((s) => s.id === id))
+      .map((id) => medSubjects.find((s) => s.id === id))
       .filter((s): s is NonNullable<typeof s> => Boolean(s));
 
     const currentSet = new Set(currentYearIds);
@@ -66,12 +82,12 @@ function QuizSetupForm() {
         if (!otherRank.has(id)) otherRank.set(id, idx++);
       }
     }
-    const otherList = subjects
+    const otherList = medSubjects
       .filter((s) => !currentSet.has(s.id))
       .sort((a, b) => (otherRank.get(a.id) ?? 99) - (otherRank.get(b.id) ?? 99));
 
     return { currentYearList, otherList };
-  }, [subjects, activeCurriculum, activeUserYear]);
+  }, [subjects, activeCurriculum, activeUserYear, isLotusStudent, user?.departmentId]);
 
   const paramSubject = searchParams.get('subject') || '';
   const paramChapter = searchParams.get('chapter') || '';
@@ -111,9 +127,11 @@ function QuizSetupForm() {
 
   const availableQuestions = useMemo(() => {
     if (!selectedSubject) return 0;
-    // Each of the 16 medical subjects has 300 questions (4,800 questions total)
-    return 300;
-  }, [selectedSubject]);
+    if (subject?.facultyType === 'applied_health_lotus' || selectedSubject.startsWith('lum-')) {
+      return countsBySubject[selectedSubject] ?? subject?.questionCount ?? 0;
+    }
+    return countsBySubject[selectedSubject] ?? 300;
+  }, [selectedSubject, subject, countsBySubject]);
 
   const effectiveQuestionCount = useMemo(() => {
     const raw = Math.min(questionCount, availableQuestions);
@@ -126,6 +144,24 @@ function QuizSetupForm() {
   const handleStart = async () => {
     if (!selectedSubject || !subject) {
       setError(language === 'ar' ? 'اختر مادة أولاً' : 'Please select a subject first');
+      return;
+    }
+
+    if (isUnverifiedLotus) {
+      setError(
+        language === 'ar'
+          ? 'يرجى انتظار اعتماد الكارنيه الجامعي أولاً لبدء الاختبار.'
+          : 'Please wait for your Lotus student ID verification before starting.'
+      );
+      return;
+    }
+
+    if (subject.facultyType === 'applied_health_lotus' && availableQuestions === 0) {
+      setError(
+        language === 'ar'
+          ? 'هذا المقرر لم تُضف له أسئلة بعد (0 أسئلة — قريباً).'
+          : 'This Lotus course currently has 0 questions added.'
+      );
       return;
     }
 
@@ -339,6 +375,13 @@ function QuizSetupForm() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-4 md:py-8">
+      {/* Verification Gate for Unverified Lotus Applied Health Students */}
+      {isUnverifiedLotus && (
+        <div className="mb-6">
+          <LotusVerificationBanner />
+        </div>
+      )}
+
       {/* Resume Incomplete Active Quiz Banner */}
       <ResumeQuizBanner className="mb-6" />
 
@@ -909,7 +952,7 @@ function QuizSetupForm() {
           ) : (
             <button
               onClick={handleStart}
-              disabled={!selectedSubject || availableQuestions === 0}
+              disabled={!selectedSubject || availableQuestions === 0 || isUnverifiedLotus}
               className="btn-primary w-full py-3.5 px-6 rounded-xl font-black text-base shadow-lg shadow-primary-600/25 active:scale-[0.99] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
             >
               <Play className="w-5 h-5 fill-white" />

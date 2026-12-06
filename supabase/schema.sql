@@ -15,8 +15,17 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     email TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'admin')),
+    faculty_type TEXT NOT NULL DEFAULT 'medicine' CHECK (faculty_type IN ('medicine', 'applied_health_lotus')),
+    department_id TEXT CHECK (department_id IS NULL OR department_id IN ('lab_tech', 'radiology_tech', 'dental_prosthetics', 'biomedical_equip')),
     university TEXT DEFAULT 'طب قصر العيني - جامعة القاهرة',
     year_level INTEGER DEFAULT 1 CHECK (year_level BETWEEN 1 AND 6),
+    student_id_number TEXT,
+    student_id_card_path TEXT,
+    student_id_card_url TEXT,
+    verification_status TEXT NOT NULL DEFAULT 'unverified' CHECK (verification_status IN ('unverified', 'pending', 'verified', 'rejected')),
+    verification_rejection_reason TEXT,
+    verified_at TIMESTAMPTZ,
+    verified_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     target_exam_date DATE,
     daily_streak INTEGER DEFAULT 0,
     last_active_at TIMESTAMPTZ DEFAULT NOW(),
@@ -47,11 +56,14 @@ CREATE TABLE IF NOT EXISTS public.subjects (
     name_ar TEXT NOT NULL,
     name_en TEXT NOT NULL,
     year_level INTEGER NOT NULL CHECK (year_level BETWEEN 1 AND 6),
+    faculty_type TEXT NOT NULL DEFAULT 'medicine' CHECK (faculty_type IN ('medicine', 'applied_health_lotus')),
+    department_id TEXT CHECK (department_id IS NULL OR department_id IN ('shared', 'lab_tech', 'radiology_tech', 'dental_prosthetics', 'biomedical_equip')),
     icon TEXT NOT NULL DEFAULT '🩺',
     description_ar TEXT,
     description_en TEXT,
     display_order INTEGER DEFAULT 0,
     is_active BOOLEAN DEFAULT TRUE,
+    attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -64,6 +76,7 @@ CREATE TABLE IF NOT EXISTS public.chapters (
     name_ar TEXT NOT NULL,
     name_en TEXT NOT NULL,
     display_order INTEGER DEFAULT 0,
+    attachments JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -722,3 +735,129 @@ $$;
 
 REVOKE ALL ON FUNCTION public.check_rate_limit_atomic(TEXT, INTEGER, BIGINT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.check_rate_limit_atomic(TEXT, INTEGER, BIGINT) TO service_role;
+
+-- ============================================================================
+-- Lotus University Applied Health Sciences & Private ID Verification Security
+-- ============================================================================
+CREATE INDEX IF NOT EXISTS idx_profiles_faculty_verification
+  ON public.profiles(faculty_type, verification_status);
+CREATE INDEX IF NOT EXISTS idx_profiles_department_year
+  ON public.profiles(department_id, year_level);
+CREATE INDEX IF NOT EXISTS idx_subjects_faculty_dept_year
+  ON public.subjects(faculty_type, department_id, year_level, display_order);
+
+CREATE OR REPLACE FUNCTION public.protect_profile_sensitive_columns()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+BEGIN
+    IF current_user IN ('postgres', 'supabase_admin', 'service_role')
+       OR COALESCE(current_setting('request.jwt.claim.role', true), '') = 'service_role'
+       OR private.is_admin() THEN
+        RETURN NEW;
+    END IF;
+
+    IF NEW.role IS DISTINCT FROM OLD.role THEN
+        RAISE EXCEPTION 'PERMISSION DENIED: Non-admin users cannot alter account role.';
+    END IF;
+    IF NEW.is_suspended IS DISTINCT FROM OLD.is_suspended
+       OR NEW.suspended_at IS DISTINCT FROM OLD.suspended_at
+       OR NEW.suspension_reason IS DISTINCT FROM OLD.suspension_reason THEN
+        RAISE EXCEPTION 'PERMISSION DENIED: Non-admin users cannot alter suspension state.';
+    END IF;
+    IF NEW.subscription_tier IS DISTINCT FROM OLD.subscription_tier THEN
+        RAISE EXCEPTION 'PERMISSION DENIED: Non-admin users cannot alter subscription_tier.';
+    END IF;
+    IF NEW.status IS DISTINCT FROM OLD.status THEN
+        RAISE EXCEPTION 'PERMISSION DENIED: Non-admin users cannot alter account status.';
+    END IF;
+    IF NEW.streak_count IS DISTINCT FROM OLD.streak_count
+       OR NEW.daily_streak IS DISTINCT FROM OLD.daily_streak THEN
+        RAISE EXCEPTION 'PERMISSION DENIED: Non-admin users cannot alter streak counters.';
+    END IF;
+    IF NEW.verification_status IS DISTINCT FROM OLD.verification_status
+       OR NEW.verification_rejection_reason IS DISTINCT FROM OLD.verification_rejection_reason
+       OR NEW.verified_at IS DISTINCT FROM OLD.verified_at
+       OR NEW.verified_by IS DISTINCT FROM OLD.verified_by THEN
+        RAISE EXCEPTION 'PERMISSION DENIED: Non-admin users cannot alter verification fields.';
+    END IF;
+    IF OLD.verification_status = 'verified' AND (
+       NEW.faculty_type IS DISTINCT FROM OLD.faculty_type
+       OR NEW.department_id IS DISTINCT FROM OLD.department_id
+       OR NEW.student_id_number IS DISTINCT FROM OLD.student_id_number
+       OR NEW.student_id_card_path IS DISTINCT FROM OLD.student_id_card_path
+       OR NEW.student_id_card_url IS DISTINCT FROM OLD.student_id_card_url
+    ) THEN
+        RAISE EXCEPTION 'PERMISSION DENIED: Verified university identity fields are locked.';
+    END IF;
+    IF NEW.daily_answer_count < OLD.daily_answer_count
+       AND NEW.daily_answer_date = OLD.daily_answer_date THEN
+        RAISE EXCEPTION 'PERMISSION DENIED: Non-admin users cannot decrement daily quota counters.';
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.protect_profile_sensitive_columns() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.protect_profile_sensitive_columns() TO service_role;
+
+CREATE OR REPLACE FUNCTION private.has_active_subject_subscription(sub_id text)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    sub_year INTEGER;
+    sub_faculty TEXT;
+    user_faculty TEXT;
+    user_verif TEXT;
+    is_active BOOLEAN;
+BEGIN
+    IF private.is_admin() THEN
+        RETURN TRUE;
+    END IF;
+
+    IF auth.uid() IS NULL THEN
+        RETURN FALSE;
+    END IF;
+
+    SELECT year_level, COALESCE(faculty_type, 'medicine')
+    INTO sub_year, sub_faculty
+    FROM public.subjects
+    WHERE id = sub_id;
+
+    SELECT COALESCE(faculty_type, 'medicine'), COALESCE(verification_status, 'unverified')
+    INTO user_faculty, user_verif
+    FROM public.profiles
+    WHERE id = auth.uid();
+
+    IF sub_faculty = 'applied_health_lotus' THEN
+        IF user_faculty IS DISTINCT FROM 'applied_health_lotus' OR user_verif IS DISTINCT FROM 'verified' THEN
+            RETURN FALSE;
+        END IF;
+    END IF;
+
+    SELECT EXISTS (
+        SELECT 1 FROM public.subscriptions
+        WHERE user_id = auth.uid()
+          AND status = 'active'
+          AND end_date > pg_catalog.now()
+          AND (
+              (plan_type = 'single_subject' AND subject_id = sub_id) OR
+              (plan_type = 'monthly_all') OR
+              (plan_type = 'yearly_year' AND year_level = sub_year)
+          )
+    ) INTO is_active;
+
+    RETURN is_active;
+END;
+$function$;
+
+-- Private Bucket for Student ID Cards (student-ids)
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('student-ids', 'student-ids', false, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp']::text[])
+ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 5242880, allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp']::text[];

@@ -28,6 +28,8 @@ import { useLanguage } from '@/context/LanguageContext';
 import { sanitizeSafeUrl } from '@/lib/utils';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useAuth } from '@/context/AuthContext';
+import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
 import { PublicVideoInfo } from '@/lib/types';
 
 // In-memory client cache to guarantee 0ms instant transitions between subjects
@@ -37,8 +39,9 @@ export default function SubjectDetailPage() {
   const params = useParams();
   const subjectId = params.subjectId as string;
   const { language, t } = useLanguage();
-  const { getSubjectById, getQuestionsBySubject, getQuestionsByChapter } = useContent();
+  const { getSubjectById, getQuestionsBySubject, getQuestionsByChapter, countsBySubject } = useContent();
   const { hasAccessToSubject, getSubjectFreeTrialCount, getSubjectPrice } = useSubscription();
+  const { user } = useAuth();
 
   const isAr = language === 'ar';
   const subject = getSubjectById(subjectId);
@@ -115,6 +118,45 @@ export default function SubjectDetailPage() {
       size?: string;
     }> = [];
 
+    // Subject-level and chapter-level PDF handouts uploaded by Admin
+    if (subject && Array.isArray(subject.attachments)) {
+      subject.attachments.forEach((att, idx) => {
+        const url = sanitizeSafeUrl(att.url);
+        if (!url) return;
+        list.push({
+          id: `sub-${subject.id}-att-${att.id || idx}`,
+          title: att.title || (isAr ? 'مذكرة المقرر (PDF)' : 'Course Handout (PDF)'),
+          lectureTitle: isAr ? 'ملف عام للمادة' : 'Course-wide Handout',
+          lectureId: '',
+          chapterId: undefined,
+          url,
+          type: att.type || 'pdf',
+          size: att.size || 'PDF',
+        });
+      });
+    }
+
+    if (subject && Array.isArray(subject.chapters)) {
+      subject.chapters.forEach((ch) => {
+        if (Array.isArray(ch.attachments)) {
+          ch.attachments.forEach((att, idx) => {
+            const url = sanitizeSafeUrl(att.url);
+            if (!url) return;
+            list.push({
+              id: `ch-${ch.id}-att-${att.id || idx}`,
+              title: att.title || (isAr ? 'مذكرة الوحدة (PDF)' : 'Unit Handout (PDF)'),
+              lectureTitle: isAr ? ch.nameAr : ch.nameEn,
+              lectureId: '',
+              chapterId: ch.id,
+              url,
+              type: att.type || 'pdf',
+              size: att.size || 'PDF',
+            });
+          });
+        }
+      });
+    }
+
     lectures.forEach((lec) => {
       if (Array.isArray(lec.attachments)) {
         lec.attachments.forEach((att, idx) => {
@@ -133,7 +175,7 @@ export default function SubjectDetailPage() {
     });
 
     return list;
-  }, [lectures, isAr]);
+  }, [lectures, subject, isAr]);
 
   const filteredFiles = useMemo(() => {
     if (fileFilterChapter === 'all') return allSubjectFiles;
@@ -157,8 +199,49 @@ export default function SubjectDetailPage() {
     );
   }
 
+  const isLotusSubject = subject.facultyType === 'applied_health_lotus';
+  const isAuthorizedLotusViewer =
+    !isLotusSubject ||
+    user?.role === 'admin' ||
+    (user?.facultyType === 'applied_health_lotus' &&
+      user?.verificationStatus === 'verified');
+
+  if (isLotusSubject && !isAuthorizedLotusViewer) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-12 space-y-6">
+        {user?.facultyType === 'applied_health_lotus' ? (
+          <LotusVerificationBanner />
+        ) : (
+          <div className="card p-8 text-center rounded-3xl border border-indigo-200 dark:border-indigo-800 space-y-4">
+            <div className="text-5xl">🏛️</div>
+            <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+              {isAr
+                ? 'هذا المقرر مخصص لطلاب جامعة اللوتس بالمنيا فقط'
+                : 'Exclusive to Lotus University (LUM) Students'}
+            </h1>
+            <p className="text-sm text-slate-500 max-w-md mx-auto">
+              {isAr
+                ? 'للوصول لمقررات ومذكرات كلية تكنولوجيا العلوم الصحية التطبيقية، يجب إنشاء حساب طالب باللوتس ورفع الكارنيه الجامعي واعتماده.'
+                : 'Access requires registering as a Lotus University Applied Health student and ID card approval.'}
+            </p>
+            <div className="flex justify-center gap-3 pt-2">
+              <Link href="/register" className="btn-primary text-sm px-6 py-2.5">
+                {isAr ? 'إنشاء حساب جامعة اللوتس' : 'Register with LUM ID'}
+              </Link>
+              <Link href="/subjects" className="btn-secondary text-sm px-6 py-2.5">
+                {isAr ? 'العودة للمواد' : 'Back to Subjects'}
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const subjectQuestions = getQuestionsBySubject(subjectId);
-  const totalQuestions = Math.max(subjectQuestions.length, 300);
+  const totalQuestions = isLotusSubject
+    ? (countsBySubject[subjectId] ?? subjectQuestions.length ?? 0)
+    : Math.max(countsBySubject[subjectId] ?? subjectQuestions.length, 300);
 
   const getProgress = () => {
     const history = getFromStorage<any[]>('quiz-history', []);
@@ -269,30 +352,48 @@ export default function SubjectDetailPage() {
             </p>
           </div>
           <div className="flex flex-col gap-2 w-full sm:w-auto">
-            <Link
-              href={buildQuizUrl('practice')}
-              className="btn-primary text-center flex items-center justify-center gap-2 text-sm shadow-md"
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>{isAr ? 'بدء تدريب شامل' : 'Start Full Practice'}</span>
-            </Link>
-            <Link
-              href={buildQuizUrl('exam')}
-              className="btn-secondary text-center flex items-center justify-center gap-2 text-sm"
-            >
-              <ClipboardCheck className="w-4 h-4" />
-              <span>{isAr ? 'امتحان محاكاة' : 'Mock Exam'}</span>
-            </Link>
+            {totalQuestions > 0 ? (
+              <>
+                <Link
+                  href={buildQuizUrl('practice')}
+                  className="btn-primary text-center flex items-center justify-center gap-2 text-sm shadow-md"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>{isAr ? 'بدء تدريب شامل' : 'Start Full Practice'}</span>
+                </Link>
+                <Link
+                  href={buildQuizUrl('exam')}
+                  className="btn-secondary text-center flex items-center justify-center gap-2 text-sm"
+                >
+                  <ClipboardCheck className="w-4 h-4" />
+                  <span>{isAr ? 'امتحان محاكاة' : 'Mock Exam'}</span>
+                </Link>
+              </>
+            ) : (
+              <div className="px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 text-center">
+                {isAr ? '⏳ بانتظار إضافة الأسئلة من الإدارة' : '⏳ Awaiting Admin Questions'}
+              </div>
+            )}
           </div>
         </div>
 
         {/* Progress & Questions Counter */}
-        <div className={`grid ${lectures.length > 0 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'} gap-4 mt-6 pt-6 border-t border-slate-200 dark:border-slate-700/60 text-center`}>
+        <div className={`grid ${lectures.length > 0 || isLotusSubject ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'} gap-4 mt-6 pt-6 border-t border-slate-200 dark:border-slate-700/60 text-center`}>
           <div>
-            <div className="text-xl font-black text-primary-600">{totalQuestions}+</div>
-            <div className="text-xs text-slate-500">{isAr ? 'سؤال إكلينيكي' : 'Clinical Questions'}</div>
+            <div className="text-xl font-black text-primary-600">
+              {isLotusSubject ? totalQuestions : `${totalQuestions}+`}
+            </div>
+            <div className="text-xs text-slate-500">
+              {isLotusSubject
+                ? isAr
+                  ? 'أسئلة المقرر'
+                  : 'Questions'
+                : isAr
+                ? 'سؤال إكلينيكي'
+                : 'Clinical Questions'}
+            </div>
           </div>
-          {lectures.length > 0 && (
+          {(lectures.length > 0 || isLotusSubject) && (
             <>
               <div>
                 <div className="text-xl font-black text-teal-600">{lectures.length}</div>
@@ -300,11 +401,11 @@ export default function SubjectDetailPage() {
               </div>
               <div>
                 <div className="text-xl font-black text-amber-600">{allSubjectFiles.length}</div>
-                <div className="text-xs text-slate-500">{isAr ? 'ملازم وملفات PDF' : 'PDF Files & Notes'}</div>
+                <div className="text-xs text-slate-500">{isAr ? 'مذكرات وملفات PDF' : 'PDF Handouts'}</div>
               </div>
             </>
           )}
-          {lectures.length === 0 && (
+          {!isLotusSubject && lectures.length === 0 && (
             <div>
               <div className="text-xl font-black text-teal-600">{subject.chapters.length}</div>
               <div className="text-xs text-slate-500">{isAr ? 'أبواب سريرية' : 'Clinical Modules'}</div>
@@ -587,25 +688,33 @@ export default function SubjectDetailPage() {
                 </div>
                 <div className="text-center px-4">
                   <div className="text-base font-bold text-primary-600">
-                    {isAr ? `+${Math.max(chapterQCount, 50)}` : `${Math.max(chapterQCount, 50)}+`}
+                    {isLotusSubject ? chapterQCount : `+${Math.max(chapterQCount, 50)}`}
                   </div>
                   <div className="text-xs text-slate-500 whitespace-nowrap">
-                    {isAr ? 'سؤال إكلينيكي' : 'Clinical Qs'}
+                    {isAr ? 'أسئلة' : 'Questions'}
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Link
-                    href={buildQuizUrl('practice', chapter.id)}
-                    className="px-4 py-2 text-sm rounded-lg bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors"
-                  >
-                    {isAr ? 'تدريب' : 'Practice'}
-                  </Link>
-                  <Link
-                    href={buildQuizUrl('exam', chapter.id)}
-                    className="px-4 py-2 text-sm rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
-                  >
-                    {isAr ? 'امتحان' : 'Exam'}
-                  </Link>
+                  {(!isLotusSubject || chapterQCount > 0) ? (
+                    <>
+                      <Link
+                        href={buildQuizUrl('practice', chapter.id)}
+                        className="px-4 py-2 text-sm rounded-lg bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors"
+                      >
+                        {isAr ? 'تدريب' : 'Practice'}
+                      </Link>
+                      <Link
+                        href={buildQuizUrl('exam', chapter.id)}
+                        className="px-4 py-2 text-sm rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
+                      >
+                        {isAr ? 'امتحان' : 'Exam'}
+                      </Link>
+                    </>
+                  ) : (
+                    <span className="px-3 py-1.5 text-xs rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold">
+                      {isAr ? 'قريباً' : 'Coming Soon'}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

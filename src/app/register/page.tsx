@@ -7,33 +7,19 @@ import {
   Mail,
   Lock,
   User,
-  GraduationCap,
-  Building2,
   UserPlus,
   Chrome,
-  CheckCircle2,
   Sparkles,
-  Calendar,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import {
-  subjects,
   UNIVERSITY_CURRICULA,
   resolveUniversityCurriculum,
-  formatYearLevelLabel,
-  getSubjectShortLabel,
+  LOTUS_UNIVERSITY_NAME_AR,
 } from '@/lib/sample-data';
-import { YearLevel } from '@/lib/types';
-
-const YEAR_ICONS: Record<YearLevel, string> = {
-  1: '🧬',
-  2: '🔬',
-  3: '⚖️',
-  4: '👶',
-  5: '🩺',
-  6: '👨‍⚕️',
-};
+import { FacultyType, LotusDepartmentId, YearLevel } from '@/lib/types';
+import FacultyTrackSelector from '@/components/auth/FacultyTrackSelector';
 
 function RegisterForm() {
   const router = useRouter();
@@ -41,9 +27,13 @@ function RegisterForm() {
   const { language } = useLanguage();
   const isAr = language === 'ar';
 
-  // Step 1: University first (drives dynamic 5+2 curriculum below)
+  const [facultyType, setFacultyType] = useState<FacultyType>('medicine');
   const [university, setUniversity] = useState(UNIVERSITY_CURRICULA[0].nameAr);
   const [yearLevel, setYearLevel] = useState<YearLevel>(1);
+  const [departmentId, setDepartmentId] = useState<LotusDepartmentId>('lab_tech');
+  const [studentIdNumber, setStudentIdNumber] = useState('');
+  const [idCardFile, setIdCardFile] = useState<File | null>(null);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -54,11 +44,6 @@ function RegisterForm() {
     () => resolveUniversityCurriculum(university),
     [university]
   );
-
-  const getSubjectObjects = (ids: string[]) =>
-    ids
-      .map((id) => subjects.find((s) => s.id === id))
-      .filter((s): s is NonNullable<typeof s> => Boolean(s));
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -80,19 +65,60 @@ function RegisterForm() {
       return;
     }
 
+    if (facultyType === 'applied_health_lotus') {
+      if (!studentIdNumber.trim()) {
+        setError(
+          isAr
+            ? 'يرجى إدخال الرقم الجامعي الخاص بك بجامعة اللوتس'
+            : 'Please enter your Lotus University Student ID number'
+        );
+        return;
+      }
+      if (!idCardFile) {
+        setError(
+          isAr
+            ? 'التسجيل لطلاب جامعة اللوتس بالمنيا يتطلب رفع صورة الكارنيه الجامعي'
+            : 'Uploading your Lotus University student ID card image is mandatory'
+        );
+        return;
+      }
+    }
+
     setLoading(true);
     try {
-      const regRes = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          password,
-          university,
-          yearLevel,
-        }),
-      });
+      let regRes: Response;
+      if (facultyType === 'applied_health_lotus') {
+        const formData = new FormData();
+        formData.append('facultyType', 'applied_health_lotus');
+        formData.append('university', LOTUS_UNIVERSITY_NAME_AR);
+        formData.append('departmentId', departmentId);
+        formData.append('yearLevel', String(yearLevel > 4 || yearLevel < 1 ? 1 : yearLevel));
+        formData.append('studentIdNumber', studentIdNumber.trim());
+        if (idCardFile) {
+          formData.append('studentIdCard', idCardFile);
+        }
+        formData.append('name', name.trim());
+        formData.append('email', email.trim());
+        formData.append('password', password);
+
+        regRes = await fetch('/api/auth/register', {
+          method: 'POST',
+          body: formData,
+        });
+      } else {
+        regRes = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            facultyType: 'medicine',
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            university,
+            yearLevel,
+          }),
+        });
+      }
 
       const regData = await regRes.json();
 
@@ -105,15 +131,22 @@ function RegisterForm() {
         return;
       }
 
-      // Automatically sign in the newly registered student and open their personalized curriculum
       const loginRes = await login(email, password, false);
       if (loginRes.success) {
-        router.push(`/subjects?year=${yearLevel}`);
+        if (facultyType === 'applied_health_lotus') {
+          router.push('/verification-pending');
+        } else {
+          router.push(`/subjects?year=${yearLevel}`);
+        }
       } else {
         router.push('/login?registered=true');
       }
     } catch {
-      setError(isAr ? 'حدث خطأ غير متوقع أثناء إنشاء الحساب' : 'An unexpected error occurred during registration');
+      setError(
+        isAr
+          ? 'حدث خطأ غير متوقع أثناء إنشاء الحساب'
+          : 'An unexpected error occurred during registration'
+      );
     } finally {
       setLoading(false);
     }
@@ -130,12 +163,16 @@ function RegisterForm() {
         <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-xl border border-slate-100 dark:border-slate-700 p-6 sm:p-8">
           <div className="text-center mb-6">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary-50 dark:bg-primary-900/30 mb-3">
-              <span className="text-3xl">🩺</span>
+              <span className="text-3xl">{facultyType === 'applied_health_lotus' ? '🔬' : '🩺'}</span>
             </div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-[11px] font-bold mb-2">
               <Sparkles className="w-3.5 h-3.5" />
               <span>
-                {isAr
+                {facultyType === 'applied_health_lotus'
+                  ? isAr
+                    ? 'حصري لطلاب جامعة اللوتس بالمنيا — العلوم الصحية التطبيقية'
+                    : 'Exclusive to Lotus University (LUM) Applied Health Sciences'
+                  : isAr
                   ? 'مخصص تلقائياً حسب لائحة كليتك بنظام 5+2 المعتمد'
                   : 'Tailored to Your Egyptian 5+2 Faculty Curriculum'}
               </span>
@@ -145,8 +182,8 @@ function RegisterForm() {
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isAr
-                ? 'اختر جامعتك أولاً ليتم ضبط المواد والموديولات ومواعيد الامتحانات وفق كليتك'
-                : 'Select your medical faculty first to load your exact 5+2 courses and exam schedule'}
+                ? 'اختر الكلية والجامعة أولاً لضبط مسارك الدراسي والمقررات والمذكرات تلقائياً'
+                : 'Select your faculty first to configure your exact courses, schedule, and verification'}
             </p>
           </div>
 
@@ -157,117 +194,27 @@ function RegisterForm() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* STEP 1: University Selection */}
-            <div className="p-4 rounded-2xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200/70 dark:border-teal-800/60 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                  <span>{isAr ? '1. اختر جامعتك / كلية الطب:' : '1. Select Your Faculty of Medicine:'}</span>
-                </label>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-600 text-white shadow-xs">
-                  {isAr ? selectedCurriculum.badgeAr : selectedCurriculum.badgeEn}
-                </span>
-              </div>
+            <FacultyTrackSelector
+              language={language}
+              facultyType={facultyType}
+              onFacultyTypeChange={setFacultyType}
+              university={university}
+              onUniversityChange={setUniversity}
+              yearLevel={yearLevel}
+              onYearLevelChange={setYearLevel}
+              departmentId={departmentId}
+              onDepartmentIdChange={setDepartmentId}
+              studentIdNumber={studentIdNumber}
+              onStudentIdNumberChange={setStudentIdNumber}
+              idCardFile={idCardFile}
+              onIdCardFileChange={setIdCardFile}
+            />
 
-              <select
-                value={university}
-                onChange={(e) => setUniversity(e.target.value)}
-                className="w-full py-3 px-3.5 rounded-xl border border-teal-300 dark:border-teal-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs sm:text-sm font-bold focus:ring-2 focus:ring-teal-500 outline-none cursor-pointer"
-              >
-                {UNIVERSITY_CURRICULA.map((u) => (
-                  <option key={u.id} value={u.nameAr}>
-                    {isAr ? u.nameAr : u.nameEn}
-                  </option>
-                ))}
-              </select>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300 pt-1">
-                <span>
-                  {isAr ? selectedCurriculum.bylawNameAr : selectedCurriculum.bylawNameEn}
-                </span>
-                <span className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-300 font-semibold">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>
-                    {isAr
-                      ? `امتحانات: ${selectedCurriculum.schedule.semester1Final.windowAr} • ${selectedCurriculum.schedule.semester2Final.windowAr}`
-                      : `Finals: ${selectedCurriculum.schedule.semester1Final.windowEn} • ${selectedCurriculum.schedule.semester2Final.windowEn}`}
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            {/* STEP 2: Dynamic 5+2 Year Selection */}
-            <div>
-              <label className="block text-xs sm:text-sm font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-1.5">
-                <GraduationCap className="w-4 h-4 text-primary-600 dark:text-primary-400" />
-                <span>
-                  {isAr
-                    ? `2. اختر سنتك الدراسية بنظام 5+2 (${selectedCurriculum.shortNameAr}):`
-                    : `2. Select Academic Year in ${selectedCurriculum.shortNameEn} (5+2):`}
-                </span>
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {([1, 2, 3, 4, 5, 6] as YearLevel[]).map((lvl) => {
-                  const yrCurr = selectedCurriculum.years[lvl];
-                  const yrSubjects = getSubjectObjects(yrCurr.subjects);
-                  const isSelected = yearLevel === lvl;
-
-                  return (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => setYearLevel(lvl)}
-                      className={`p-3 rounded-2xl border text-start transition-all flex flex-col justify-between cursor-pointer ${
-                        isSelected
-                          ? 'border-teal-500 dark:border-teal-400 bg-teal-50/80 dark:bg-teal-950/40 ring-2 ring-teal-500/20 shadow-sm'
-                          : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700/50'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-lg">{YEAR_ICONS[lvl]}</span>
-                            <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                              {formatYearLevelLabel(lvl, language)}
-                            </span>
-                          </div>
-                          {isSelected && (
-                            <CheckCircle2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                          )}
-                        </div>
-                        <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 leading-snug mb-2 line-clamp-2">
-                          {isAr ? yrCurr.modulesSummaryAr : yrCurr.modulesSummaryEn}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap gap-1 pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60">
-                        {yrSubjects.slice(0, 4).map((sub) => (
-                          <span
-                            key={sub.id}
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200"
-                          >
-                            <span>{sub.icon}</span>
-                            <span>{getSubjectShortLabel(sub, language)}</span>
-                          </span>
-                        ))}
-                        {yrSubjects.length > 4 && (
-                          <span className="px-1.5 py-0.5 rounded-md bg-teal-100 dark:bg-teal-900/50 text-teal-800 dark:text-teal-200 text-[10px] font-bold">
-                            +{yrSubjects.length - 4} {isAr ? 'تخصصات' : 'more'}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* STEP 3: Student Account Credentials */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div className="sm:col-span-2">
+            {/* Student Account Credentials */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100 dark:border-slate-700">
+              <div className="sm:col-span-2 pt-3">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  {isAr ? 'الاسم بالكامل' : 'Full Name'}
+                  {isAr ? 'الاسم بالكامل (مطابق للكارنيه)' : 'Full Name'}
                 </label>
                 <div className="relative">
                   <div className={`absolute inset-y-0 ${isAr ? 'right-0 pr-3' : 'left-0 pl-3'} flex items-center pointer-events-none`}>
@@ -277,7 +224,15 @@ function RegisterForm() {
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={isAr ? 'د. محمد أحمد' : 'Dr. Mohamed Ahmed'}
+                    placeholder={
+                      facultyType === 'applied_health_lotus'
+                        ? isAr
+                          ? 'أحمد محمد علي'
+                          : 'Ahmed Mohamed Ali'
+                        : isAr
+                        ? 'د. محمد أحمد'
+                        : 'Dr. Mohamed Ahmed'
+                    }
                     required
                     className={`w-full ${isAr ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white text-xs sm:text-sm focus:ring-2 focus:ring-primary-500`}
                   />
@@ -296,7 +251,7 @@ function RegisterForm() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="doctor@example.com"
+                    placeholder="student@example.com"
                     dir="ltr"
                     required
                     className={`w-full ${isAr ? 'pr-9 pl-3' : 'pl-9 pr-3'} py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-900 dark:text-white text-xs sm:text-sm focus:ring-2 focus:ring-primary-500`}
@@ -328,7 +283,11 @@ function RegisterForm() {
             <button
               type="submit"
               disabled={loading}
-              className="btn-primary w-full py-3.5 text-sm font-bold flex items-center justify-center gap-2 mt-2"
+              className={`w-full py-3.5 text-sm font-bold flex items-center justify-center gap-2 mt-2 rounded-2xl text-white shadow-lg transition-all cursor-pointer disabled:opacity-60 ${
+                facultyType === 'applied_health_lotus'
+                  ? 'bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 shadow-indigo-500/25'
+                  : 'btn-primary'
+              }`}
             >
               {loading ? (
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -336,7 +295,11 @@ function RegisterForm() {
                 <>
                   <UserPlus className="w-4 h-4" />
                   <span>
-                    {isAr
+                    {facultyType === 'applied_health_lotus'
+                      ? isAr
+                        ? 'إرسال الكارنيه وإنشاء حساب جامعة اللوتس'
+                        : 'Submit ID & Create Lotus Account'
+                      : isAr
                       ? `إنشاء الحساب وفتح منهج ${selectedCurriculum.shortNameAr}`
                       : `Create Account & Open ${selectedCurriculum.shortNameEn} Courses`}
                   </span>
@@ -361,13 +324,14 @@ function RegisterForm() {
             </a>
 
             <button
+              type="button"
               onClick={() => {
                 loginAsGuest();
                 router.push('/');
               }}
               className="btn-secondary w-full py-2.5 text-xs font-semibold flex items-center justify-center gap-2"
             >
-              {isAr ? 'المتابعة كزائر (بدون تسجيل)' : 'Continue as Guest'}
+              {isAr ? 'المتابعة كزائر (طب بشري فقط)' : 'Continue as Guest (Medicine)'}
             </button>
           </div>
 

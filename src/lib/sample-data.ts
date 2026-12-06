@@ -1,6 +1,28 @@
 import { Question, Subject } from './types';
 import { universities, years, subjects, doesYearPassCoverSubject, getSubjectShortLabel } from './data/subjects';
 import {
+  LOTUS_CURRICULUM_SUBJECTS,
+  LOTUS_DEPARTMENTS,
+  LOTUS_YEAR_SUMMARIES,
+  LOTUS_UNIVERSITY_ID,
+  LOTUS_UNIVERSITY_NAME_AR,
+  LOTUS_UNIVERSITY_NAME_EN,
+  LOTUS_SHORT_NAME_AR,
+  LOTUS_SHORT_NAME_EN,
+  LOTUS_BADGE_AR,
+  LOTUS_BADGE_EN,
+  LOTUS_BYLAW_AR,
+  LOTUS_BYLAW_EN,
+  LOTUS_VALID_YEARS,
+  LOTUS_YEARS,
+  getLotusSubjectsFor,
+  getLotusDepartmentById,
+  isLotusUniversity,
+  isLotusSubjectId,
+  isLotusDepartmentId,
+  formatLotusYearLabel,
+} from './data/lotusAppliedHealth';
+import {
   UNIVERSITY_CURRICULA,
   EMLE_NATIONAL_CYCLES,
   formatYearLevelLabel,
@@ -11,12 +33,35 @@ import {
   getSmartExamSuggestions,
 } from './data/universityCurricula';
 
+export const allSubjectsCatalog: Subject[] = [...subjects, ...LOTUS_CURRICULUM_SUBJECTS];
+
 export {
   universities,
   years,
   subjects,
   doesYearPassCoverSubject,
   getSubjectShortLabel,
+  LOTUS_CURRICULUM_SUBJECTS,
+  LOTUS_DEPARTMENTS,
+  LOTUS_YEAR_SUMMARIES,
+  LOTUS_UNIVERSITY_ID,
+  LOTUS_UNIVERSITY_NAME_AR,
+  LOTUS_UNIVERSITY_NAME_EN,
+  LOTUS_SHORT_NAME_AR,
+  LOTUS_SHORT_NAME_EN,
+  LOTUS_BADGE_AR,
+  LOTUS_BADGE_EN,
+  LOTUS_BYLAW_AR,
+  LOTUS_BYLAW_EN,
+  LOTUS_VALID_YEARS,
+  LOTUS_YEARS,
+  getLotusSubjectsFor,
+  getLotusSubjectsFor as getLotusSubjectsForStudent,
+  getLotusDepartmentById,
+  isLotusUniversity,
+  isLotusSubjectId,
+  isLotusDepartmentId,
+  formatLotusYearLabel,
   UNIVERSITY_CURRICULA,
   EMLE_NATIONAL_CYCLES,
   formatYearLevelLabel,
@@ -51,7 +96,7 @@ export function getQuestionsByDifficulty(subjectId: string, difficulty: string):
 }
 
 export function getSubjectById(id: string): Subject | undefined {
-  return subjects.find((s) => s.id === id);
+  return allSubjectsCatalog.find((s) => s.id === id);
 }
 
 export function getChapterQuestionCount(subjectId: string, chapterId: string): number {
