@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { PublicVideoInfo } from '@/lib/types';
+import { isLotusSubjectId } from '@/lib/sample-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,9 +38,23 @@ export async function GET(
       );
     }
 
+    const isVerifiedLotus =
+      auth?.user?.facultyType === 'applied_health_lotus' &&
+      auth.user.verificationStatus === 'verified';
     const isUnverifiedLotus =
       auth?.user?.facultyType === 'applied_health_lotus' &&
       auth.user.verificationStatus !== 'verified';
+
+    if (isLotusSubjectId(video.subjectId) && !isAdmin && !isVerifiedLotus) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'LOTUS_VERIFICATION_REQUIRED',
+          error: 'يتطلب الوصول لمحاضرات جامعة اللوتس اعتماد الكارنيه الجامعي أولاً',
+        },
+        { status: 403 }
+      );
+    }
 
     let hasAccess = Boolean(video.isFreePreview || isAdmin);
 
@@ -57,7 +72,15 @@ export async function GET(
         if (sub.planType === 'yearly_year' && sub.yearLevel) {
           const { doesYearPassCoverSubject } = await import('@/lib/data/subjects');
           const subject = await db.subjects.findById(video.subjectId);
-          if (subject && doesYearPassCoverSubject(sub.yearLevel, subject.id, subject.yearLevel)) {
+          if (
+            subject &&
+            doesYearPassCoverSubject(
+              sub.yearLevel,
+              subject.id,
+              subject.yearLevel,
+              auth?.user?.facultyType || 'medicine'
+            )
+          ) {
             hasAccess = true;
             break;
           }

@@ -1,4 +1,4 @@
-import { Subject, YearInfo, University, YearLevel } from '../types';
+import { Subject, YearInfo, University, YearLevel, FacultyType } from '../types';
 import { UNIVERSITY_CURRICULA } from './universityCurricula';
 import { LOTUS_CURRICULUM_SUBJECTS, isLotusSubjectId } from './lotusAppliedHealth';
 
@@ -82,10 +82,21 @@ export const years: YearInfo[] = [
 export function doesYearPassCoverSubject(
   passYearLevel: number | undefined | null,
   subjectId: string,
-  subjectYearLevel?: number | null
+  subjectYearLevel?: number | null,
+  subscriberFacultyType?: FacultyType | null
 ): boolean {
   if (!passYearLevel) return false;
-  if (isLotusSubjectId(subjectId)) {
+  const targetIsLotus = isLotusSubjectId(subjectId);
+
+  // Enforce strict track isolation between Medicine (5+2) and Lotus Applied Health passes
+  if (subscriberFacultyType === 'medicine' && targetIsLotus) {
+    return false;
+  }
+  if (subscriberFacultyType === 'applied_health_lotus' && !targetIsLotus) {
+    return false;
+  }
+
+  if (targetIsLotus) {
     const lotusSub = LOTUS_CURRICULUM_SUBJECTS.find((s) => s.id === subjectId);
     const effectiveYear = subjectYearLevel || lotusSub?.yearLevel;
     return Boolean(effectiveYear && passYearLevel === effectiveYear);

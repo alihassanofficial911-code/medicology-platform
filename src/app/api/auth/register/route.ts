@@ -12,6 +12,7 @@ import {
 import {
   validateStudentIdImage,
   storeStudentIdCard,
+  STUDENT_ID_MAX_BYTES,
 } from '@/lib/server/student-id';
 import { FacultyType } from '@/lib/types';
 
@@ -161,7 +162,10 @@ export async function POST(request: NextRequest) {
         validYearLevel = parsedLotusYear as any;
       }
 
-      cleanStudentIdNumber = studentIdNumberRaw.trim();
+      cleanStudentIdNumber = studentIdNumberRaw
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .trim()
+        .slice(0, 64);
       if (!cleanStudentIdNumber || !idCardFile) {
         return NextResponse.json(
           {
@@ -171,6 +175,17 @@ export async function POST(request: NextRequest) {
             errorEn: 'University ID number and student ID card image are mandatory for Lotus Applied Health students',
           },
           { status: 400 }
+        );
+      }
+
+      if (idCardFile.size > STUDENT_ID_MAX_BYTES) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'ID_CARD_TOO_LARGE',
+            error: 'الحد الأقصى لحجم صورة الكارنيه هو 5 ميجابايت',
+          },
+          { status: 413 }
         );
       }
 

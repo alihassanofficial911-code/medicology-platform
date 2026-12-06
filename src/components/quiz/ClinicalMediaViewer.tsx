@@ -16,7 +16,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, sanitizeSafeUrl } from '@/lib/utils';
 import { Question } from '@/lib/types';
 
 export type DiagnosticType =
@@ -310,9 +310,9 @@ export default function ClinicalMediaViewer({
           className="transition-transform duration-200 ease-out origin-center flex items-center justify-center w-full"
           style={{ transform: `scale(${zoomLevel})` }}
         >
-          {diagnosticType === 'external' && question.imageUrl ? (
+          {diagnosticType === 'external' && sanitizeSafeUrl(question.imageUrl) ? (
             <img
-              src={question.imageUrl}
+              src={sanitizeSafeUrl(question.imageUrl)!}
               alt={question.text || 'Clinical Diagnostic Media'}
               className="max-h-[340px] w-auto object-contain rounded-lg"
             />
@@ -406,9 +406,9 @@ export default function ClinicalMediaViewer({
           {/* Lightbox Canvas Area */}
           <div className="flex-1 overflow-auto flex items-center justify-center p-4">
             <div className="max-w-4xl w-full flex items-center justify-center">
-              {diagnosticType === 'external' && question.imageUrl ? (
+              {diagnosticType === 'external' && sanitizeSafeUrl(question.imageUrl) ? (
                 <img
-                  src={question.imageUrl}
+                  src={sanitizeSafeUrl(question.imageUrl)!}
                   alt={question.text || 'Clinical Diagnostic Media'}
                   className="max-h-[80vh] w-auto object-contain rounded-xl shadow-2xl"
                 />

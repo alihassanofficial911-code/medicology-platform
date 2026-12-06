@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { db } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
-import { allSubjectsCatalog, getSubjectById } from '@/lib/sample-data';
+import { allSubjectsCatalog, getSubjectById, isLotusSubjectId } from '@/lib/sample-data';
 import { subjects as canonicalMedicineSubjects } from '@/lib/data/subjects';
 import { getVisitorIdentity, attachVisitorCookie } from '@/lib/server/visitor';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
@@ -64,7 +64,23 @@ export async function POST(request: NextRequest) {
     const auth = await authenticateRequest(request);
     const userId = auth?.user?.id;
     const isAdmin = auth?.user?.role === 'admin';
+    const isVerifiedLotus =
+      auth?.user?.facultyType === 'applied_health_lotus' &&
+      auth.user.verificationStatus === 'verified';
+    const isUnverifiedLotus =
+      auth?.user?.facultyType === 'applied_health_lotus' &&
+      auth.user.verificationStatus !== 'verified';
     const visitor = getVisitorIdentity(request);
+
+    if (!isAdmin && (isUnverifiedLotus || (typeof subjectId === 'string' && isLotusSubjectId(subjectId) && !isVerifiedLotus))) {
+      return NextResponse.json(
+        {
+          error: 'LOTUS_VERIFICATION_REQUIRED',
+          message: 'يتطلب الوصول لأسئلة وامتحانات جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
+        },
+        { status: 403 }
+      );
+    }
 
     if (!userId && visitor.rateLimitBlocked) {
       return NextResponse.json(
@@ -97,6 +113,16 @@ export async function POST(request: NextRequest) {
     for (const sub of submissions as SubmissionItem[]) {
       const q = await db.questions.findById(sub.questionId.trim(), true);
       if (!q) continue;
+
+      if (!isAdmin && isLotusSubjectId(q.subjectId) && !isVerifiedLotus) {
+        return NextResponse.json(
+          {
+            error: 'LOTUS_VERIFICATION_REQUIRED',
+            message: 'يتطلب تصحيح أسئلة جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
+          },
+          { status: 403 }
+        );
+      }
 
       const entitled = await hasSubjectAccess(q.subjectId);
       if (!entitled) {

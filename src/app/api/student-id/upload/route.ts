@@ -9,6 +9,7 @@ import {
   storeStudentIdCard,
   getSignedStudentIdUrl,
   deleteStoredStudentIdCard,
+  STUDENT_ID_MAX_BYTES,
 } from '@/lib/server/student-id';
 import { db } from '@/lib/db';
 import { isActiveLotusDepartment } from '@/lib/data/lotusAppliedHealth';
@@ -95,6 +96,47 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (fileEntry.size <= 0) {
+    return NextResponse.json(
+      { error: 'ملف صورة الكارنيه فارغ', code: 'ID_CARD_EMPTY' },
+      { status: 400 }
+    );
+  }
+  if (fileEntry.size > STUDENT_ID_MAX_BYTES) {
+    return NextResponse.json(
+      { error: 'الحد الأقصى لحجم صورة الكارنيه هو 5 ميجابايت', code: 'ID_CARD_TOO_LARGE' },
+      { status: 413 }
+    );
+  }
+
+  const studentIdNumberRaw = String(formData.get('studentIdNumber') || '')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim();
+  const departmentIdRaw = String(formData.get('departmentId') || '').trim();
+  const yearLevelRaw = formData.get('yearLevel');
+  const submitForReview = String(formData.get('submitForReview') || 'true') !== 'false';
+
+  if (departmentIdRaw && !isActiveLotusDepartment(departmentIdRaw) && auth.user.role !== 'admin') {
+    return NextResponse.json(
+      {
+        error: 'هذا القسم غير مفعّل للتسجيل حالياً. القسم المتاح هو تكنولوجيا علوم الأشعة والتصوير الطبي بجامعة اللوتس.',
+        code: 'DEPARTMENT_REQUIRED',
+      },
+      { status: 400 }
+    );
+  }
+
+  const effectiveStudentIdNumber = studentIdNumberRaw || auth.user.studentIdNumber || '';
+  if (submitForReview && !effectiveStudentIdNumber) {
+    return NextResponse.json(
+      {
+        error: 'يرجى إدخال الرقم الجامعي الصحيح بجامعة اللوتس قبل إرسال الكارنيه للمراجعة',
+        code: 'ID_CARD_REQUIRED',
+      },
+      { status: 400 }
+    );
+  }
+
   const arrayBuffer = await fileEntry.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
@@ -105,11 +147,6 @@ export async function POST(request: NextRequest) {
       { status: validation.status }
     );
   }
-
-  const studentIdNumberRaw = String(formData.get('studentIdNumber') || '').trim();
-  const departmentIdRaw = String(formData.get('departmentId') || '').trim();
-  const yearLevelRaw = formData.get('yearLevel');
-  const submitForReview = String(formData.get('submitForReview') || 'true') !== 'false';
 
   const oldPath = auth.user.studentIdCardPath;
   const stored = await storeStudentIdCard(
@@ -129,7 +166,7 @@ export async function POST(request: NextRequest) {
   if (studentIdNumberRaw) {
     profileUpdates.studentIdNumber = studentIdNumberRaw.slice(0, 64);
   }
-  if (isActiveLotusDepartment(departmentIdRaw)) {
+  if (isActiveLotusDepartment(departmentIdRaw) || (auth.user.role === 'admin' && departmentIdRaw)) {
     profileUpdates.departmentId = departmentIdRaw;
   }
   if (yearLevelRaw !== null && yearLevelRaw !== '') {

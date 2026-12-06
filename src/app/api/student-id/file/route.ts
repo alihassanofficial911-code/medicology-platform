@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
       'Content-Disposition': 'inline',
       'Cache-Control': 'private, no-store, max-age=0',
       'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
     },
   });
 }

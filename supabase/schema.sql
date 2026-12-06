@@ -385,21 +385,39 @@ CREATE POLICY "Users can manage own devices" ON public.devices
     FOR ALL USING (auth.uid() = user_id OR public.is_admin());
 
 -- Subjects & Chapters (Public read, admin write)
-CREATE POLICY "Subjects are readable by everyone" ON public.subjects
-    FOR SELECT USING (is_active = TRUE OR public.is_admin());
+DROP POLICY IF EXISTS "subjects_public_read" ON public.subjects;
+CREATE POLICY "subjects_public_read" ON public.subjects
+    FOR SELECT USING (
+        (SELECT private.is_admin())
+        OR (
+            is_active = TRUE
+            AND (
+                COALESCE(faculty_type, 'medicine') <> 'applied_health_lotus'
+                OR (SELECT private.is_verified_lotus_student(department_id))
+            )
+        )
+    );
 
-CREATE POLICY "Subjects manageable by admin" ON public.subjects
-    FOR ALL USING (public.is_admin());
+DROP POLICY IF EXISTS "chapters_public_read" ON public.chapters;
+CREATE POLICY "chapters_public_read" ON public.chapters
+    FOR SELECT USING (
+        (SELECT private.is_admin())
+        OR EXISTS (
+            SELECT 1
+            FROM public.subjects s
+            WHERE s.id = chapters.subject_id
+              AND s.is_active = TRUE
+              AND (
+                  COALESCE(s.faculty_type, 'medicine') <> 'applied_health_lotus'
+                  OR (SELECT private.is_verified_lotus_student(s.department_id))
+              )
+        )
+    );
 
-CREATE POLICY "Chapters are readable by everyone" ON public.chapters
-    FOR SELECT USING (TRUE);
-
-CREATE POLICY "Chapters manageable by admin" ON public.chapters
-    FOR ALL USING (public.is_admin());
-
--- Questions (Public/student can view active questions, admin manages)
-CREATE POLICY "Questions are readable by active users" ON public.questions
-    FOR SELECT USING (is_active = TRUE OR public.is_admin());
+-- Questions (Server/Admin only via Next.js APIs; prevents direct PostgREST answer/Lotus leaks)
+DROP POLICY IF EXISTS "questions_read_active" ON public.questions;
+CREATE POLICY "questions_admin_select" ON public.questions
+    FOR SELECT TO authenticated USING ((SELECT private.is_admin()));
 
 CREATE POLICY "Questions manageable by admin" ON public.questions
     FOR ALL USING (public.is_admin());
@@ -480,8 +498,10 @@ CREATE POLICY "Admins update site settings" ON public.site_settings
     FOR ALL USING (public.is_admin());
 
 -- Videos (Published videos viewable by all, admins manage all)
-CREATE POLICY "Public can view published videos" ON public.videos
-    FOR SELECT USING (is_published = TRUE OR public.is_admin());
+-- Videos (Server/Admin only via Next.js APIs; prevents direct PostgREST stream-ID leaks)
+DROP POLICY IF EXISTS "videos_read_published" ON public.videos;
+CREATE POLICY "videos_admin_select" ON public.videos
+    FOR SELECT TO authenticated USING ((SELECT private.is_admin()));
 
 CREATE POLICY "Admins manage all videos" ON public.videos
     FOR ALL USING (public.is_admin());
@@ -849,11 +869,47 @@ BEGIN
           AND (
               (plan_type = 'single_subject' AND subject_id = sub_id) OR
               (plan_type = 'monthly_all') OR
-              (plan_type = 'yearly_year' AND year_level = sub_year)
+              (plan_type = 'yearly_year' AND year_level = sub_year AND sub_faculty = user_faculty)
           )
     ) INTO is_active;
 
     RETURN is_active;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.is_verified_lotus_student(target_dept text DEFAULT NULL)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+    v_faculty TEXT;
+    v_verif TEXT;
+    v_dept TEXT;
+BEGIN
+    IF private.is_admin() THEN
+        RETURN TRUE;
+    END IF;
+
+    IF auth.uid() IS NULL THEN
+        RETURN FALSE;
+    END IF;
+
+    SELECT COALESCE(faculty_type, 'medicine'), COALESCE(verification_status, 'unverified'), department_id
+    INTO v_faculty, v_verif, v_dept
+    FROM public.profiles
+    WHERE id = auth.uid();
+
+    IF v_faculty IS DISTINCT FROM 'applied_health_lotus' OR v_verif IS DISTINCT FROM 'verified' THEN
+        RETURN FALSE;
+    END IF;
+
+    IF target_dept IS NOT NULL AND target_dept <> 'shared' AND v_dept IS DISTINCT FROM target_dept THEN
+        RETURN FALSE;
+    END IF;
+
+    RETURN TRUE;
 END;
 $function$;
 

@@ -358,7 +358,11 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         if (sub.planType === 'monthly_all') return true;
 
         // 2. Academic year pass (1..5 or 6 for Internship/EMLE 5+2)
-        if (sub.planType === 'yearly_year' && subObj && doesYearPassCoverSubject(sub.yearLevel, subjectId, subObj.yearLevel)) {
+        if (
+          sub.planType === 'yearly_year' &&
+          subObj &&
+          doesYearPassCoverSubject(sub.yearLevel, subjectId, subObj.yearLevel, user.facultyType)
+        ) {
           return true;
         }
 
@@ -392,7 +396,12 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       const matched = userSubscriptions.find((sub) => {
         if (sub.status !== 'active' || sub.endDate < now) return false;
         if (sub.planType === 'monthly_all') return true;
-        if (sub.planType === 'yearly_year' && subObj && doesYearPassCoverSubject(sub.yearLevel, subjectId, subObj.yearLevel)) return true;
+        if (
+          sub.planType === 'yearly_year' &&
+          subObj &&
+          doesYearPassCoverSubject(sub.yearLevel, subjectId, subObj.yearLevel, user?.facultyType)
+        )
+          return true;
         if (sub.planType === 'single_subject' && sub.subjectId === subjectId) return true;
         return false;
       });

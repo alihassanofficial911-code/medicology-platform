@@ -38,7 +38,11 @@ import {
   doesYearPassCoverSubject,
   getSubjectById as getCatalogSubjectById,
 } from '@/lib/sample-data';
-import { isLotusDepartmentId, LOTUS_UNIVERSITY_NAME_AR } from '@/lib/data/lotusAppliedHealth';
+import {
+  isLotusDepartmentId,
+  isLotusSubjectId,
+  LOTUS_UNIVERSITY_NAME_AR,
+} from '@/lib/data/lotusAppliedHealth';
 import { hashPassword, validateAdminPasswordComplexity } from '@/lib/server/auth';
 import {
   isValidPlanType,
@@ -603,6 +607,12 @@ export const db = {
         ...state.users[idx],
         ...updates,
       };
+      if (updates.verificationRejectionReason === null) {
+        delete state.users[idx].verificationRejectionReason;
+      }
+      if (updates.verifiedAt === null) {
+        delete state.users[idx].verifiedAt;
+      }
       saveDatabase(state);
 
       const { passwordHash, ...profile } = state.users[idx];
@@ -1125,6 +1135,7 @@ export const db = {
       offset?: number;
       includeAnswers?: boolean;
       isAdmin?: boolean;
+      excludeLotus?: boolean;
     }): Promise<{ questions: Question[]; total: number }> {
       // 1. Direct Supabase Query when configured
       if (isSupabaseServerConfigured && supabaseAdmin) {
@@ -1151,6 +1162,9 @@ export const db = {
           }
           if (filters.difficulty && (filters.difficulty as string) !== 'all') {
             query = query.eq('difficulty', filters.difficulty);
+          }
+          if (filters.excludeLotus) {
+            query = query.not('subject_id', 'like', 'lum-%');
           }
           if (filters.search && filters.search.trim()) {
             query = query.ilike('text', `%${filters.search.trim()}%`);
@@ -1291,6 +1305,9 @@ export const db = {
       }
       if (filters.chapterId && filters.chapterId !== 'all') {
         list = list.filter((q) => q.chapterId === filters.chapterId);
+      }
+      if (filters.excludeLotus) {
+        list = list.filter((q) => !isLotusSubjectId(q.subjectId));
       }
       if (filters.difficulty) {
         list = list.filter((q) => (q.calibratedDifficulty || q.difficulty) === filters.difficulty);
@@ -1520,6 +1537,20 @@ export const db = {
           allowed: false,
           errorCode: 'ACCOUNT_SUSPENDED',
           message: `حسابك موقوف مؤقتاً: ${user.suspensionReason || 'مخالفة معايير الأمان'}. يرجى مراجعة إدارة المنصة.`,
+        };
+      }
+
+      // 1.5 Strict Lotus Verification Gate (cannot bypass via free-trial fallback)
+      const isAdminUser = user?.role === 'admin';
+      const isVerifiedLotusUser =
+        user?.facultyType === 'applied_health_lotus' && user.verificationStatus === 'verified';
+      const isUnverifiedLotusUser =
+        user?.facultyType === 'applied_health_lotus' && user.verificationStatus !== 'verified';
+      if (!isAdminUser && (isUnverifiedLotusUser || (isLotusSubjectId(q.subjectId) && !isVerifiedLotusUser))) {
+        return {
+          allowed: false,
+          errorCode: 'LOTUS_VERIFICATION_REQUIRED',
+          message: 'يتطلب حل أسئلة جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
         };
       }
 
@@ -2300,9 +2331,11 @@ export const db = {
       const targetSubject =
         subjectId && subjectId !== 'all' ? getCatalogSubjectById(subjectId) : undefined;
 
+      let targetFaculty: FacultyType | undefined = undefined;
       if (userId) {
         const profile = await db.profiles.findById(userId);
         if (profile?.role === 'admin') return true;
+        targetFaculty = profile?.facultyType || 'medicine';
 
         // Enforce mandatory ID verification for Lotus Applied Health students & subjects
         if (
@@ -2330,7 +2363,7 @@ export const db = {
 
       for (const sub of active) {
         if (sub.planType === 'monthly_all' || (sub.planType as any) === 'pro' || (sub.planType as any) === 'ultimate') return true;
-        if (sub.planType === 'yearly_year' && doesYearPassCoverSubject(sub.yearLevel, subjectId || '', yearLevel)) return true;
+        if (sub.planType === 'yearly_year' && doesYearPassCoverSubject(sub.yearLevel, subjectId || '', yearLevel, targetFaculty)) return true;
         if (sub.planType === 'single_subject' && sub.subjectId === subjectId) return true;
       }
       return false;

@@ -13,6 +13,7 @@ import {
   storeStudentIdCard,
   sanitizeStudentIdRelPath,
   deleteStoredStudentIdCard,
+  STUDENT_ID_MAX_BYTES,
 } from '@/lib/server/student-id';
 import { FacultyType, VerificationStatus } from '@/lib/types';
 
@@ -73,6 +74,21 @@ export async function POST(request: NextRequest) {
       facultyTypeRaw === 'applied_health_lotus' ? 'applied_health_lotus' : 'medicine';
     const cleanPhone = phone.trim();
     const cleanStudyGoal = studyGoal.trim();
+    const isVerifiedLotusLocked =
+      auth.user.facultyType === 'applied_health_lotus' &&
+      auth.user.verificationStatus === 'verified' &&
+      auth.user.role !== 'admin';
+
+    if (isVerifiedLotusLocked && facultyType !== 'applied_health_lotus') {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'VERIFIED_IDENTITY_LOCKED',
+          error: 'بيانات الكارنيه والكلية الموثقة مقفلة بعد الاعتماد ولا يمكن تغيير الكلية يدوياً',
+        },
+        { status: 403 }
+      );
+    }
 
     let cleanUniversity = university.trim();
     let validYearLevel = normalizeYearLevel(yearLevel) || 1;
@@ -114,8 +130,36 @@ export async function POST(request: NextRequest) {
       }
       validYearLevel = normalizeLotusYearLevel(parsedLotusYear) as any;
 
-      const trimmedIdNum = studentIdNumberRaw.trim() || auth.user.studentIdNumber || '';
-      if (!trimmedIdNum) {
+      if (isVerifiedLotusLocked && departmentIdRaw && departmentIdRaw !== auth.user.departmentId) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'VERIFIED_IDENTITY_LOCKED',
+            error: 'تم توثيق القسم بالكارنيه الجامعي ولا يمكن تغييره بعد الاعتماد',
+          },
+          { status: 403 }
+        );
+      }
+      const trimmedIdNum = studentIdNumberRaw
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .trim();
+      if (
+        isVerifiedLotusLocked &&
+        trimmedIdNum &&
+        auth.user.studentIdNumber &&
+        trimmedIdNum !== auth.user.studentIdNumber
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'VERIFIED_IDENTITY_LOCKED',
+            error: 'تم توثيق الرقم الجامعي بالكارنيه ولا يمكن تعديله بعد الاعتماد',
+          },
+          { status: 403 }
+        );
+      }
+      const effectiveIdNum = trimmedIdNum || auth.user.studentIdNumber || '';
+      if (!effectiveIdNum) {
         return NextResponse.json(
           {
             success: false,
@@ -125,13 +169,23 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      cleanStudentIdNumber = trimmedIdNum.slice(0, 64);
+      cleanStudentIdNumber = effectiveIdNum.slice(0, 64);
 
       if (idCardFile) {
         if (auth.user.verificationStatus === 'verified' && auth.user.role !== 'admin') {
           return NextResponse.json(
             { error: 'تم توثيق الكارنيه بالفعل ولا يمكن تغييره', code: 'ALREADY_VERIFIED' },
             { status: 403 }
+          );
+        }
+        if (idCardFile.size > STUDENT_ID_MAX_BYTES) {
+          return NextResponse.json(
+            {
+              success: false,
+              code: 'ID_CARD_TOO_LARGE',
+              error: 'الحد الأقصى لحجم صورة الكارنيه هو 5 ميجابايت',
+            },
+            { status: 413 }
           );
         }
         const buf = Buffer.from(await idCardFile.arrayBuffer());
@@ -251,7 +305,15 @@ export async function POST(request: NextRequest) {
     });
 
     const updatedUser = {
-      ...auth.user,
+      id: auth.user.id,
+      name: auth.user.name,
+      email: auth.user.email,
+      role: auth.user.role,
+      isAdmin: auth.user.role === 'admin',
+      avatar: auth.user.avatar,
+      streak: auth.user.streak,
+      createdAt: auth.user.createdAt,
+      lastLoginDate: auth.user.lastLoginDate,
       facultyType,
       departmentId: cleanDepartmentId,
       university: cleanUniversity,
@@ -267,6 +329,7 @@ export async function POST(request: NextRequest) {
       verificationRejectionReason: clearRejectionReason
         ? undefined
         : auth.user.verificationRejectionReason,
+      verifiedAt: auth.user.verifiedAt,
       onboardingCompleted: true,
     };
 

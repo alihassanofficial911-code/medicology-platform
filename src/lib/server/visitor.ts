@@ -2,14 +2,28 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 
 const VISITOR_COOKIE_NAME = 'med_visitor_sig';
-const VISITOR_SECRET = process.env.JWT_SECRET || 'med-bank-visitor-secret-2026';
+const globalForVisitor = globalThis as unknown as { __devVisitorSecret?: string };
+
+function getVisitorSecret(): string {
+  const envSecret = process.env.JWT_SECRET?.trim();
+  if (envSecret && envSecret.length >= 16) return envSecret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'CRITICAL SECURITY ERROR: JWT_SECRET environment variable must be configured in production.'
+    );
+  }
+  if (!globalForVisitor.__devVisitorSecret) {
+    globalForVisitor.__devVisitorSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return globalForVisitor.__devVisitorSecret;
+}
 
 // Track new visitor sessions per IP to prevent clearing cookies to reset trials
 // Limit: max 10 fresh visitor sessions per IP per 24 hours
 const ipVisitorCreationTracker = new Map<string, { count: number; date: string }>();
 
 function signVisitorId(id: string): string {
-  const hmac = crypto.createHmac('sha256', VISITOR_SECRET).update(id).digest('base64url');
+  const hmac = crypto.createHmac('sha256', getVisitorSecret()).update(id).digest('base64url');
   return `${id}.${hmac}`;
 }
 
@@ -18,7 +32,7 @@ function verifyVisitorId(cookieValue: string): string | null {
     const parts = cookieValue.split('.');
     if (parts.length !== 2) return null;
     const [id, hmac] = parts;
-    const expected = crypto.createHmac('sha256', VISITOR_SECRET).update(id).digest('base64url');
+    const expected = crypto.createHmac('sha256', getVisitorSecret()).update(id).digest('base64url');
     if (crypto.timingSafeEqual(Buffer.from(hmac), Buffer.from(expected))) {
       return id;
     }

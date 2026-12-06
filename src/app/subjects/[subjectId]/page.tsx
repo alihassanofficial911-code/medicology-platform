@@ -517,7 +517,7 @@ export default function SubjectDetailPage() {
                     <span>{isAr ? 'معاينة' : 'Preview'}</span>
                   </button>
                   <a
-                    href={file.url}
+                    href={sanitizeSafeUrl(file.url) || '#'}
                     download
                     className="py-1.5 px-3 rounded-lg text-xs font-bold bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 hover:bg-primary-100 transition-colors flex items-center gap-1"
                     title={isAr ? 'تحميل مباشر' : 'Direct Download'}
@@ -936,7 +936,7 @@ export default function SubjectDetailPage() {
                 {isAr ? 'إغلاق' : 'Close'}
               </button>
               <a
-                href={previewFile.url}
+                href={sanitizeSafeUrl(previewFile.url) || '#'}
                 download
                 className="btn-primary text-xs py-2 px-5 font-bold flex items-center gap-2 shadow-md"
               >

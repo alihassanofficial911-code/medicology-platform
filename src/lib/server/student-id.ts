@@ -36,13 +36,23 @@ export interface InvalidStudentIdImage {
   error: string;
 }
 
+const globalForStudentId = globalThis as unknown as { __devStudentIdSecret?: string };
+
 function getSigningSecret(): string {
   const secret =
-    process.env.AUTH_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.JWT_SECRET;
+    process.env.AUTH_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.JWT_SECRET?.trim();
   if (secret && secret.length >= 16) return secret;
-  return 'medicology-dev-student-id-signing-key-2026';
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'CRITICAL SECURITY ERROR: Signing secret environment variable must be configured in production.'
+    );
+  }
+  if (!globalForStudentId.__devStudentIdSecret) {
+    globalForStudentId.__devStudentIdSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return globalForStudentId.__devStudentIdSecret;
 }
 
 function detectImageTypeFromMagicBytes(

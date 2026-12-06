@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
-import { getSubjectById } from '@/lib/sample-data';
+import { getSubjectById, isLotusSubjectId } from '@/lib/sample-data';
 import { Difficulty, Question } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -26,18 +26,21 @@ export async function GET(request: NextRequest) {
     const auth = await authenticateRequest(request);
     const user = auth?.user;
     const isAdmin = user?.role === 'admin';
+    const isVerifiedLotus =
+      Boolean(user?.facultyType === 'applied_health_lotus' && user.verificationStatus === 'verified');
+    const isUnverifiedLotus =
+      Boolean(user?.facultyType === 'applied_health_lotus' && user.verificationStatus !== 'verified');
+
+    const requestedSubjectTokens = subjectId
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const isLotusSubject =
+      requestedSubjectTokens.some((token) => isLotusSubjectId(token)) ||
+      (chapterId !== 'all' && chapterId.startsWith('lum-'));
 
     // Strict verification gate for Lotus Applied Health track & subjects
-    const isLotusSubject = subjectId.startsWith('lum-');
-    if (
-      !isAdmin &&
-      ((user?.facultyType === 'applied_health_lotus' &&
-        user.verificationStatus !== 'verified') ||
-        (isLotusSubject &&
-          (!user ||
-            user.facultyType !== 'applied_health_lotus' ||
-            user.verificationStatus !== 'verified')))
-    ) {
+    if (!isAdmin && (isUnverifiedLotus || (isLotusSubject && !isVerifiedLotus))) {
       return NextResponse.json(
         {
           success: false,
@@ -82,6 +85,19 @@ export async function GET(request: NextRequest) {
       for (const qId of idArray) {
         const q = await db.questions.findById(qId, false);
         if (!q) continue;
+
+        if (isLotusSubjectId(q.subjectId) && !isAdmin && !isVerifiedLotus) {
+          return NextResponse.json(
+            {
+              success: false,
+              code: 'LOTUS_VERIFICATION_REQUIRED',
+              error: 'يتطلب الوصول لمحتوى جامعة اللوتس اعتماد الكارنيه الجامعي أولاً',
+              questions: [],
+              total: 0,
+            },
+            { status: 403 }
+          );
+        }
 
         const entitled = await hasSubjectAccess(q.subjectId);
         if (!entitled) {
@@ -177,6 +193,7 @@ export async function GET(request: NextRequest) {
         offset: 0,
         includeAnswers: false, // Strict content protection
         isAdmin,
+        excludeLotus: !isAdmin && !isVerifiedLotus,
       });
       questions = res.questions;
       total = res.total;

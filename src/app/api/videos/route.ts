@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { PublicVideoInfo, Video } from '@/lib/types';
+import { isLotusSubjectId } from '@/lib/sample-data';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -32,6 +33,9 @@ export async function GET(request: NextRequest) {
     });
     const videos = rawVideos.filter((v) => isAdmin || v.isPublished || v.isPlaceholder);
 
+    const isVerifiedLotus =
+      auth?.user?.facultyType === 'applied_health_lotus' &&
+      auth.user.verificationStatus === 'verified';
     const isUnverifiedLotus =
       auth?.user?.facultyType === 'applied_health_lotus' &&
       auth.user.verificationStatus !== 'verified';
@@ -48,11 +52,18 @@ export async function GET(request: NextRequest) {
         } else if (sub.planType === 'single_subject' && sub.subjectId) {
           userSubscribedSubjectIds.add(sub.subjectId);
         } else if (sub.planType === 'yearly_year' && sub.yearLevel) {
-          // If yearly plan matches student's year (or Internship/EMLE 6), unlock covered subjects
+          // If yearly plan matches student's year and track, unlock covered subjects
           const { doesYearPassCoverSubject } = await import('@/lib/data/subjects');
           const allSubjects = await db.subjects.getAll();
           allSubjects
-            .filter((s) => doesYearPassCoverSubject(sub.yearLevel, s.id, s.yearLevel))
+            .filter((s) =>
+              doesYearPassCoverSubject(
+                sub.yearLevel,
+                s.id,
+                s.yearLevel,
+                auth?.user?.facultyType || 'medicine'
+              )
+            )
             .forEach((s) => userSubscribedSubjectIds.add(s.id));
         }
       }
@@ -71,9 +82,14 @@ export async function GET(request: NextRequest) {
     }
 
     // Sanitize output: Non-subscribers MUST NOT receive providerVideoId on locked videos
-    const sanitizedList: PublicVideoInfo[] = videos.map((v) => {
-      const isSubscribedToThis = hasAllAccess || userSubscribedSubjectIds.has(v.subjectId);
-      const isAccessible = v.isFreePreview || isSubscribedToThis;
+    const sanitizedList: PublicVideoInfo[] = videos
+      .filter((v) => !isLotusSubjectId(v.subjectId) || isAdmin || isVerifiedLotus)
+      .map((v) => {
+        const isLotus = isLotusSubjectId(v.subjectId);
+        const lotusBlocked = isLotus && !isAdmin && !isVerifiedLotus;
+        const isSubscribedToThis =
+          !lotusBlocked && (hasAllAccess || userSubscribedSubjectIds.has(v.subjectId));
+        const isAccessible = !lotusBlocked && (v.isFreePreview || isSubscribedToThis);
 
       const progress = userProgressMap.get(v.id);
 

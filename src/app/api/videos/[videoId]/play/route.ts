@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { authenticateRequest } from '@/lib/server/auth';
 import { checkRateLimit } from '@/lib/server/rate-limit';
+import { isLotusSubjectId } from '@/lib/sample-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,6 +85,20 @@ export async function GET(
       );
     }
 
+    // Strict Lotus Verification Gate (applies to all Lotus lectures, even previews/placeholders)
+    const isVerifiedLotus =
+      user?.facultyType === 'applied_health_lotus' && user.verificationStatus === 'verified';
+    if (isLotusSubjectId(video.subjectId) && !isAdmin && !isVerifiedLotus) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'LOTUS_VERIFICATION_REQUIRED',
+          message: 'يتطلب تشغيل محاضرات جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
+        },
+        { status: 403 }
+      );
+    }
+
     // 4. If video is NOT free preview -> Authentication & subscription are mandatory
     if (!video.isFreePreview) {
       if (!auth || !user) {
@@ -126,7 +141,15 @@ export async function GET(
           if (sub.planType === 'yearly_year' && sub.yearLevel) {
             const { doesYearPassCoverSubject } = await import('@/lib/data/subjects');
             const subject = await db.subjects.findById(video.subjectId);
-            if (subject && doesYearPassCoverSubject(sub.yearLevel, subject.id, subject.yearLevel)) {
+            if (
+              subject &&
+              doesYearPassCoverSubject(
+                sub.yearLevel,
+                subject.id,
+                subject.yearLevel,
+                user.facultyType || 'medicine'
+              )
+            ) {
               hasAccess = true;
               break;
             }
@@ -214,7 +237,15 @@ export async function GET(
       if (sub.planType === 'yearly_year' && sub.yearLevel) {
         const { doesYearPassCoverSubject } = await import('@/lib/data/subjects');
         const subject = await db.subjects.findById(video.subjectId);
-        if (subject && doesYearPassCoverSubject(sub.yearLevel, subject.id, subject.yearLevel)) {
+        if (
+          subject &&
+          doesYearPassCoverSubject(
+            sub.yearLevel,
+            subject.id,
+            subject.yearLevel,
+            user.facultyType || 'medicine'
+          )
+        ) {
           hasValidSub = true;
           break;
         }

@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
   });
 }
 
-export async function POST(request: NextRequest) {
+async function handleDecision(request: NextRequest) {
   const adminAuth = await requireAdminRequest(request);
   if (!adminAuth) {
     return NextResponse.json(
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
   const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
   const action = body.action === 'approve' ? 'approve' : body.action === 'reject' ? 'reject' : null;
   const rejectionReason =
-    typeof body.rejectionReason === 'string' ? body.rejectionReason.trim() : '';
+    typeof body.rejectionReason === 'string' ? body.rejectionReason.trim().slice(0, 500) : '';
 
   if (!userId || !action) {
     return NextResponse.json(
@@ -93,6 +93,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { error: 'حساب الطالب غير موجود', code: 'USER_NOT_FOUND' },
       { status: 404 }
+    );
+  }
+
+  if (targetUser.role === 'admin' || targetUser.facultyType !== 'applied_health_lotus') {
+    return NextResponse.json(
+      {
+        error: 'هذا الإجراء مخصص لحسابات طلاب كلية العلوم الصحية التطبيقية بجامعة اللوتس فقط',
+        code: 'INVALID_TARGET_USER',
+      },
+      { status: 400 }
     );
   }
 
@@ -111,7 +121,7 @@ export async function POST(request: NextRequest) {
     action === 'approve'
       ? {
           verificationStatus: 'verified' as const,
-          verificationRejectionReason: undefined,
+          verificationRejectionReason: null as unknown as undefined,
           verifiedAt: nowIso,
           verifiedBy: adminAuth.user.id,
           onboardingCompleted: true,
@@ -119,11 +129,30 @@ export async function POST(request: NextRequest) {
       : {
           verificationStatus: 'rejected' as const,
           verificationRejectionReason: rejectionReason,
-          verifiedAt: undefined,
+          verifiedAt: null as unknown as undefined,
           verifiedBy: adminAuth.user.id,
         };
 
   const updated = await db.profiles.update(userId, updates);
+  const safeUser = updated
+    ? {
+        id: updated.id,
+        name: updated.name,
+        email: updated.email,
+        facultyType: updated.facultyType || 'applied_health_lotus',
+        departmentId: updated.departmentId || null,
+        yearLevel: updated.yearLevel,
+        university: updated.university,
+        studentIdNumber: updated.studentIdNumber || null,
+        studentIdCardPath: updated.studentIdCardPath || null,
+        verificationStatus:
+          updated.verificationStatus || (action === 'approve' ? 'verified' : 'rejected'),
+        verificationRejectionReason: updated.verificationRejectionReason || null,
+        verifiedAt: updated.verifiedAt || null,
+        verifiedBy: updated.verifiedBy || null,
+        onboardingCompleted: Boolean(updated.onboardingCompleted),
+      }
+    : null;
 
   return NextResponse.json({
     success: true,
@@ -132,6 +161,14 @@ export async function POST(request: NextRequest) {
       action === 'approve'
         ? 'تم اعتماد الكارنيه وتفعيل حساب الطالب بنجاح ✅'
         : 'تم رفض الكارنيه مع إرسال السبب للطالب ❌',
-    user: updated,
+    user: safeUser,
   });
+}
+
+export async function POST(request: NextRequest) {
+  return handleDecision(request);
+}
+
+export async function PATCH(request: NextRequest) {
+  return handleDecision(request);
 }

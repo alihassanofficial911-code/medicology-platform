@@ -60,10 +60,15 @@ import { GET as getVideoDetail } from '../src/app/api/videos/[videoId]/route';
 import { sanitizeSafeUrl } from '../src/lib/utils';
 import { POST as postManualPayment } from '../src/app/api/payments/manual/route';
 import { POST as postAuthRegister } from '../src/app/api/auth/register/route';
-import { POST as postStudentIdUpload } from '../src/app/api/student-id/upload/route';
+import { POST as postStudentIdUpload, GET as getStudentIdUpload } from '../src/app/api/student-id/upload/route';
+import { GET as getStudentIdFile } from '../src/app/api/student-id/file/route';
+import { POST as postAuthOnboarding } from '../src/app/api/auth/onboarding/route';
+import { POST as postCheckAnswer } from '../src/app/api/quiz/check-answer/route';
+import { GET as getVideoPlay } from '../src/app/api/videos/[videoId]/play/route';
 import {
   GET as getAdminLotusVerifications,
   POST as postAdminLotusVerifications,
+  PATCH as patchAdminLotusVerifications,
 } from '../src/app/api/admin/lotus-verifications/route';
 import { GET as getSubjectsCatalog } from '../src/app/api/subjects/route';
 import {
@@ -1497,6 +1502,280 @@ async function runTests() {
       nonZeroDefaultLotus.length === 0,
     'All 54 Lotus Applied Health courses have strictly 0 fake questions by default'
   );
+
+  // 22f. IDOR, Upload Size/Department Hardening, PATCH RBAC & Verified Identity Lock
+  const otherStudentId = `u_lotus_other_${uniqueSuffix}`;
+  await db.profiles.create({
+    id: otherStudentId,
+    name: 'Other Lotus Student',
+    email: `${otherStudentId}@example.com`,
+    role: 'student',
+    facultyType: 'applied_health_lotus',
+    departmentId: 'radiology_tech',
+    yearLevel: 2,
+    verificationStatus: 'pending',
+  });
+  const otherStudentToken = createToken({
+    userId: otherStudentId,
+    email: `${otherStudentId}@example.com`,
+    role: 'student',
+    deviceId: 'dev_lotus_other_1',
+  });
+
+  // Student B cannot fetch Student A's ID card metadata/signed URL via ?userId=
+  const idorMetaRes = await getStudentIdUpload(
+    new NextRequest(`http://localhost:3000/api/student-id/upload?userId=${encodeURIComponent(fakeStudentId)}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${otherStudentToken}` },
+    })
+  );
+  assert(
+    idorMetaRes.status === 403,
+    'GET /api/student-id/upload blocks IDOR read of another student ID card (403)'
+  );
+
+  // Student B cannot fetch Student A's signed local file URL, nor can unauthenticated/traversal callers
+  const signedFilePath = String(validUploadBody.signedUrl || '');
+  const idorFileRes = await getStudentIdFile(
+    new NextRequest(`http://localhost:3000${signedFilePath}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${otherStudentToken}` },
+    })
+  );
+  const unauthFileRes = await getStudentIdFile(
+    new NextRequest(`http://localhost:3000${signedFilePath}`, { method: 'GET' })
+  );
+  const traversalFileRes = await getStudentIdFile(
+    new NextRequest('http://localhost:3000/api/student-id/file?path=../../etc/passwd.png&exp=9999999999&sig=deadbeef', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+  );
+  const ownerFileRes = await getStudentIdFile(
+    new NextRequest(`http://localhost:3000${signedFilePath}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${fakeStudentToken}` },
+    })
+  );
+  assert(
+    idorFileRes.status === 403 &&
+      unauthFileRes.status === 401 &&
+      traversalFileRes.status === 403 &&
+      ownerFileRes.status === 200,
+    'GET /api/student-id/file blocks IDOR (403), unauthenticated (401), traversal (403), and serves owner (200)'
+  );
+
+  // Reject oversized >5MB upload and disabled Lotus department on /api/student-id/upload
+  const disabledDeptUploadFd = new FormData();
+  disabledDeptUploadFd.append('file', new Blob([validPngBytes], { type: 'image/png' }), 'lotus-id.png');
+  disabledDeptUploadFd.append('studentIdNumber', `LUM-DIS-${uniqueSuffix}`);
+  disabledDeptUploadFd.append('departmentId', 'lab_tech');
+  const disabledDeptUploadRes = await postStudentIdUpload(
+    new NextRequest('http://localhost:3000/api/student-id/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${otherStudentToken}` },
+      body: disabledDeptUploadFd,
+    })
+  );
+  const oversizeFd = new FormData();
+  oversizeFd.append('file', new Blob([Buffer.alloc(5 * 1024 * 1024 + 16)], { type: 'image/png' }), 'huge.png');
+  oversizeFd.append('studentIdNumber', `LUM-BIG-${uniqueSuffix}`);
+  const oversizeRes = await postStudentIdUpload(
+    new NextRequest('http://localhost:3000/api/student-id/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${otherStudentToken}` },
+      body: oversizeFd,
+    })
+  );
+  assert(
+    disabledDeptUploadRes.status === 400 && oversizeRes.status === 413,
+    'POST /api/student-id/upload rejects disabled department (400) and files >5MB (413)'
+  );
+
+  // PATCH /api/admin/lotus-verifications enforces RBAC & approves -> verified student identity locked
+  const nonAdminPatchRes = await patchAdminLotusVerifications(
+    new NextRequest('http://localhost:3000/api/admin/lotus-verifications', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${otherStudentToken}` },
+      body: JSON.stringify({ userId: otherStudentId, action: 'approve' }),
+    })
+  );
+  const adminPatchApproveRes = await patchAdminLotusVerifications(
+    new NextRequest('http://localhost:3000/api/admin/lotus-verifications', {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ userId: fakeStudentId, action: 'approve' }),
+    })
+  );
+  const adminPatchApproveBody = await adminPatchApproveRes.json();
+  assert(
+    nonAdminPatchRes.status === 403 &&
+      adminPatchApproveRes.status === 200 &&
+      adminPatchApproveBody.user?.verificationStatus === 'verified',
+    'PATCH /api/admin/lotus-verifications enforces admin RBAC (403) and verifies Lotus student (200)'
+  );
+
+  // Re-approving verified student cleared old rejectionReason and locks verified onboarding/upload fields
+  const lockUploadFd = new FormData();
+  lockUploadFd.append('file', new Blob([validPngBytes], { type: 'image/png' }), 'reupload.png');
+  lockUploadFd.append('studentIdNumber', '99999999');
+  const verifiedReuploadRes = await postStudentIdUpload(
+    new NextRequest('http://localhost:3000/api/student-id/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fakeStudentToken}` },
+      body: lockUploadFd,
+    })
+  );
+  const switchTrackRes = await postAuthOnboarding(
+    new NextRequest('http://localhost:3000/api/auth/onboarding', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${fakeStudentToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        facultyType: 'medicine',
+        university: 'طب قصر العيني - جامعة القاهرة',
+        yearLevel: 1,
+      }),
+    })
+  );
+  assert(
+    verifiedReuploadRes.status === 403 && switchTrackRes.status === 403 && !adminPatchApproveBody.user?.verificationRejectionReason,
+    'Verified Lotus identity is locked against re-upload/track switching (403) and clears prior rejection reason'
+  );
+
+  // 22g. Cross-Track & Unverified Lotus Bypass Prevention (Quiz ids/all/check/submit/videos/year-pass)
+  assert(
+    doesYearPassCoverSubject(1, 'lum-y1-anatomy', 1, 'medicine') === false &&
+      doesYearPassCoverSubject(1, 'anatomy', 1, 'applied_health_lotus') === false &&
+      doesYearPassCoverSubject(2, 'lum-rad-y2-rad-physics', 2, 'applied_health_lotus') === true,
+    'doesYearPassCoverSubject enforces strict track isolation between Medicine and Lotus passes'
+  );
+
+  const medStudentId = `u_med_iso_${uniqueSuffix}`;
+  await db.profiles.create({
+    id: medStudentId,
+    name: 'Medicine Isolation Student',
+    email: `${medStudentId}@example.com`,
+    role: 'student',
+    facultyType: 'medicine',
+    yearLevel: 2,
+    verificationStatus: 'unverified',
+  });
+  const medStudentToken = createToken({
+    userId: medStudentId,
+    email: `${medStudentId}@example.com`,
+    role: 'student',
+    deviceId: 'dev_med_iso_1',
+  });
+
+  let tempLotusQId: string | null = null;
+  let tempLotusVidId: string | null = null;
+  try {
+    const tempQ = await db.questions.create({
+      subjectId: 'lum-rad-y2-rad-physics',
+      chapterId: 'lum-rad-y2-rad-physics-xray-tube-physics',
+      type: 'mcq',
+      text: 'Temporary Lotus Security Audit Question?',
+      options: ['A', 'B', 'C', 'D'],
+      correctAnswer: 1,
+      explanation: 'Secret Lotus rationale',
+      difficulty: 'medium',
+      university: 'جامعة اللوتس بالمنيا — العلوم الصحية التطبيقية (LUM)',
+      year: 2026,
+    });
+    tempLotusQId = tempQ.id;
+
+    const tempVid = await db.videos.create({
+      subjectId: 'lum-rad-y2-rad-physics',
+      titleAr: 'اختبار أمان اللوتس',
+      titleEn: 'Lotus Security Audit Video',
+      provider: 'youtube',
+      providerVideoId: 'dQw4w9WgXcQ_aud',
+      durationSeconds: 120,
+      displayOrder: 1,
+      isFreePreview: true,
+      isPublished: true,
+    });
+    tempLotusVidId = tempVid.id;
+
+    // 1. ?ids= bypass attempt on Lotus question by unverified Lotus or Medicine student -> 403
+    const idsBypassPendingRes = await getQuizQuestions(
+      new NextRequest(`http://localhost:3000/api/quiz/questions?ids=${encodeURIComponent(tempLotusQId)}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${otherStudentToken}` },
+      })
+    );
+    const idsBypassMedRes = await getQuizQuestions(
+      new NextRequest(`http://localhost:3000/api/quiz/questions?ids=${encodeURIComponent(tempLotusQId)}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${medStudentToken}` },
+      })
+    );
+    // 2. ?subjectId=all must exclude Lotus questions for Medicine users
+    const allQuizMedRes = await getQuizQuestions(
+      new NextRequest('http://localhost:3000/api/quiz/questions?subjectId=all&count=20', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${medStudentToken}` },
+      })
+    );
+    const allQuizMedBody = await allQuizMedRes.json();
+    const leakedLotusInAll = (allQuizMedBody.questions || []).some((q: any) =>
+      String(q.subjectId || '').startsWith('lum-')
+    );
+    // 3. check-answer & submit-exam bypass attempts -> 403 LOTUS_VERIFICATION_REQUIRED
+    const checkAnswerBypassRes = await postCheckAnswer(
+      new NextRequest('http://localhost:3000/api/quiz/check-answer', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${medStudentToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ questionId: tempLotusQId, selectedAnswer: 1 }),
+      })
+    );
+    const submitExamBypassRes = await postSubmitExam(
+      new NextRequest('http://localhost:3000/api/quiz/submit-exam', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${otherStudentToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subjectId: 'all',
+          submissions: [{ questionId: tempLotusQId, selectedAnswer: 1 }],
+        }),
+      })
+    );
+    // 4. Lotus video detail & play (even freePreview=true) blocked for unverified/Medicine -> 403
+    const vidDetailBypassRes = await getVideoDetail(
+      new NextRequest(`http://localhost:3000/api/videos/${tempLotusVidId}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${medStudentToken}` },
+      }),
+      { params: { videoId: tempLotusVidId } }
+    );
+    const vidPlayBypassRes = await getVideoPlay(
+      new NextRequest(`http://localhost:3000/api/videos/${tempLotusVidId}/play`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${otherStudentToken}` },
+      }),
+      { params: { videoId: tempLotusVidId } }
+    );
+    // 5. Verified Lotus student can access & solve within free trial cleanly
+    const verifiedIdsRes = await getQuizQuestions(
+      new NextRequest(`http://localhost:3000/api/quiz/questions?ids=${encodeURIComponent(tempLotusQId)}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${fakeStudentToken}` },
+      })
+    );
+    assert(
+      idsBypassPendingRes.status === 403 &&
+        idsBypassMedRes.status === 403 &&
+        !leakedLotusInAll &&
+        checkAnswerBypassRes.status === 403 &&
+        submitExamBypassRes.status === 403 &&
+        vidDetailBypassRes.status === 403 &&
+        vidPlayBypassRes.status === 403 &&
+        verifiedIdsRes.status === 200,
+      'Quiz (?ids, ?subjectId=all, check-answer, submit-exam) & Video APIs strictly enforce Lotus verification'
+    );
+  } finally {
+    if (tempLotusQId) await db.questions.delete(tempLotusQId);
+    if (tempLotusVidId) await db.videos.delete(tempLotusVidId);
+  }
 
   // Clean up test private file if created locally
   if (validUploadBody.studentIdCardPath) {
