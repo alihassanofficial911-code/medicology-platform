@@ -22,6 +22,7 @@ import {
   UNIVERSITY_CURRICULA,
   resolveUniversityCurriculum,
   formatYearLevelLabel,
+  getSubjectShortLabel,
 } from '@/lib/sample-data';
 import { YearLevel } from '@/lib/types';
 
@@ -247,7 +248,7 @@ function RegisterForm() {
                             className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200"
                           >
                             <span>{sub.icon}</span>
-                            <span>{isAr ? sub.nameAr.split(' ')[0] === 'طب' ? sub.nameAr.split(' ').slice(0, 2).join(' ') : sub.nameAr.split(' ')[0] : sub.nameEn.split(' ')[0]}</span>
+                            <span>{getSubjectShortLabel(sub, language)}</span>
                           </span>
                         ))}
                         {yrSubjects.length > 4 && (

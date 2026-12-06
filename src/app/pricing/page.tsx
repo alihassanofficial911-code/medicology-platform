@@ -692,15 +692,21 @@ export default function PricingPage() {
                 <th className="py-4 px-4 sm:px-6 font-bold">{language === 'ar' ? 'الميزة / الخاصية' : 'Feature'}</th>
                 <th className="py-4 px-4 text-center font-bold text-slate-700 dark:text-slate-300">
                   {language === 'ar' ? 'كورس مادة واحدة' : 'Single Course'}
-                  <span className="block text-[11px] font-normal text-slate-500">59 ج.م</span>
+                  <span className="block text-[11px] font-normal text-slate-500">
+                    {language === 'ar' ? '59 ج.م' : '59 EGP'}
+                  </span>
                 </th>
                 <th className="py-4 px-4 text-center font-bold text-primary-600 dark:text-primary-400 bg-primary-50/50 dark:bg-primary-950/20">
                   {language === 'ar' ? 'الباقة الشهرية الشاملة' : 'Monthly All-Access'}
-                  <span className="block text-[11px] font-normal text-primary-500">149 ج.م / شهر</span>
+                  <span className="block text-[11px] font-normal text-primary-500">
+                    {language === 'ar' ? '149 ج.م / شهر' : '149 EGP / mo'}
+                  </span>
                 </th>
                 <th className="py-4 px-4 text-center font-bold text-teal-600 dark:text-teal-400">
                   {language === 'ar' ? 'باقة العام الدراسي' : 'Full Academic Year'}
-                  <span className="block text-[11px] font-normal text-teal-500">499 ج.م / سنة</span>
+                  <span className="block text-[11px] font-normal text-teal-500">
+                    {language === 'ar' ? '499 ج.م / سنة' : '499 EGP / yr'}
+                  </span>
                 </th>
               </tr>
             </thead>

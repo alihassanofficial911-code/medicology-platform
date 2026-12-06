@@ -90,6 +90,37 @@ export function doesYearPassCoverSubject(
   return false;
 }
 
+const SUBJECT_SHORT_LABELS: Record<string, { ar: string; en: string }> = {
+  anatomy: { ar: 'التشريح', en: 'Anatomy' },
+  physiology: { ar: 'الفسيولوجيا', en: 'Physiology' },
+  biochemistry: { ar: 'الكيمياء الحيوية', en: 'Biochemistry' },
+  histology: { ar: 'الهستولوجي', en: 'Histology' },
+  pathology: { ar: 'الباثولوجي', en: 'Pathology' },
+  pharmacology: { ar: 'الفارماكولوجي', en: 'Pharmacology' },
+  microbiology: { ar: 'الميكروبيولوجي', en: 'Microbiology' },
+  parasitology: { ar: 'الطفيليات', en: 'Parasitology' },
+  'community-medicine': { ar: 'طب المجتمع', en: 'Community' },
+  'forensic-toxicology': { ar: 'الشرعي والسموم', en: 'Forensics' },
+  ophthalmology: { ar: 'الرمد', en: 'Ophthalmology' },
+  ent: { ar: 'الأنف والأذن', en: 'ENT' },
+  pediatrics: { ar: 'الأطفال', en: 'Pediatrics' },
+  obgyn: { ar: 'النساء والتوليد', en: 'OB/GYN' },
+  'internal-medicine': { ar: 'الباطنة', en: 'Internal Med' },
+  'general-surgery': { ar: 'الجراحة', en: 'Surgery' },
+};
+
+/**
+ * Returns a concise, unambiguous badge label for a medical subject in AR or EN.
+ */
+export function getSubjectShortLabel(
+  subject: Pick<Subject, 'id' | 'nameAr' | 'nameEn'>,
+  language: 'ar' | 'en'
+): string {
+  const mapped = SUBJECT_SHORT_LABELS[subject.id];
+  if (mapped) return language === 'ar' ? mapped.ar : mapped.en;
+  return language === 'ar' ? subject.nameAr : subject.nameEn;
+}
+
 // ============================================
 // قائمة جميع المواد الطبية الـ 16
 // ============================================

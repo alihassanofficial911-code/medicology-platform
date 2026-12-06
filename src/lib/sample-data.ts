@@ -1,5 +1,5 @@
 import { Question, Subject } from './types';
-import { universities, years, subjects, doesYearPassCoverSubject } from './data/subjects';
+import { universities, years, subjects, doesYearPassCoverSubject, getSubjectShortLabel } from './data/subjects';
 import {
   UNIVERSITY_CURRICULA,
   EMLE_NATIONAL_CYCLES,
@@ -16,6 +16,7 @@ export {
   years,
   subjects,
   doesYearPassCoverSubject,
+  getSubjectShortLabel,
   UNIVERSITY_CURRICULA,
   EMLE_NATIONAL_CYCLES,
   formatYearLevelLabel,

@@ -19,6 +19,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import {
   UNIVERSITY_CURRICULA,
   resolveUniversityCurriculum,
+  getSubjectShortLabel,
   subjects as allSubjects,
 } from '@/lib/sample-data';
 import { YearLevel } from '@/lib/types';
@@ -283,7 +284,7 @@ function OnboardingContent() {
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200"
                           >
                             <span>{sub.icon}</span>
-                            <span>{isAr ? sub.nameAr.split(' ')[0] : sub.nameEn.split(' ')[0]}</span>
+                            <span>{getSubjectShortLabel(sub, language)}</span>
                           </span>
                         ))}
                       </div>
