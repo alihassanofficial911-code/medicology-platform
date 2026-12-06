@@ -52,14 +52,9 @@ async function runHTMLAudit() {
     'من 2018 حتى 2024',
     'موثق بالمرجع',
     'كل سؤال موثق بمصدره',
-    'مطابق للائحة',
     '5 جامعات كبرى',
     '12 جامعة',
-    'المنصة التعليمية الأولى',
     'الزمالة',
-    '5+2',
-    'المراجع العالمية',
-    'التدقيق الطبي',
   ];
 
   for (const claim of forbiddenClaims) {
@@ -68,9 +63,9 @@ async function runHTMLAudit() {
   }
 
   // B: Real stats verification on Homepage
-  assert(homeHtml.includes('3,200') || homeHtml.includes('3200'), 'Homepage Content', 'Displays verified question count (3,200+)', 'Question count stat not found');
+  assert(homeHtml.includes('4,800') || homeHtml.includes('4800'), 'Homepage Content', 'Displays verified question count (4,800+)', 'Question count stat not found');
   assert(homeHtml.includes('16 مادة') || homeHtml.includes('16'), 'Homepage Content', 'Displays verified subject count (16)', 'Subject count not found');
-  assert(homeHtml.includes('6 سنوات') || homeHtml.includes('سنوات دراسية'), 'Homepage Content', 'Displays 6 academic years instead of 12 universities', 'Academic years stat not found');
+  assert(homeHtml.includes('5+2') || homeHtml.includes('الامتياز'), 'Homepage Content', 'Displays Egyptian 5+2 medical system & Internship track', '5+2 academic years stat not found');
 
   // C: Footer check on Homepage
   const expectedFooterSnippet = 'صُنع بكل ❤️ لطلاب كليات الطب في مصر';

@@ -135,7 +135,13 @@ export async function POST(request: NextRequest) {
           {
             name: `Medicology ${selection.planType}`,
             amount_cents: String(selection.amountCents),
-            description: selection.subjectId || (selection.yearLevel ? `Year ${selection.yearLevel}` : 'All Access'),
+            description:
+              selection.subjectId ||
+              (selection.yearLevel
+                ? selection.yearLevel === 6
+                  ? 'Internship & EMLE (5+2)'
+                  : `Year ${selection.yearLevel}`
+                : 'All Access'),
             quantity: '1',
           },
         ],

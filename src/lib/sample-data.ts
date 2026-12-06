@@ -1,7 +1,30 @@
 import { Question, Subject } from './types';
-import { universities, years, subjects } from './data/subjects';
+import { universities, years, subjects, doesYearPassCoverSubject } from './data/subjects';
+import {
+  UNIVERSITY_CURRICULA,
+  EMLE_NATIONAL_CYCLES,
+  formatYearLevelLabel,
+  normalizeYearLevel,
+  resolveUniversityCurriculum,
+  getSubjectYearForUniversity,
+  getSubjectYearsForUniversity,
+  getSmartExamSuggestions,
+} from './data/universityCurricula';
 
-export { universities, years, subjects };
+export {
+  universities,
+  years,
+  subjects,
+  doesYearPassCoverSubject,
+  UNIVERSITY_CURRICULA,
+  EMLE_NATIONAL_CYCLES,
+  formatYearLevelLabel,
+  normalizeYearLevel,
+  resolveUniversityCurriculum,
+  getSubjectYearForUniversity,
+  getSubjectYearsForUniversity,
+  getSmartExamSuggestions,
+};
 
 /**
  * Proprietary question banks are stored exclusively in Supabase PostgreSQL.

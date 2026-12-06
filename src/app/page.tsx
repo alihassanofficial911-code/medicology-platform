@@ -20,10 +20,17 @@ import {
   Award,
   Lightbulb,
 } from 'lucide-react';
-import { subjects as defaultSubjects, years } from '@/lib/sample-data';
+import {
+  subjects as defaultSubjects,
+  years,
+  resolveUniversityCurriculum,
+  formatYearLevelLabel,
+  getSubjectYearForUniversity,
+} from '@/lib/sample-data';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useAuth } from '@/context/AuthContext';
 import TestimonialsSection from '@/components/home/TestimonialsSection';
 import AcademicTrustSection from '@/components/home/AcademicTrustSection';
 import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
@@ -38,10 +45,17 @@ export default function HomePage() {
   const { language, t } = useLanguage();
   const { subjects: contextSubjects } = useContent();
   const { plans, getSubjectPrice } = useSubscription();
+  const { user } = useAuth();
   const monthlyPlan = plans.find((p) => p.type === 'monthly_all');
   const yearlyPlan = plans.find((p) => p.type === 'yearly_year');
   const singleSubjectPrice = getSubjectPrice('anatomy') || 59;
   const [selectedYear, setSelectedYear] = useState<number>(1);
+
+  useEffect(() => {
+    if (user?.yearLevel && user.yearLevel >= 1 && user.yearLevel <= 6) {
+      setSelectedYear(user.yearLevel);
+    }
+  }, [user?.yearLevel]);
 
   // ── CountUp hook for animated stats ──
   const useCountUp = (target: number, duration = 900) => {
@@ -150,7 +164,14 @@ export default function HomePage() {
   };
 
   const subjectsList = contextSubjects && contextSubjects.length > 0 ? contextSubjects : defaultSubjects;
-  const currentYearSubjects = subjectsList.filter((s) => s.yearLevel === selectedYear);
+  const activeCurriculum = user?.university ? resolveUniversityCurriculum(user.university) : null;
+  const currentYearSubjectIds =
+    activeCurriculum?.years[(selectedYear as 1 | 2 | 3 | 4 | 5 | 6) || 1]?.subjects ||
+    years.find((y) => y.level === selectedYear)?.subjects ||
+    [];
+  const currentYearSubjects = currentYearSubjectIds
+    .map((id) => subjectsList.find((s) => s.id === id))
+    .filter((s): s is NonNullable<typeof s> => Boolean(s));
 
   return (
     <div className="min-h-screen">
@@ -480,15 +501,27 @@ export default function HomePage() {
           <div className="text-center max-w-2xl mx-auto mb-6 md:mb-8">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold mb-3">
               <GraduationCap className="w-3.5 h-3.5 text-teal-600" />
-              <span>{language === 'ar' ? 'المناهج والمقررات الطبية' : 'Curriculum & Medical Courses'}</span>
+              <span>
+                {activeCurriculum
+                  ? language === 'ar'
+                    ? activeCurriculum.badgeAr
+                    : activeCurriculum.badgeEn
+                  : language === 'ar'
+                    ? 'نظام 5+2 التكاملي المعتمد (5 سنوات + امتياز)'
+                    : 'Egyptian 5+2 Medical Curriculum'}
+              </span>
             </div>
             <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
-              {language === 'ar' ? 'اختر فرقتك الدراسية واستكشف موادك' : 'Select Your Academic Year & Explore Courses'}
+              {language === 'ar' ? 'اختر فرقتك الدراسية أو مسار الامتياز (5+2)' : 'Select Academic Year or EMLE Track (5+2)'}
             </h2>
             <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-2">
-              {language === 'ar'
-                ? 'اختر سنتك الدراسية للاطلاع على مقرراتها المعتمدة وبنوك الحالات السريرية'
-                : 'Select your year level to access verified courses and clinical vignette banks'}
+              {activeCurriculum
+                ? language === 'ar'
+                  ? activeCurriculum.years[(selectedYear as 1 | 2 | 3 | 4 | 5 | 6) || 1]?.modulesSummaryAr
+                  : activeCurriculum.years[(selectedYear as 1 | 2 | 3 | 4 | 5 | 6) || 1]?.modulesSummaryEn
+                : language === 'ar'
+                  ? 'اختر سنتك الدراسية (الفرقة 1 ← 5) أو مسار الامتياز وEMLE للاطلاع على المقررات المعتمدة'
+                  : 'Choose Year 1–5 or the 2-Year Internship & EMLE track to access high-yield clinical banks'}
             </p>
           </div>
 
@@ -506,7 +539,7 @@ export default function HomePage() {
                       : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
                   }`}
                 >
-                  {language === 'ar' ? year.nameAr : `Year ${year.level}`}
+                  {language === 'ar' ? year.nameAr : (year.shortNameEn || `Year ${year.level}`)}
                 </button>
               );
             })}
@@ -534,7 +567,17 @@ export default function HomePage() {
                       <SubjectIcon subjectId={subject.id} size="sm" className="tilt-icon md:hidden" />
                       <SubjectIcon subjectId={subject.id} size="md" className="tilt-icon hidden md:inline-flex" />
                       <span className="text-[9px] md:text-[11px] font-semibold px-1.5 md:px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/50 dark:border-teal-800/50">
-                        {language === 'ar' ? `الفرقة ${subject.yearLevel}` : `Year ${subject.yearLevel}`}
+                        {selectedYear === 6
+                          ? language === 'ar'
+                            ? 'امتياز / EMLE'
+                            : 'Intern / EMLE'
+                          : formatYearLevelLabel(
+                              activeCurriculum
+                                ? getSubjectYearForUniversity(subject.id, user?.university, subject.yearLevel)
+                                : subject.yearLevel,
+                              language,
+                              true
+                            )}
                       </span>
                     </div>
                     <h3 className="font-bold text-xs sm:text-sm md:text-base text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors line-clamp-1">

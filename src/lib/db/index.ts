@@ -28,7 +28,7 @@ import {
   PublicVideoInfo,
   VideoProvider,
 } from '@/lib/types';
-import { allQuestions, subjects } from '@/lib/sample-data';
+import { allQuestions, subjects, doesYearPassCoverSubject } from '@/lib/sample-data';
 import { hashPassword, validateAdminPasswordComplexity } from '@/lib/server/auth';
 import {
   isValidPlanType,
@@ -416,6 +416,7 @@ export const db = {
               suspensionReason: p.suspension_reason || undefined,
               phone: p.phone || undefined,
               studyGoal: p.study_goal || undefined,
+              targetExamDate: p.target_exam_date || undefined,
               onboardingCompleted: Boolean(p.onboarding_completed),
               dailyAnswerCount: 0,
               dailyAnswerDate: new Date().toISOString().split('T')[0],
@@ -458,6 +459,7 @@ export const db = {
               suspensionReason: p.suspension_reason || undefined,
               phone: p.phone || undefined,
               studyGoal: p.study_goal || undefined,
+              targetExamDate: p.target_exam_date || undefined,
               onboardingCompleted: Boolean(p.onboarding_completed),
               dailyAnswerCount: 0,
               dailyAnswerDate: new Date().toISOString().split('T')[0],
@@ -511,6 +513,20 @@ export const db = {
     },
 
     async update(id: string, updates: Partial<UserProfile>): Promise<UserProfile | null> {
+      if (isSupabaseServerConfigured && supabaseAdmin && isUuid(id) && updates.targetExamDate) {
+        try {
+          await supabaseAdmin
+            .from('profiles')
+            .update({
+              target_exam_date: updates.targetExamDate.slice(0, 10),
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', id);
+        } catch (err) {
+          console.warn('Supabase target_exam_date update warning:', err);
+        }
+      }
+
       const state = loadDatabase();
       const idx = state.users.findIndex((u) => u.id === id);
       if (idx === -1) return null;
@@ -1973,7 +1989,7 @@ export const db = {
 
       for (const sub of active) {
         if (sub.planType === 'monthly_all' || (sub.planType as any) === 'pro' || (sub.planType as any) === 'ultimate') return true;
-        if (sub.planType === 'yearly_year' && sub.yearLevel === yearLevel) return true;
+        if (sub.planType === 'yearly_year' && doesYearPassCoverSubject(sub.yearLevel, subjectId || '', yearLevel)) return true;
         if (sub.planType === 'single_subject' && sub.subjectId === subjectId) return true;
       }
       return false;

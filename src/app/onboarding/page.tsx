@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   GraduationCap,
@@ -12,52 +12,40 @@ import {
   ArrowRight,
   ArrowLeft,
   Stethoscope,
-  BookOpen,
-  Award,
+  Calendar,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
+import {
+  UNIVERSITY_CURRICULA,
+  resolveUniversityCurriculum,
+  subjects as allSubjects,
+} from '@/lib/sample-data';
+import { YearLevel } from '@/lib/types';
 
-const EGYPTIAN_UNIVERSITIES = [
-  { id: 'minia', nameAr: 'جامعة المنيا', nameEn: 'Minia University' },
-  { id: 'cairo', nameAr: 'جامعة القاهرة - قصر العيني', nameEn: 'Cairo University - Kasr Al-Ainy' },
-  { id: 'ain_shams', nameAr: 'جامعة عين شمس', nameEn: 'Ain Shams University' },
-  { id: 'alexandria', nameAr: 'جامعة الإسكندرية', nameEn: 'Alexandria University' },
-  { id: 'mansoura', nameAr: 'جامعة المنصورة', nameEn: 'Mansoura University' },
-  { id: 'assiut', nameAr: 'جامعة أسيوط', nameEn: 'Assiut University' },
-  { id: 'azhar', nameAr: 'جامعة الأزهر', nameEn: 'Al-Azhar University' },
-  { id: 'tanta', nameAr: 'جامعة طنطا', nameEn: 'Tanta University' },
-  { id: 'zagazig', nameAr: 'جامعة الزقازيق', nameEn: 'Zagazig University' },
-  { id: 'beni_suef', nameAr: 'جامعة بني سويف', nameEn: 'Beni Suef University' },
-  { id: 'fayoum', nameAr: 'جامعة الفيوم', nameEn: 'Fayoum University' },
-  { id: 'sohag', nameAr: 'جامعة سوهاج', nameEn: 'Sohag University' },
-  { id: 'private_national', nameAr: 'الجامعات الأهلية والخاصة', nameEn: 'National & Private Universities' },
-  { id: 'other', nameAr: 'أخرى', nameEn: 'Other Medical School' },
-];
-
-const ACADEMIC_YEARS = [
-  { level: 1, nameAr: 'الفرقة الأولى', nameEn: 'Year 1', descAr: 'علوم ما قبل الإكلينيكي 1', descEn: 'Pre-clinical I', icon: '🧬' },
-  { level: 2, nameAr: 'الفرقة الثانية', nameEn: 'Year 2', descAr: 'علوم ما قبل الإكلينيكي 2', descEn: 'Pre-clinical II', icon: '🔬' },
-  { level: 3, nameAr: 'الفرقة الثالثة', nameEn: 'Year 3', descAr: 'العلوم الطبية الأكاديمية والصحة العامة', descEn: 'Academic & Public Health', icon: '📚' },
-  { level: 4, nameAr: 'الفرقة الرابعة', nameEn: 'Year 4', descAr: 'المقررات الإكلينيكية التخصصية', descEn: 'Specialized Clinical', icon: '👁️' },
-  { level: 5, nameAr: 'الفرقة الخامسة', nameEn: 'Year 5', descAr: 'النساء والأطفال والعلوم الجراحية', descEn: 'Major Clinical Rotations', icon: '🩺' },
-  { level: 6, nameAr: 'الفرقة السادسة / الامتياز', nameEn: 'Year 6 / Internship', descAr: 'التدريب الإكلينيكي وسنة الامتياز', descEn: 'Clinical Internship', icon: '👨‍⚕️' },
-];
+const YEAR_ICONS: Record<YearLevel, string> = {
+  1: '🧬',
+  2: '🔬',
+  3: '📚',
+  4: '👶',
+  5: '🩺',
+  6: '👨‍⚕️',
+};
 
 const STUDY_GOALS = [
   {
     id: 'college_exams',
-    titleAr: 'التفوق في امتحانات الكلية',
-    titleEn: 'Top Medical School Exams',
-    descAr: 'تحصيل أعلى التقديرات والترتيب في امتحانات الكلية الدورية والفصلية',
-    descEn: 'Achieve high honors and top ranking in university exams',
+    titleAr: 'التفوق في امتحانات الكلية والموديولات',
+    titleEn: 'Top Faculty & Module Exams',
+    descAr: 'تحصيل أعلى التقديرات في امتحانات الموديولات والراوندات والفصلين الدراسيين',
+    descEn: 'Achieve high honors in modular, rotation, and semester exams',
     icon: '🏆',
   },
   {
     id: 'emle',
-    titleAr: 'الامتحان القومي الموحد EMLE',
-    titleEn: 'EMLE Licensing Exam',
-    descAr: 'اجتياز اختبار مزاولة مهنة الطب البشري في مصر بدرجة امتياز',
+    titleAr: 'الامتحان القومي الموحد EMLE (5+2)',
+    titleEn: 'EMLE National Licensing Exam',
+    descAr: 'اجتياز امتحان مزاولة مهنة الطب البشري بالمجلس الصحي المصري بدرجة امتياز',
     descEn: 'Pass the Egyptian Medical Licensing Examination with top percentile',
     icon: '🇪🇬',
   },
@@ -73,11 +61,12 @@ const STUDY_GOALS = [
 
 function OnboardingContent() {
   const router = useRouter();
-  const { user, updateProfile, isLoading } = useAuth();
+  const { user, updateProfile } = useAuth();
   const { language } = useLanguage();
+  const isAr = language === 'ar';
 
-  const [university, setUniversity] = useState(EGYPTIAN_UNIVERSITIES[0].nameAr);
-  const [yearLevel, setYearLevel] = useState<number>(1);
+  const [university, setUniversity] = useState(UNIVERSITY_CURRICULA[0].nameAr);
+  const [yearLevel, setYearLevel] = useState<YearLevel>(1);
   const [phone, setPhone] = useState('');
   const [studyGoal, setStudyGoal] = useState<string>('college_exams');
   const [submitting, setSubmitting] = useState(false);
@@ -85,9 +74,10 @@ function OnboardingContent() {
 
   useEffect(() => {
     if (user?.university && user.university !== 'كلية الطب البشري') {
-      setUniversity(user.university);
+      const matched = resolveUniversityCurriculum(user.university);
+      setUniversity(matched.id !== 'other' ? matched.nameAr : user.university);
     }
-    if (user?.yearLevel) {
+    if (user?.yearLevel && user.yearLevel >= 1 && user.yearLevel <= 6) {
       setYearLevel(user.yearLevel);
     }
     if (user?.phone) {
@@ -98,12 +88,20 @@ function OnboardingContent() {
     }
   }, [user]);
 
+  const selectedCurriculum = useMemo(() => resolveUniversityCurriculum(university), [university]);
+
+  const subjectLookup = useMemo(() => {
+    const map = new Map<string, (typeof allSubjects)[number]>();
+    allSubjects.forEach((s) => map.set(s.id, s));
+    return map;
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     if (!university) {
-      setError(language === 'ar' ? 'يرجى اختيار كليتك / جامعتك الطبية' : 'Please select your medical university');
+      setError(isAr ? 'يرجى اختيار كليتك / جامعتك الطبية' : 'Please select your medical university');
       return;
     }
 
@@ -123,7 +121,7 @@ function OnboardingContent() {
       const data = await res.json();
       if (!res.ok || !data.success) {
         setError(
-          language === 'ar'
+          isAr
             ? (data.error || 'فشل حفظ البيانات')
             : (data.errorEn || data.error || 'Failed to save profile')
         );
@@ -131,30 +129,27 @@ function OnboardingContent() {
         return;
       }
 
-      // Update AuthContext state
       updateProfile({
         university,
-        yearLevel: yearLevel as any,
+        yearLevel,
         phone: phone.trim() || undefined,
         studyGoal,
         onboardingCompleted: true,
       });
 
-      // Redirect student to subjects filtered to their selected academic year!
       const targetUrl = data.redirectTo || `/subjects?year=${yearLevel}`;
       router.push(targetUrl);
     } catch {
-      setError(language === 'ar' ? 'حدث خطأ غير متوقع أثناء حفظ البيانات' : 'An unexpected error occurred');
+      setError(isAr ? 'حدث خطأ غير متوقع أثناء حفظ البيانات' : 'An unexpected error occurred');
       setSubmitting(false);
     }
   };
 
-  const displayName = user?.name || (language === 'ar' ? 'دكتور' : 'Doctor');
+  const displayName = user?.name || (isAr ? 'دكتور' : 'Doctor');
   const displayEmail = user?.email || '';
 
   return (
     <div className="min-h-[calc(100vh-4rem)] py-10 px-4 sm:px-6 relative overflow-hidden">
-      {/* Background decoration */}
       <div className="absolute inset-0 -z-10 pointer-events-none">
         <div className="absolute top-10 right-1/4 w-80 h-80 bg-teal-200/30 dark:bg-teal-900/20 rounded-full blur-3xl" />
         <div className="absolute bottom-10 left-1/4 w-96 h-96 bg-primary-200/20 dark:bg-primary-900/10 rounded-full blur-3xl" />
@@ -168,22 +163,18 @@ function OnboardingContent() {
           </div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-xs font-semibold mb-3">
             <Sparkles className="w-3.5 h-3.5" />
-            {language === 'ar' ? 'الخطوة الأخيرة لبدء التدريب' : 'Final Step: Personalize Your Platform'}
+            {isAr ? 'تخصيص منهج كليتك بنظام 5+2' : 'Personalize Your 5+2 Medical Curriculum'}
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-            {language === 'ar'
-              ? `أهلاً بك يا د. ${displayName}! 🩺`
-              : `Welcome Dr. ${displayName}! 🩺`}
+            {isAr ? `أهلاً بك يا د. ${displayName}! 🩺` : `Welcome Dr. ${displayName}! 🩺`}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-lg mx-auto">
-            {language === 'ar'
-              ? 'خطوة واحدة بسيطة لتخصيص بنك الأسئلة والمواد الطبية وفقاً لجامعتك وسنتك الدراسية.'
-              : 'Complete your medical profile to tailor high-yield questions to your curriculum and academic year.'}
+            {isAr
+              ? 'اختر جامعتك أولاً ليتم ضبط ترتيب المواد والموديولات ومواعيد الامتحانات تلقائياً وفق لائحة كليتك.'
+              : 'Choose your medical faculty first to automatically align your courses, rotations, and exam countdown.'}
           </p>
           {displayEmail && (
-            <p className="text-xs font-mono text-teal-600 dark:text-teal-400 mt-1">
-              {displayEmail}
-            </p>
+            <p className="text-xs font-mono text-teal-600 dark:text-teal-400 mt-1">{displayEmail}</p>
           )}
         </div>
 
@@ -196,43 +187,105 @@ function OnboardingContent() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-7">
-            {/* 1. Academic Year Grid */}
+            {/* 1. University Selection (FIRST STEP) */}
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-teal-50/80 via-emerald-50/30 to-transparent dark:from-teal-950/40 dark:via-slate-900/40 border border-teal-200 dark:border-teal-800/70 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  <span>{isAr ? '1. الجامعة / كلية الطب البشري' : '1. Medical Faculty / University'}</span>
+                </label>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-600 text-white text-xs font-bold shadow-xs">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{isAr ? selectedCurriculum.badgeAr : selectedCurriculum.badgeEn}</span>
+                </span>
+              </div>
+
+              <div className="relative">
+                <select
+                  value={university}
+                  onChange={(e) => setUniversity(e.target.value)}
+                  className="w-full py-3.5 px-4 rounded-xl border border-teal-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-teal-500 transition-all cursor-pointer"
+                >
+                  {UNIVERSITY_CURRICULA.map((u) => (
+                    <option key={u.id} value={u.nameAr}>
+                      {isAr ? u.nameAr : u.nameEn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-teal-900 dark:text-teal-200 pt-1">
+                <span className="font-semibold">
+                  📋 {isAr ? selectedCurriculum.bylawNameAr : selectedCurriculum.bylawNameEn}
+                </span>
+                <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400">
+                  <Calendar className="w-3.5 h-3.5 text-teal-600" />
+                  <span>
+                    {isAr
+                      ? `${selectedCurriculum.schedule.semester1Final.windowAr} • ${selectedCurriculum.schedule.semester2Final.windowAr}`
+                      : `${selectedCurriculum.schedule.semester1Final.windowEn} • ${selectedCurriculum.schedule.semester2Final.windowEn}`}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {/* 2. Dynamic Academic Year Grid (5 Years + Internship/EMLE) */}
             <div>
               <label className="block text-sm font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
                 <GraduationCap className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                {language === 'ar' ? 'الفرقة / السنة الدراسية' : 'Academic Year'}
-                <span className="text-xs font-normal text-slate-400">
-                  ({language === 'ar' ? 'مطلوب لتحديد بنك الأسئلة' : 'Required'})
+                <span>
+                  {isAr
+                    ? `2. اختر سنتك الدراسية في ${selectedCurriculum.shortNameAr} (نظام 5+2)`
+                    : `2. Select Academic Year at ${selectedCurriculum.shortNameEn} (5+2)`}
                 </span>
               </label>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {ACADEMIC_YEARS.map((y) => {
-                  const isSelected = yearLevel === y.level;
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {([1, 2, 3, 4, 5, 6] as const).map((lvl) => {
+                  const isSelected = yearLevel === lvl;
+                  const yrCurr = selectedCurriculum.years[lvl];
+                  const yrSubjects = yrCurr.subjects
+                    .map((id) => subjectLookup.get(id))
+                    .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
                   return (
                     <button
-                      key={y.level}
+                      key={lvl}
                       type="button"
-                      onClick={() => setYearLevel(y.level)}
-                      className={`relative p-3.5 rounded-2xl border text-right transition-all flex flex-col justify-between ${
+                      onClick={() => setYearLevel(lvl)}
+                      className={`relative p-4 rounded-2xl border text-start transition-all flex flex-col justify-between ${
                         isSelected
                           ? 'border-teal-500 dark:border-teal-400 bg-teal-50/70 dark:bg-teal-950/40 ring-2 ring-teal-500/20 shadow-sm'
                           : 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60'
                       }`}
                     >
-                      <div className="flex items-center justify-between w-full mb-2">
-                        <span className="text-2xl">{y.icon}</span>
-                        {isSelected && (
-                          <CheckCircle2 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                        )}
+                      <div className="w-full mb-2.5">
+                        <div className="flex items-center justify-between w-full mb-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-2xl">{YEAR_ICONS[lvl]}</span>
+                            <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                              {isAr ? yrCurr.titleAr : yrCurr.titleEn}
+                            </span>
+                          </div>
+                          {isSelected && (
+                            <CheckCircle2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                          {isAr ? yrCurr.modulesSummaryAr : yrCurr.modulesSummaryEn}
+                        </p>
                       </div>
-                      <div>
-                        <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                          {language === 'ar' ? y.nameAr : y.nameEn}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
-                          {language === 'ar' ? y.descAr : y.descEn}
-                        </div>
+
+                      <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                        {yrSubjects.map((sub) => (
+                          <span
+                            key={sub.id}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200"
+                          >
+                            <span>{sub.icon}</span>
+                            <span>{isAr ? sub.nameAr.split(' ')[0] : sub.nameEn.split(' ')[0]}</span>
+                          </span>
+                        ))}
                       </div>
                     </button>
                   );
@@ -240,35 +293,11 @@ function OnboardingContent() {
               </div>
             </div>
 
-            {/* 2. University Selection */}
-            <div>
-              <label className="block text-sm font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                {language === 'ar' ? 'الجامعة / كلية الطب' : 'University / Medical Faculty'}
-              </label>
-              <div className="relative">
-                <select
-                  value={university}
-                  onChange={(e) => setUniversity(e.target.value)}
-                  className="w-full py-3.5 px-4 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/60 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all appearance-none cursor-pointer"
-                >
-                  {EGYPTIAN_UNIVERSITIES.map((u) => (
-                    <option key={u.id} value={language === 'ar' ? u.nameAr : u.nameEn}>
-                      {language === 'ar' ? u.nameAr : u.nameEn}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 left-0 rtl:left-auto rtl:right-auto ltr:right-3 rtl:left-3 flex items-center pointer-events-none text-slate-400">
-                  <ArrowRight className="w-4 h-4 rotate-90 rtl:-rotate-90" />
-                </div>
-              </div>
-            </div>
-
             {/* 3. Primary Study Goal */}
             <div>
               <label className="block text-sm font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
                 <Target className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                {language === 'ar' ? 'الهدف الدراسي الرئيسي' : 'Primary Study Goal'}
+                {isAr ? '3. الهدف الدراسي الرئيسي' : '3. Primary Study Goal'}
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -279,7 +308,7 @@ function OnboardingContent() {
                       key={g.id}
                       type="button"
                       onClick={() => setStudyGoal(g.id)}
-                      className={`p-3.5 rounded-2xl border text-right transition-all flex flex-col justify-between ${
+                      className={`p-3.5 rounded-2xl border text-start transition-all flex flex-col justify-between ${
                         isSelected
                           ? 'border-teal-500 dark:border-teal-400 bg-teal-50/70 dark:bg-teal-950/40 ring-2 ring-teal-500/20 shadow-sm'
                           : 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/60'
@@ -293,10 +322,10 @@ function OnboardingContent() {
                       </div>
                       <div>
                         <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                          {language === 'ar' ? g.titleAr : g.titleEn}
+                          {isAr ? g.titleAr : g.titleEn}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                          {language === 'ar' ? g.descAr : g.descEn}
+                          {isAr ? g.descAr : g.descEn}
                         </div>
                       </div>
                     </button>
@@ -310,10 +339,10 @@ function OnboardingContent() {
               <label className="block text-sm font-bold text-slate-900 dark:text-white mb-1.5 flex items-center justify-between">
                 <span className="flex items-center gap-2">
                   <Phone className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                  {language === 'ar' ? 'رقم الهاتف / واتساب' : 'Phone / WhatsApp Number'}
+                  {isAr ? 'رقم الهاتف / واتساب' : 'Phone / WhatsApp Number'}
                 </span>
                 <span className="text-xs font-normal text-slate-400">
-                  ({language === 'ar' ? 'اختياري' : 'Optional'})
+                  ({isAr ? 'اختياري' : 'Optional'})
                 </span>
               </label>
               <input
@@ -324,11 +353,6 @@ function OnboardingContent() {
                 dir="ltr"
                 className="w-full py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/60 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all"
               />
-              <p className="text-[11px] text-slate-400 mt-1">
-                {language === 'ar'
-                  ? 'لتلقي تنبيهات الاشتراكات وحصريات المراجعات الإكلينيكية والدعم السريع.'
-                  : 'For subscription updates and instant academic support.'}
-              </p>
             </div>
 
             {/* Submit Button */}
@@ -344,15 +368,11 @@ function OnboardingContent() {
                   <>
                     <span>🚀</span>
                     <span>
-                      {language === 'ar'
-                        ? 'حفظ وبدء المذاكرة الآن'
-                        : 'Save & Start Studying'}
+                      {isAr
+                        ? `حفظ وبدء مذاكرة منهج ${selectedCurriculum.shortNameAr}`
+                        : `Save & Open ${selectedCurriculum.shortNameEn} Curriculum`}
                     </span>
-                    {language === 'ar' ? (
-                      <ArrowLeft className="w-5 h-5" />
-                    ) : (
-                      <ArrowRight className="w-5 h-5" />
-                    )}
+                    {isAr ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
                   </>
                 )}
               </button>

@@ -10,7 +10,7 @@ import {
   SubjectPriceConfig,
   YearLevel,
 } from '@/lib/types';
-import { subjects, getSubjectById } from '@/lib/sample-data';
+import { subjects, getSubjectById, doesYearPassCoverSubject, formatYearLevelLabel } from '@/lib/sample-data';
 import { useAuth } from './AuthContext';
 
 // Default initial plans
@@ -21,8 +21,8 @@ const DEFAULT_PLANS: SubscriptionPlan[] = [
     titleAr: 'الباقة الشهرية الشاملة',
     titleEn: 'All-Access Monthly Pass',
     badgeAr: 'الأكثر طلباً ⭐',
-    descriptionAr: 'وصول غير محدود لجميع مواد بنك الأسئلة (16 مادة) من الفرقة الأولى حتى السادسة',
-    descriptionEn: 'Unlimited access to all 16 subjects across all academic years for 30 days',
+    descriptionAr: 'وصول غير محدود لجميع مواد بنك الأسئلة (16 مادة) عبر السنوات الدراسية الـ 5 ومسار الامتياز (نظام 5+2)',
+    descriptionEn: 'Unlimited access to all 16 subjects across all 5 academic years & EMLE Internship (5+2) for 30 days',
     price: 149,
     originalPrice: 250,
     periodDays: 30,
@@ -147,7 +147,7 @@ const DEFAULT_ACTIVATION_CODES: ActivationCode[] = [
     maxUses: 200,
     usedCount: 5,
     isActive: true,
-    description: 'خصم 30% على باقة السنة الدراسية 2026',
+    description: 'خصم 30% على باقة العام الدراسي 2026/2027 (نظام 5+2)',
   },
   {
     code: 'KASR50',
@@ -357,8 +357,8 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         // 1. All-access monthly pass
         if (sub.planType === 'monthly_all') return true;
 
-        // 2. Academic year pass
-        if (sub.planType === 'yearly_year' && subObj && sub.yearLevel === subObj.yearLevel) {
+        // 2. Academic year pass (1..5 or 6 for Internship/EMLE 5+2)
+        if (sub.planType === 'yearly_year' && subObj && doesYearPassCoverSubject(sub.yearLevel, subjectId, subObj.yearLevel)) {
           return true;
         }
 
@@ -392,7 +392,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       const matched = userSubscriptions.find((sub) => {
         if (sub.status !== 'active' || sub.endDate < now) return false;
         if (sub.planType === 'monthly_all') return true;
-        if (sub.planType === 'yearly_year' && subObj && sub.yearLevel === subObj.yearLevel) return true;
+        if (sub.planType === 'yearly_year' && subObj && doesYearPassCoverSubject(sub.yearLevel, subjectId, subObj.yearLevel)) return true;
         if (sub.planType === 'single_subject' && sub.subjectId === subjectId) return true;
         return false;
       });
@@ -421,7 +421,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       if (params.planType === 'monthly_all') {
         planTitleAr = 'الباقة الشهرية الشاملة';
       } else if (params.planType === 'yearly_year') {
-        planTitleAr = `باقة الفرقة ${params.yearLevel || 1} السنوية`;
+        planTitleAr = `باقة ${formatYearLevelLabel(params.yearLevel || 1, 'ar')} السنوية`;
       } else if (params.planType === 'single_subject') {
         planTitleAr = `كورس ${subjectObj?.nameAr || params.subjectId}`;
       }
@@ -484,7 +484,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
         let planTitle = 'اشتراك كود تفعيل';
         if (codeItem.planType === 'monthly_all') planTitle = 'الباقة الشهرية الشاملة (هدية)';
-        else if (codeItem.planType === 'yearly_year') planTitle = `باقة الفرقة ${codeItem.yearLevel || 1} (هدية)`;
+        else if (codeItem.planType === 'yearly_year') planTitle = `باقة ${formatYearLevelLabel(codeItem.yearLevel || 1, 'ar')} (هدية)`;
         else if (codeItem.planType === 'single_subject') planTitle = `كورس ${subjectObj?.nameAr || codeItem.subjectId} (هدية)`;
 
         const newSub: UserSubscription = {
@@ -583,7 +583,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
       let planTitleAr = 'اشتراك ممنوح من الإدارة';
       if (subData.planType === 'monthly_all') planTitleAr = 'الباقة الشهرية الشاملة (منحة إدارية)';
-      else if (subData.planType === 'yearly_year') planTitleAr = `باقة الفرقة ${subData.yearLevel || 1} (منحة إدارية)`;
+      else if (subData.planType === 'yearly_year') planTitleAr = `باقة ${formatYearLevelLabel(subData.yearLevel || 1, 'ar')} (منحة إدارية)`;
       else if (subData.planType === 'single_subject') planTitleAr = `كورس ${subjectObj?.nameAr || subData.subjectId} (منحة)`;
 
       const newSub: UserSubscription = {

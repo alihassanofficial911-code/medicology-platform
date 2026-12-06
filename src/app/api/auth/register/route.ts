@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/server/rate-limit';
+import { normalizeYearLevel } from '@/lib/data/universityCurricula';
 
 export async function POST(request: NextRequest) {
   try {
@@ -29,8 +30,8 @@ export async function POST(request: NextRequest) {
     // Input Validation
     const cleanName = typeof name === 'string' ? name.trim() : '';
     const cleanEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
-    const cleanUniversity = typeof university === 'string' && university.trim() ? university.trim() : 'كلية الطب البشري';
-    const validYearLevel = Number(yearLevel) >= 1 && Number(yearLevel) <= 6 ? Number(yearLevel) : 1;
+    const cleanUniversity = typeof university === 'string' && university.trim() ? university.trim() : 'جامعة القاهرة — طب قصر العيني';
+    const validYearLevel = normalizeYearLevel(yearLevel) || 1;
 
     if (!cleanName || cleanName.length < 2) {
       return NextResponse.json(

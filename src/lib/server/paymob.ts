@@ -38,7 +38,9 @@ export function isValidPlanType(value: unknown): value is SubscriptionPlanType {
 }
 
 /**
- * Strictly parses and validates yearLevel against valid Egyptian medical school years (1..6).
+ * Strictly parses and validates yearLevel against the Egyptian 5+2 medical system:
+ * - 1..5: Academic study years (Year 1 to Year 5)
+ * - 6 (or 'internship'): 2-Year Clinical Internship & EMLE Track (backward-compatible integer 6)
  * Returns { valid: true, yearLevel: undefined } only when value is omitted/empty.
  */
 export function parseValidYearLevel(value: unknown): {
@@ -50,6 +52,10 @@ export function parseValidYearLevel(value: unknown): {
     return { valid: true, yearLevel: undefined };
   }
 
+  if (typeof value === 'string' && value.trim().toLowerCase() === 'internship') {
+    return { valid: true, yearLevel: 6 };
+  }
+
   let parsed: number;
   if (typeof value === 'number') {
     parsed = value;
@@ -58,14 +64,14 @@ export function parseValidYearLevel(value: unknown): {
   } else {
     return {
       valid: false,
-      error: 'Invalid yearLevel: must be an integer between 1 and 6',
+      error: 'Invalid yearLevel: must be Academic Year 1-5 or 6 (Internship/EMLE 5+2)',
     };
   }
 
   if (!Number.isInteger(parsed) || parsed < 1 || parsed > 6) {
     return {
       valid: false,
-      error: 'Invalid yearLevel: must be between 1 and 6',
+      error: 'Invalid yearLevel: must be between 1 and 5 (or 6 for Internship/EMLE 5+2)',
     };
   }
 
@@ -138,7 +144,7 @@ export function validateOrderSelection(params: {
     return {
       valid: false,
       code: 'MISSING_YEAR_LEVEL',
-      error: 'yearLevel (1-6) is required for yearly_year plan',
+      error: 'yearLevel (1-5 or 6 for Internship/EMLE) is required for yearly_year plan',
     };
   }
 

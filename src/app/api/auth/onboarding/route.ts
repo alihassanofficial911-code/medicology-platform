@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/server/auth';
 import { db } from '@/lib/db';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
+import { normalizeYearLevel } from '@/lib/data/universityCurricula';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
     const { university, yearLevel, phone, studyGoal } = body;
 
     const cleanUniversity = typeof university === 'string' ? university.trim() : '';
-    const validYearLevel = Number(yearLevel) >= 1 && Number(yearLevel) <= 6 ? Number(yearLevel) : 1;
+    const validYearLevel = normalizeYearLevel(yearLevel) || 1;
     const cleanPhone = typeof phone === 'string' ? phone.trim() : '';
     const cleanStudyGoal = typeof studyGoal === 'string' ? studyGoal.trim() : '';
 

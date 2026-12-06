@@ -5,7 +5,15 @@
 export type QuestionType = 'mcq' | 'true-false' | 'image-based' | 'clinical';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type QuizMode = 'practice' | 'exam';
+/**
+ * Egyptian 5+2 Medical Education System:
+ * - 1..5: Academic Study Years (الفرقة الأولى ← الفرقة الخامسة)
+ * - 6: 2-Year Clinical Internship & EMLE Track (الامتياز والامتحان القومي EMLE — نظام 5+2),
+ *   retained as integer 6 in PostgreSQL for 100% backward compatibility with existing profiles & subscriptions.
+ */
+export type AcademicStudyYear = 1 | 2 | 3 | 4 | 5;
 export type YearLevel = 1 | 2 | 3 | 4 | 5 | 6;
+export type YearLevelInput = YearLevel | 'internship';
 
 export interface Question {
   id: string;
@@ -76,6 +84,9 @@ export interface YearInfo {
   level: YearLevel;
   nameAr: string;
   nameEn: string;
+  shortNameAr?: string;
+  shortNameEn?: string;
+  isInternship?: boolean;
   subjects: string[]; // subject IDs
 }
 
@@ -137,6 +148,8 @@ export interface UserProfile {
   apiRequestsCount?: number;
   phone?: string;
   studyGoal?: string;
+  targetExamDate?: string;
+  targetExamName?: string;
   onboardingCompleted?: boolean;
 }
 

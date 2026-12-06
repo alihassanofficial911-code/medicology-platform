@@ -27,6 +27,14 @@ import { NextRequest } from 'next/server';
 import { db, assertProductionConfig } from '../src/lib/db';
 import { createToken, verifyToken, hashPassword, validateAdminPasswordComplexity } from '../src/lib/server/auth';
 import { verifyPaymobHMAC, parseValidYearLevel, validateOrderSelection } from '../src/lib/server/paymob';
+import {
+  subjects as canonicalSubjects,
+  years as canonicalYears,
+  doesYearPassCoverSubject,
+  UNIVERSITY_CURRICULA,
+  resolveUniversityCurriculum,
+  getSmartExamSuggestions,
+} from '../src/lib/sample-data';
 import { GET as getAdminQuestions } from '../src/app/api/admin/questions/route';
 import { GET as getHealth } from '../src/app/api/health/route';
 import { GET as getQuizQuestions } from '../src/app/api/quiz/questions/route';
@@ -268,9 +276,23 @@ async function runTests() {
 
   assert(verifyPaymobHMAC(testPayload, 'short_hmac', testSecret) === false, 'Short/mismatched length HMAC is safely rejected');
 
-  // Year level & plan validation
+  // Year level & plan validation (5+2 Egyptian Medical System + backward compatibility)
   assert(!parseValidYearLevel(0).valid && !parseValidYearLevel(7).valid && !parseValidYearLevel('abc').valid, 'Out-of-range/invalid yearLevel values are rejected');
   assert(parseValidYearLevel(3).valid && parseValidYearLevel('6').yearLevel === 6, 'Valid yearLevel values (1..6) pass validation');
+  assert(parseValidYearLevel('internship').valid && parseValidYearLevel('internship').yearLevel === 6, '5+2 internship alias maps cleanly to yearLevel 6');
+  assert(canonicalSubjects.length === 16 && canonicalSubjects.every((s) => s.yearLevel >= 1 && s.yearLevel <= 5), 'All 16 canonical subjects are mapped strictly across Academic Years 1..5 (5+2 system)');
+  assert(canonicalYears.length === 6 && Boolean(canonicalYears.find((y) => y.level === 6)?.isInternship), 'Years catalog defines 5 study years + Internship/EMLE track');
+  assert(doesYearPassCoverSubject(6, 'internal-medicine', 5) && doesYearPassCoverSubject(5, 'internal-medicine', 5), 'Backward-compatible year_level=6 pass & Year 5 pass both cover Internal Medicine');
+  assert(
+    UNIVERSITY_CURRICULA.length >= 17 &&
+      resolveUniversityCurriculum('طب المنيا').id === 'minia' &&
+      resolveUniversityCurriculum('قصر العيني').id === 'cairo' &&
+      resolveUniversityCurriculum('قناة السويس').id === 'suez' &&
+      UNIVERSITY_CURRICULA.every((u) => [1, 2, 3, 4, 5, 6].every((yr) => (u.years as any)[yr]?.subjects?.length > 0)),
+    'University curricula map covers all major Egyptian faculties with non-empty 5+2 years'
+  );
+  const smartSuggestion = getSmartExamSuggestions('طب المنيا', 6, new Date('2026-12-06T10:00:00Z'));
+  assert(smartSuggestion.recommended.date === '2027-02-15', 'Smart exam suggestion recommends Feb 2027 EMLE cycle for Internship students in Dec 2026');
   assert(!validateOrderSelection({ planType: 'invalid_plan' }).valid, 'Invalid planType is rejected server-side');
   assert(!validateOrderSelection({ planType: 'single_subject', subjectId: 'nonexistent' }).valid, 'Unknown subjectId is rejected server-side');
   assert(!validateOrderSelection({ planType: 'yearly_year', yearLevel: 9 }).valid, 'Out-of-range yearLevel on yearly_year is rejected');

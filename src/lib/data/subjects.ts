@@ -1,64 +1,94 @@
-import { Subject, YearInfo, University } from '../types';
+import { Subject, YearInfo, University, YearLevel } from '../types';
+import { UNIVERSITY_CURRICULA } from './universityCurricula';
 
 // ============================================
-// الجامعات المصرية
+// الجامعات المصرية (نظام 5+2 المعتمد)
 // ============================================
-export const universities: University[] = [
-  { id: 'cairo', nameAr: 'القاهرة (قصر العيني)', nameEn: 'Cairo University (Kasr Al-Ainy)' },
-  { id: 'ain-shams', nameAr: 'عين شمس (الدمرداش)', nameEn: 'Ain Shams University' },
-  { id: 'alexandria', nameAr: 'الإسكندرية', nameEn: 'Alexandria University' },
-  { id: 'mansoura', nameAr: 'المنصورة', nameEn: 'Mansoura University' },
-  { id: 'assiut', nameAr: 'أسيوط', nameEn: 'Assiut University' },
-  { id: 'tanta', nameAr: 'طنطا', nameEn: 'Tanta University' },
-  { id: 'zagazig', nameAr: 'الزقازيق', nameEn: 'Zagazig University' },
-  { id: 'suez', nameAr: 'قناة السويس', nameEn: 'Suez Canal University' },
-  { id: 'benha', nameAr: 'بنها', nameEn: 'Benha University' },
-  { id: 'menofia', nameAr: 'المنوفية', nameEn: 'Menofia University' },
-  { id: 'fayoum', nameAr: 'الفيوم', nameEn: 'Fayoum University' },
-  { id: 'azhar', nameAr: 'الأزهر', nameEn: 'Al-Azhar University' },
-];
+export const universities: University[] = UNIVERSITY_CURRICULA.filter((u) => u.id !== 'other').map((u) => ({
+  id: u.id,
+  nameAr: u.nameAr,
+  nameEn: u.nameEn,
+}));
 
 // ============================================
-// السنوات الدراسية (الفرقة 1 إلى 6)
+// السنوات الدراسية ومسار الامتياز (نظام 5+2: 5 سنوات دراسية + سنتين امتياز)
 // ============================================
 export const years: YearInfo[] = [
   {
     level: 1,
     nameAr: 'الفرقة الأولى',
-    nameEn: 'Year 1 (Pre-clinical I)',
+    nameEn: 'Year 1 (Foundations & Basic Modules)',
+    shortNameAr: 'الفرقة 1',
+    shortNameEn: 'Year 1',
     subjects: ['anatomy', 'physiology', 'biochemistry', 'histology'],
   },
   {
     level: 2,
     nameAr: 'الفرقة الثانية',
-    nameEn: 'Year 2 (Pre-clinical II)',
+    nameEn: 'Year 2 (Integrated Organ Modules)',
+    shortNameAr: 'الفرقة 2',
+    shortNameEn: 'Year 2',
     subjects: ['pathology', 'pharmacology', 'microbiology', 'parasitology'],
   },
   {
     level: 3,
     nameAr: 'الفرقة الثالثة',
-    nameEn: 'Year 3 (Academic & Public Health)',
-    subjects: ['community-medicine', 'forensic-toxicology'],
+    nameEn: 'Year 3 (Transitional & Special Clinical)',
+    shortNameAr: 'الفرقة 3',
+    shortNameEn: 'Year 3',
+    subjects: ['community-medicine', 'forensic-toxicology', 'ophthalmology', 'ent'],
   },
   {
     level: 4,
     nameAr: 'الفرقة الرابعة',
-    nameEn: 'Year 4 (Specialized Clinical)',
-    subjects: ['ophthalmology', 'ent'],
+    nameEn: 'Year 4 (Pediatrics & OB/GYN)',
+    shortNameAr: 'الفرقة 4',
+    shortNameEn: 'Year 4',
+    subjects: ['pediatrics', 'obgyn'],
   },
   {
     level: 5,
     nameAr: 'الفرقة الخامسة',
-    nameEn: 'Year 5 (Pediatrics & Ob/Gyn)',
-    subjects: ['pediatrics', 'obgyn'],
+    nameEn: 'Year 5 (Internal Medicine & General Surgery)',
+    shortNameAr: 'الفرقة 5',
+    shortNameEn: 'Year 5',
+    subjects: ['internal-medicine', 'general-surgery'],
   },
   {
     level: 6,
-    nameAr: 'الفرقة السادسة',
-    nameEn: 'Year 6 (Internal Medicine & General Surgery)',
-    subjects: ['internal-medicine', 'general-surgery'],
+    nameAr: 'الامتياز وEMLE (5+2)',
+    nameEn: 'Internship & EMLE (5+2)',
+    shortNameAr: 'الامتياز (5+2)',
+    shortNameEn: 'Internship / EMLE',
+    isInternship: true,
+    subjects: [
+      'internal-medicine',
+      'general-surgery',
+      'pediatrics',
+      'obgyn',
+      'ophthalmology',
+      'ent',
+      'forensic-toxicology',
+      'community-medicine',
+    ],
   },
 ];
+
+/**
+ * Checks whether a Full Academic Year subscription (`yearly_year` pass) covers a given subject.
+ * Preserves 100% backward compatibility for existing `year_level = 6` passes (Internship / EMLE & legacy Year 6).
+ */
+export function doesYearPassCoverSubject(
+  passYearLevel: number | undefined | null,
+  subjectId: string,
+  subjectYearLevel?: number | null
+): boolean {
+  if (!passYearLevel) return false;
+  if (subjectYearLevel && passYearLevel === subjectYearLevel) return true;
+  const yearEntry = years.find((y) => y.level === (passYearLevel as YearLevel));
+  if (yearEntry && yearEntry.subjects.includes(subjectId)) return true;
+  return false;
+}
 
 // ============================================
 // قائمة جميع المواد الطبية الـ 16
@@ -211,7 +241,7 @@ export const subjects: Subject[] = [
     ],
   },
 
-  // --- YEAR 3 ---
+  // --- YEAR 3 (Transitional Clinical & Special Senses in 5+2 System) ---
   {
     id: 'community-medicine',
     nameAr: 'طب المجتمع والصحة العامة',
@@ -247,12 +277,11 @@ export const subjects: Subject[] = [
     ],
   },
 
-  // --- YEAR 4 ---
   {
     id: 'ophthalmology',
     nameAr: 'طب وجراحة العيون',
     nameEn: 'Ophthalmology',
-    yearLevel: 4,
+    yearLevel: 3,
     icon: '👁️',
     color: 'bg-sky-500',
     description: 'أمراض الجفون، القرنية، المياه البيضاء، الجلوكوما، الشبكية، وطوارئ العيون',
@@ -269,7 +298,7 @@ export const subjects: Subject[] = [
     id: 'ent',
     nameAr: 'الأنف والأذن والحنجرة',
     nameEn: 'Otorhinolaryngology (ENT)',
-    yearLevel: 4,
+    yearLevel: 3,
     icon: '👂',
     color: 'bg-orange-500',
     description: 'التهابات الأذن الوسطى، فقدان السمع، الجيوب الأنفية، الرعاف، وبحة الصوت',
@@ -283,12 +312,12 @@ export const subjects: Subject[] = [
     ],
   },
 
-  // --- YEAR 5 ---
+  // --- YEAR 4 (Major Clinical Rotations I in 5+2 System) ---
   {
     id: 'pediatrics',
     nameAr: 'طب الأطفال وحديثي الولادة',
     nameEn: 'Pediatrics & Neonatology',
-    yearLevel: 5,
+    yearLevel: 4,
     icon: '👶',
     color: 'bg-pink-500',
     description: 'حديثي الولادة، النمو والتطور، الجفاف، سوء التغذية، أمراض الصدر، وقلب الأطفال',
@@ -306,7 +335,7 @@ export const subjects: Subject[] = [
     id: 'obgyn',
     nameAr: 'التوليد وأمراض النساء',
     nameEn: 'Obstetrics & Gynecology (OB/GYN)',
-    yearLevel: 5,
+    yearLevel: 4,
     icon: '🤰',
     color: 'bg-fuchsia-500',
     description: 'رعاية الحمل، نزيف الحمل والولادة، تسمم الحمل، العقم، وأورام الجهاز التناسلي',
@@ -322,16 +351,16 @@ export const subjects: Subject[] = [
     ],
   },
 
-  // --- YEAR 6 ---
+  // --- YEAR 5 (Major Clinical Rotations II — Senior Year in 5+2 System) ---
   {
     id: 'internal-medicine',
-    nameAr: 'الباطنة العامة والتخصصية',
-    nameEn: 'Internal Medicine',
-    yearLevel: 6,
+    nameAr: 'الباطنة العامة والتخصصية والجلدية',
+    nameEn: 'Internal Medicine & Subspecialties',
+    yearLevel: 5,
     icon: '🩺',
     color: 'bg-blue-600',
-    description: 'أمراض القلب، الصدر، الجهاز الهضمي، الكبد، الكلى، السكر والغدد، والأعصاب',
-    descriptionEn: 'Cardiovascular disorders, pulmonology, gastroenterology, hepatology, nephrology, diabetes, endocrinology, and clinical neurology.',
+    description: 'أمراض القلب، الصدر، الجهاز الهضمي والكبد، الكلى، السكر والغدد، الأعصاب، الدم والروماتيزم والجلدية',
+    descriptionEn: 'Cardiovascular disorders, pulmonology, gastroenterology, hepatology, nephrology, diabetes, endocrinology, neurology, and dermatology.',
     chapters: [
       { id: 'cardiology', nameAr: 'أمراض القلب والشرايين (Cardiology)', nameEn: 'Cardiology, ACS & Heart Failure', subjectId: 'internal-medicine', order: 1 },
       { id: 'pulmonology', nameAr: 'أمراض الصدر (Pulmonology)', nameEn: 'Pulmonology, Asthma & COPD', subjectId: 'internal-medicine', order: 2 },
@@ -339,14 +368,14 @@ export const subjects: Subject[] = [
       { id: 'nephrology', nameAr: 'أمراض الكلى والفشل الكلوي (Nephrology)', nameEn: 'Nephrology, AKI & Glomerulonephritis', subjectId: 'internal-medicine', order: 4 },
       { id: 'endocrinology-diabetes', nameAr: 'السكر والغدد الصماء (Endocrinology & Diabetes)', nameEn: 'Diabetes, DKA, Thyroid & Adrenal', subjectId: 'internal-medicine', order: 5 },
       { id: 'neurology-internal', nameAr: 'الأمراض العصبية والسكتة الدماغية (Neurology)', nameEn: 'Clinical Neurology, Stroke & Epilepsy', subjectId: 'internal-medicine', order: 6 },
-      { id: 'hematology-rheumatology', nameAr: 'أمراض الدم والروماتيزم (Hematology & Rheumatology)', nameEn: 'Hematology, Anemias & Rheumatology', subjectId: 'internal-medicine', order: 7 },
+      { id: 'hematology-rheumatology', nameAr: 'أمراض الدم والروماتيزم والجلدية (Hematology, Rheum & Derm)', nameEn: 'Hematology, Rheumatology & Clinical Dermatology', subjectId: 'internal-medicine', order: 7 },
     ],
   },
   {
     id: 'general-surgery',
-    nameAr: 'الجراحة العامة والتخصصات',
-    nameEn: 'General Surgery',
-    yearLevel: 6,
+    nameAr: 'الجراحة العامة والتخصصات والطوارئ',
+    nameEn: 'General Surgery & Subspecialties',
+    yearLevel: 5,
     icon: '🔪',
     color: 'bg-red-600',
     description: 'البطن الحاد، الفتوق، جراحة القنوات المرارية، أورام الثدي، الحروق والصدمة الجراحية',

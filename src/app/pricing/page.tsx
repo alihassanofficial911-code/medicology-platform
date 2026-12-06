@@ -24,7 +24,7 @@ import {
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { subjects, years } from '@/lib/sample-data';
+import { subjects, years, formatYearLevelLabel } from '@/lib/sample-data';
 import { SubscriptionPlanType, YearLevel } from '@/lib/types';
 import ScrollReveal from '@/components/ui/ScrollReveal';
 import TiltCard from '@/components/ui/TiltCard';
@@ -366,7 +366,7 @@ export default function PricingPage() {
               <span key={sub.id} className="bg-green-200/60 dark:bg-green-900/60 px-2.5 py-0.5 rounded-full text-xs font-bold">
                 {language === 'ar'
                   ? `${sub.planTitleAr} (صالح حتى ${new Date(sub.endDate).toLocaleDateString('ar-EG')})`
-                  : `${sub.planType === 'monthly_all' ? 'All-Access Pass' : sub.planType === 'yearly_year' ? `Year ${sub.yearLevel} Pass` : `${sub.subjectId?.toUpperCase()} Pass`} (Valid until ${new Date(sub.endDate).toLocaleDateString('en-US')})`}
+                  : `${sub.planType === 'monthly_all' ? 'All-Access Pass' : sub.planType === 'yearly_year' ? `${formatYearLevelLabel(sub.yearLevel, 'en')} Pass` : `${sub.subjectId?.toUpperCase()} Pass`} (Valid until ${new Date(sub.endDate).toLocaleDateString('en-US')})`}
               </span>
             ))}
           </div>
@@ -412,7 +412,7 @@ export default function PricingPage() {
               >
                 {subjects.map((sub) => (
                   <option key={sub.id} value={sub.id}>
-                    {sub.icon} {language === 'ar' ? sub.nameAr : sub.nameEn} - {language === 'ar' ? `الفرقة ${sub.yearLevel}` : `Year ${sub.yearLevel}`}
+                    {sub.icon} {language === 'ar' ? sub.nameAr : sub.nameEn} - {formatYearLevelLabel(sub.yearLevel, language, true)}
                   </option>
                 ))}
               </select>
@@ -583,18 +583,18 @@ export default function PricingPage() {
             </div>
 
             <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
-              {language === 'ar' ? 'باقة العام الدراسي الكامل' : 'Full Academic Year Pass'}
+              {language === 'ar' ? 'باقة العام الدراسي / الامتياز (5+2)' : 'Academic Year / EMLE Pass (5+2)'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
               {language === 'ar'
-                ? 'جميع مواد فرقتك الدراسية مفعلة طوال العام الدراسي حتى امتحانات الدور النهائي.'
-                : 'All courses for your academic year unlocked for a full 365 days including final reviews.'}
+                ? 'جميع مواد فرقتك الدراسية (1–5) أو باقة الامتياز وEMLE مفعلة طوال 365 يوماً حتى امتحانات الدور النهائي.'
+                : 'All courses for your academic year (1–5) or Internship/EMLE track unlocked for a full 365 days.'}
             </p>
 
             {/* Year Selector */}
             <div className="mb-6 p-3.5 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                {language === 'ar' ? 'اختر فرقتك الدراسية:' : 'Select Your Academic Year:'}
+                {language === 'ar' ? 'اختر فرقتك الدراسية أو مسار الامتياز (5+2):' : 'Select Academic Year or EMLE Track:'}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {years.map((y) => (
@@ -608,14 +608,18 @@ export default function PricingPage() {
                         : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-teal-500'
                     }`}
                   >
-                    {language === 'ar' ? y.nameAr : `Year ${y.level}`}
+                    {language === 'ar' ? (y.shortNameAr || y.nameAr) : (y.shortNameEn || `Year ${y.level}`)}
                   </button>
                 ))}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
-                {language === 'ar'
-                  ? `تشمل: ${years.find((y) => y.level === selectedYear)?.subjects.length} مواد كاملة لهذه الفرقة.`
-                  : `Includes: ${years.find((y) => y.level === selectedYear)?.subjects.length} complete subjects for this year.`}
+                {selectedYear === 6
+                  ? language === 'ar'
+                    ? `تشمل: ${years.find((y) => y.level === 6)?.subjects.length} تخصصات إكلينيكية رئيسية للامتياز وامتحان EMLE.`
+                    : `Includes: ${years.find((y) => y.level === 6)?.subjects.length} core clinical subjects for Internship & EMLE.`
+                  : language === 'ar'
+                    ? `تشمل: ${years.find((y) => y.level === selectedYear)?.subjects.length} مواد كاملة لهذه الفرقة بنظام 5+2.`
+                    : `Includes: ${years.find((y) => y.level === selectedYear)?.subjects.length} complete subjects for this year (5+2).`}
               </p>
             </div>
 

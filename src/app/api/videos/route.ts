@@ -44,10 +44,11 @@ export async function GET(request: NextRequest) {
         } else if (sub.planType === 'single_subject' && sub.subjectId) {
           userSubscribedSubjectIds.add(sub.subjectId);
         } else if (sub.planType === 'yearly_year' && sub.yearLevel) {
-          // If yearly plan matches student's year, they have access to all subjects of that year
+          // If yearly plan matches student's year (or Internship/EMLE 6), unlock covered subjects
+          const { doesYearPassCoverSubject } = await import('@/lib/data/subjects');
           const allSubjects = await db.subjects.getAll();
           allSubjects
-            .filter((s) => s.yearLevel === sub.yearLevel)
+            .filter((s) => doesYearPassCoverSubject(sub.yearLevel, s.id, s.yearLevel))
             .forEach((s) => userSubscribedSubjectIds.add(s.id));
         }
       }

@@ -26,8 +26,16 @@ import { useQuiz } from '@/context/QuizContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useAuth } from '@/context/AuthContext';
+import {
+  resolveUniversityCurriculum,
+  getSubjectYearForUniversity,
+  formatYearLevelLabel,
+} from '@/lib/sample-data';
+import { YearLevel } from '@/lib/types';
 import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
+import StreakAndCountdownWidget from '@/components/stats/StreakAndCountdownWidget';
 
 function QuizSetupForm() {
   const searchParams = useSearchParams();
@@ -36,6 +44,34 @@ function QuizSetupForm() {
   const { language, t } = useLanguage();
   const { subjects, getSubjectById, getQuestionsBySubject } = useContent();
   const { hasAccessToSubject, getSubjectFreeTrialCount, getSubjectPrice } = useSubscription();
+  const { user } = useAuth();
+
+  const activeCurriculum = useMemo(
+    () => resolveUniversityCurriculum(user?.university),
+    [user?.university]
+  );
+  const activeUserYear = ((user?.yearLevel && user.yearLevel >= 1 && user.yearLevel <= 6 ? user.yearLevel : 1) as YearLevel);
+
+  const prioritizedSubjects = useMemo(() => {
+    const currentYearIds = activeCurriculum.years[activeUserYear]?.subjects || [];
+    const currentYearList = currentYearIds
+      .map((id) => subjects.find((s) => s.id === id))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
+    const currentSet = new Set(currentYearIds);
+    const otherRank = new Map<string, number>();
+    let idx = 0;
+    for (const lvl of [1, 2, 3, 4, 5] as YearLevel[]) {
+      for (const id of activeCurriculum.years[lvl].subjects) {
+        if (!otherRank.has(id)) otherRank.set(id, idx++);
+      }
+    }
+    const otherList = subjects
+      .filter((s) => !currentSet.has(s.id))
+      .sort((a, b) => (otherRank.get(a.id) ?? 99) - (otherRank.get(b.id) ?? 99));
+
+    return { currentYearList, otherList };
+  }, [subjects, activeCurriculum, activeUserYear]);
 
   const paramSubject = searchParams.get('subject') || '';
   const paramChapter = searchParams.get('chapter') || '';
@@ -364,7 +400,10 @@ function QuizSetupForm() {
       )}
 
       {/* Daily Study Goal & Streak Shield Tracker Widget */}
-      <DailyGoalWidget mode="full" className="mb-6 max-w-4xl mx-auto" />
+      <DailyGoalWidget mode="full" className="mb-4 max-w-4xl mx-auto" />
+
+      {/* Smart University & EMLE Exam Countdown */}
+      <StreakAndCountdownWidget variant="countdown_only" className="mb-6 max-w-4xl mx-auto" />
 
       {/* Top Segmented Control */}
       <div className="flex p-1.5 bg-slate-100 dark:bg-slate-800/90 rounded-2xl mb-6 max-w-lg mx-auto border border-slate-200/80 dark:border-slate-700/60 shadow-inner">
@@ -419,8 +458,8 @@ function QuizSetupForm() {
 
             <p className="text-xs sm:text-sm text-indigo-100/80 mb-5 leading-relaxed font-medium">
               {language === 'ar'
-                ? 'بلوكات تدريبية كاملة بنظام الامتحان الموحد ومواصفات البورد؛ تجمع حالات إكلينيكية متوازنة لقياس جاهزيتك للامتحان القومي تحت ضغط الوقت الفعلي مع تصحيح وشرح تفصيلي فوري.'
-                : 'Full timed blocks simulating the Egyptian Medical Licensing Examination & USMLE Step 1 with balanced vignettes, countdown timer, and comprehensive rationale upon completion.'}
+                ? 'بلوكات تدريبية كاملة بنظام 5+2 ومواصفات المجلس الصحي المصري (أدوار فبراير / مايو / نوفمبر)؛ تجمع حالات إكلينيكية متوازنة لقياس جاهزيتك للامتحان القومي تحت ضغط الوقت الفعلي مع تصحيح وشرح تفصيلي فوري.'
+                : 'Full timed blocks simulating the Egyptian Medical Licensing Examination (5+2 System — Feb/May/Nov cycles) & USMLE Step 1 with balanced vignettes, countdown timer, and comprehensive rationale.'}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -525,12 +564,50 @@ function QuizSetupForm() {
             </div>
           </div>
 
-          {/* Subject Selection */}
+          {/* Subject Selection (Ordered by Student's University 5+2 Curriculum) */}
           <div>
-            <label className="text-slate-800 dark:text-slate-200 font-semibold tracking-wide text-xs uppercase flex items-center gap-1.5 mb-2">
-              <BookOpen className="w-4 h-4 text-primary-600 dark:text-primary-400" />
-              <span>{t('quiz.select.subject', 'المادة الدراسية')}</span>
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label className="text-slate-800 dark:text-slate-200 font-semibold tracking-wide text-xs uppercase flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                <span>{t('quiz.select.subject', 'المادة الدراسية')}</span>
+              </label>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                {language === 'ar' ? activeCurriculum.badgeAr : activeCurriculum.badgeEn}
+              </span>
+            </div>
+
+            {/* Quick-pick pills for student's current year subjects at their university */}
+            {prioritizedSubjects.currentYearList.length > 0 && (
+              <div className="mb-2.5">
+                <span className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1.5 font-medium">
+                  {language === 'ar'
+                    ? `مقررات ${formatYearLevelLabel(activeUserYear, 'ar')} في ${activeCurriculum.shortNameAr}:`
+                    : `${formatYearLevelLabel(activeUserYear, 'en')} courses at ${activeCurriculum.shortNameEn}:`}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {prioritizedSubjects.currentYearList.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubject(s.id);
+                        setSelectedChapters([]);
+                        setError('');
+                      }}
+                      className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer border ${
+                        selectedSubject === s.id
+                          ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-teal-500'
+                      }`}
+                    >
+                      <span>{s.icon}</span>
+                      <span>{language === 'ar' ? s.nameAr : s.nameEn}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <select
               value={selectedSubject}
               onChange={(e) => {
@@ -541,11 +618,39 @@ function QuizSetupForm() {
               className="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-primary-500 focus:outline-none text-sm font-semibold shadow-xs"
             >
               <option value="">{language === 'ar' ? '-- اختر المادة الدراسية --' : '-- Select Medical Course --'}</option>
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {language === 'ar' ? `${s.nameAr} (${s.nameEn})` : `${s.nameEn} (${s.nameAr})`}
-                </option>
-              ))}
+              <optgroup
+                label={
+                  language === 'ar'
+                    ? `⭐ مقررات ${formatYearLevelLabel(activeUserYear, 'ar')} (${activeCurriculum.shortNameAr})`
+                    : `⭐ ${formatYearLevelLabel(activeUserYear, 'en')} (${activeCurriculum.shortNameEn})`
+                }
+              >
+                {prioritizedSubjects.currentYearList.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {language === 'ar' ? `${s.icon} ${s.nameAr} (${s.nameEn})` : `${s.icon} ${s.nameEn} (${s.nameAr})`}
+                  </option>
+                ))}
+              </optgroup>
+              {prioritizedSubjects.otherList.length > 0 && (
+                <optgroup
+                  label={
+                    language === 'ar'
+                      ? `📚 باقي المقررات (نظام 5+2 — ${activeCurriculum.shortNameAr})`
+                      : `📚 Other Courses (5+2 — ${activeCurriculum.shortNameEn})`
+                  }
+                >
+                  {prioritizedSubjects.otherList.map((s) => {
+                    const yr = getSubjectYearForUniversity(s.id, activeCurriculum.id, s.yearLevel);
+                    return (
+                      <option key={s.id} value={s.id}>
+                        {language === 'ar'
+                          ? `${s.icon} ${s.nameAr} — ${formatYearLevelLabel(yr, 'ar', true)}`
+                          : `${s.icon} ${s.nameEn} — ${formatYearLevelLabel(yr, 'en', true)}`}
+                      </option>
+                    );
+                  })}
+                </optgroup>
+              )}
             </select>
           </div>
 

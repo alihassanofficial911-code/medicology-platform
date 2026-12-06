@@ -64,7 +64,8 @@ export async function GET(request: NextRequest) {
       sessions,
       user: {
         streak: stats.streak || auth.user.streak,
-        targetExamDate: auth.user.lastLoginDate,
+        targetExamDate: auth.user.targetExamDate || null,
+        targetExamName: auth.user.targetExamName || null,
       },
     });
   } catch {
@@ -81,15 +82,18 @@ export async function POST(request: NextRequest) {
 
     const userId = auth.user.id;
     const body = await request.json();
-    const { targetExamDate, mistakes, notes } = body;
+    const { targetExamDate, targetExamName, mistakes, notes } = body;
 
-    // Never trust client-supplied streak; only allow validated targetExamDate
+    // Never trust client-supplied streak; only allow validated targetExamDate & targetExamName
     const updates: any = {};
     if (typeof targetExamDate === 'string' && targetExamDate.trim()) {
       const parsedDate = Date.parse(targetExamDate);
       if (!Number.isNaN(parsedDate)) {
-        updates.targetExamDate = new Date(parsedDate).toISOString();
+        updates.targetExamDate = new Date(parsedDate).toISOString().slice(0, 10);
       }
+    }
+    if (typeof targetExamName === 'string' && targetExamName.trim()) {
+      updates.targetExamName = targetExamName.trim().slice(0, 120);
     }
     if (Object.keys(updates).length > 0) {
       await db.profiles.update(userId, updates);

@@ -51,8 +51,9 @@ export async function GET(
           break;
         }
         if (sub.planType === 'yearly_year' && sub.yearLevel) {
+          const { doesYearPassCoverSubject } = await import('@/lib/data/subjects');
           const subject = await db.subjects.findById(video.subjectId);
-          if (subject && subject.yearLevel === sub.yearLevel) {
+          if (subject && doesYearPassCoverSubject(sub.yearLevel, subject.id, subject.yearLevel)) {
             hasAccess = true;
             break;
           }

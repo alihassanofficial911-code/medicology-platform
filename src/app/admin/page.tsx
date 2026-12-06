@@ -56,7 +56,7 @@ import { Question, QuestionType, Difficulty, YearLevel, SubscriptionPlanType, Qu
 import { getVideoProvider } from '@/lib/video/providers';
 import { BANNED_TEST_VIDEO_IDS } from '@/lib/video/providers/youtube';
 import { getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel, sanitizeSafeUrl } from '@/lib/utils';
-import { universities, allQuestions } from '@/lib/sample-data';
+import { universities, allQuestions, formatYearLevelLabel } from '@/lib/sample-data';
 import { getAllQuestionReports, updateReportStatus } from '@/lib/question-interactions';
 import { getStoredTestimonials, saveTestimonials } from '@/lib/data/testimonials';
 import MarkdownNotesViewer from '@/components/video/MarkdownNotesViewer';
@@ -2490,7 +2490,7 @@ export default function AdminPage() {
                             <span>{isAr ? sub.nameAr : sub.nameEn}</span>
                             <span className="text-[11px] text-slate-400">({isAr ? sub.nameEn : sub.nameAr})</span>
                           </td>
-                          <td className="py-2.5 px-3">{isAr ? `الفرقة ${sub.yearLevel}` : `Year ${sub.yearLevel}`}</td>
+                          <td className="py-2.5 px-3">{formatYearLevelLabel(sub.yearLevel, isAr ? 'ar' : 'en', true)}</td>
                           <td className="py-2.5 px-3">
                             <input
                               type="number"
@@ -2776,7 +2776,7 @@ export default function AdminPage() {
                           <div className="text-[11px] text-slate-400 font-mono">{sub.userEmail}</div>
                         </td>
                         <td className="py-3 px-3 font-semibold text-primary-600 dark:text-primary-400">
-                          {isAr ? sub.planTitleAr : (sub.planType === 'monthly_all' ? 'All-Access Monthly Pass' : sub.planType === 'yearly_year' ? `Year ${sub.yearLevel} Full Access` : `Course: ${sub.subjectId}`)}
+                          {isAr ? sub.planTitleAr : (sub.planType === 'monthly_all' ? 'All-Access Monthly Pass' : sub.planType === 'yearly_year' ? `${formatYearLevelLabel(sub.yearLevel, 'en')} Full Access` : `Course: ${sub.subjectId}`)}
                         </td>
                         <td className="py-3 px-3">
                           <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full text-[10px] font-mono">
@@ -3433,7 +3433,7 @@ export default function AdminPage() {
                               </span>
                             </h4>
                             <p className="text-[11px] text-slate-500">
-                              {t.university} • {isAr ? `الفرقة ${t.yearLevel}` : `Year ${t.yearLevel}`}
+                              {t.university} • {formatYearLevelLabel(t.yearLevel, isAr ? 'ar' : 'en', true)}
                             </p>
                             {t.scoreHighlight && (
                               <span className="inline-block mt-1 text-[10px] bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300 font-bold px-2 py-0.5 rounded-md">
@@ -3548,7 +3548,7 @@ export default function AdminPage() {
                               {payment.planType === 'monthly_all'
                                 ? (isAr ? 'الباقة الشهرية الشاملة' : 'All-Access Monthly Pass')
                                 : payment.planType === 'yearly_year'
-                                ? (isAr ? `باقة السنة ${payment.yearLevel}` : `Year ${payment.yearLevel} Full Access`)
+                                ? (isAr ? `باقة ${formatYearLevelLabel(payment.yearLevel, 'ar')}` : `${formatYearLevelLabel(payment.yearLevel, 'en')} Full Access`)
                                 : (isAr ? `كورس ${payment.subjectId}` : `Course: ${payment.subjectId}`)}
                             </strong>
                             {' • '}{isAr ? 'المبلغ:' : 'Amount:'} <strong className="text-primary-600 font-black">{payment.amount} {isAr ? 'ج.م' : 'EGP'}</strong>
@@ -3840,7 +3840,7 @@ export default function AdminPage() {
                           <div className="text-[11px] text-slate-400">{consumer.email}</div>
                         </td>
                         <td className="py-3 px-3 text-slate-500">
-                          {consumer.university ? `${consumer.university} (${isAr ? `سنة ${consumer.yearLevel}` : `Year ${consumer.yearLevel}`})` : '-'}
+                          {consumer.university ? `${consumer.university} (${formatYearLevelLabel(consumer.yearLevel, isAr ? 'ar' : 'en', true)})` : '-'}
                         </td>
                         <td className="py-3 px-3 text-center font-bold text-primary-600">
                           {consumer.dailyAnswerCount || 0}
@@ -6017,7 +6017,7 @@ export default function AdminPage() {
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   >
                     {[1, 2, 3, 4, 5, 6].map((lvl) => (
-                      <option key={lvl} value={lvl}>{isAr ? `الفرقة ${lvl}` : `Year ${lvl}`}</option>
+                      <option key={lvl} value={lvl}>{formatYearLevelLabel(lvl, isAr ? 'ar' : 'en')}</option>
                     ))}
                   </select>
                 </div>
@@ -6253,7 +6253,7 @@ export default function AdminPage() {
                     className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                   >
                     {[1, 2, 3, 4, 5, 6].map((lvl) => (
-                      <option key={lvl} value={lvl}>{isAr ? `الفرقة ${lvl}` : `Year ${lvl}`}</option>
+                      <option key={lvl} value={lvl}>{formatYearLevelLabel(lvl, isAr ? 'ar' : 'en')}</option>
                     ))}
                   </select>
                 </div>
@@ -6721,12 +6721,12 @@ export default function AdminPage() {
                         onChange={(e) => setNewSubjectForm({ ...newSubjectForm, yearLevel: Number(e.target.value) || 1 })}
                         className="input-field text-xs py-2 w-full font-bold"
                       >
-                        <option value={1}>{isAr ? 'السنة الأولى (Year 1)' : 'Year 1'}</option>
-                        <option value={2}>{isAr ? 'السنة الثانية (Year 2)' : 'Year 2'}</option>
-                        <option value={3}>{isAr ? 'السنة الثالثة (Year 3)' : 'Year 3'}</option>
-                        <option value={4}>{isAr ? 'السنة الرابعة (Year 4)' : 'Year 4'}</option>
-                        <option value={5}>{isAr ? 'السنة الخامسة (Year 5)' : 'Year 5'}</option>
-                        <option value={6}>{isAr ? 'السنة السادسة / الامتياز (Year 6)' : 'Year 6 / Internship'}</option>
+                        <option value={1}>{isAr ? 'الفرقة الأولى (Year 1)' : 'Year 1'}</option>
+                        <option value={2}>{isAr ? 'الفرقة الثانية (Year 2)' : 'Year 2'}</option>
+                        <option value={3}>{isAr ? 'الفرقة الثالثة (Year 3)' : 'Year 3'}</option>
+                        <option value={4}>{isAr ? 'الفرقة الرابعة (Year 4)' : 'Year 4'}</option>
+                        <option value={5}>{isAr ? 'الفرقة الخامسة (Year 5)' : 'Year 5'}</option>
+                        <option value={6}>{isAr ? 'الامتياز وEMLE (نظام 5+2)' : 'Internship & EMLE (5+2)'}</option>
                       </select>
                     </div>
                     <div>
@@ -6815,7 +6815,7 @@ export default function AdminPage() {
                               <span>{isAr ? sub.nameAr : sub.nameEn}</span>
                               <span className="text-xs font-normal text-slate-400">({sub.id})</span>
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                                {isAr ? `السنة ${sub.yearLevel}` : `Year ${sub.yearLevel}`}
+                                {formatYearLevelLabel(sub.yearLevel, isAr ? 'ar' : 'en', true)}
                               </span>
                             </div>
                             <div className="text-[11px] text-slate-400">

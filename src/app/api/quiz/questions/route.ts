@@ -103,7 +103,7 @@ export async function GET(request: NextRequest) {
           const activeSubs = await db.subscriptions.getActive(user.id);
           hasSubscription = activeSubs.some((sub) => {
             if (sub.planType !== 'yearly_year' || !sub.yearLevel) return false;
-            return isClinicalMock ? sub.yearLevel >= 4 && sub.yearLevel <= 6 : sub.yearLevel >= 1 && sub.yearLevel <= 3;
+            return isClinicalMock ? sub.yearLevel >= 3 && sub.yearLevel <= 6 : sub.yearLevel >= 1 && sub.yearLevel <= 3;
           });
         }
       } else {

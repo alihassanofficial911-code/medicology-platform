@@ -244,7 +244,13 @@ export default function SubjectDetailPage() {
           <div className="flex-1">
             <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className="badge-primary text-xs font-bold">
-                {isAr ? `السنة ${subject.yearLevel}` : `Year ${subject.yearLevel}`}
+                {isAr
+                  ? subject.yearLevel === 6
+                    ? 'الامتياز وEMLE (5+2)'
+                    : `الفرقة ${subject.yearLevel} (نظام 5+2)`
+                  : subject.yearLevel === 6
+                    ? 'Internship & EMLE (5+2)'
+                    : `Year ${subject.yearLevel} (5+2 System)`}
               </span>
               <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 {subject.chapters.length} {isAr ? 'أبواب سريرية' : 'Modules'}
