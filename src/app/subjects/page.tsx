@@ -18,7 +18,9 @@ import {
   resolveUniversityCurriculum,
   getSubjectYearForUniversity,
   formatYearLevelLabel,
-  LOTUS_DEPARTMENTS,
+  ACTIVE_LOTUS_DEPARTMENTS,
+  DEFAULT_LOTUS_DEPARTMENT_ID,
+  isActiveLotusDepartment,
   LOTUS_YEARS,
   LOTUS_UNIVERSITY_NAME_AR,
   LOTUS_UNIVERSITY_NAME_EN,
@@ -59,7 +61,7 @@ function SubjectsContent() {
     return null;
   });
 
-  const [selectedLotusDept, setSelectedLotusDept] = useState<LotusDepartmentId | 'all'>('lab_tech');
+  const [selectedLotusDept, setSelectedLotusDept] = useState<LotusDepartmentId | 'all'>(DEFAULT_LOTUS_DEPARTMENT_ID);
   const [selectedUnivId, setSelectedUnivId] = useState<string>(() => {
     return resolveUniversityCurriculum(user?.university).id;
   });
@@ -70,7 +72,11 @@ function SubjectsContent() {
     if (!user) return;
     if (!facultyParam && user.facultyType === 'applied_health_lotus') {
       setFacultyTrack('applied_health_lotus');
-      if (user.departmentId) setSelectedLotusDept(user.departmentId);
+      if (isActiveLotusDepartment(user.departmentId)) {
+        setSelectedLotusDept(user.departmentId);
+      } else {
+        setSelectedLotusDept(DEFAULT_LOTUS_DEPARTMENT_ID);
+      }
       if (!yearParam && user.yearLevel >= 1 && user.yearLevel <= 4) {
         setSelectedYear((prev) => (prev === null ? user.yearLevel : prev));
       }
@@ -95,7 +101,11 @@ function SubjectsContent() {
   const filteredSubjects = useMemo(() => {
     if (facultyTrack === 'applied_health_lotus') {
       let lotusList = subjects.filter(
-        (s) => s.facultyType === 'applied_health_lotus'
+        (s) =>
+          s.facultyType === 'applied_health_lotus' &&
+          (s.departmentId === 'shared' ||
+            !s.departmentId ||
+            isActiveLotusDepartment(s.departmentId))
       );
 
       if (selectedYear && selectedYear >= 1 && selectedYear <= 4) {
@@ -236,9 +246,13 @@ function SubjectsContent() {
                 : 'Applied Health Sciences Technology Courses'}
             </h1>
             <p className="text-slate-500 dark:text-slate-400 text-sm max-w-2xl mx-auto">
-              {isAr
-                ? 'الأقسام الرسمية الأربعة بجامعة اللوتس (المختبرات، الأشعة، تركيبات الأسنان، الأجهزة الطبية) للفرق من الأولى إلى الرابعة.'
-                : 'Official 4 departments at Lotus University (Minya) across Academic Years 1 to 4.'}
+              {ACTIVE_LOTUS_DEPARTMENTS.length === 1
+                ? isAr
+                  ? `المقررات الدراسية المخصصة لقسم ${ACTIVE_LOTUS_DEPARTMENTS[0].nameAr} (الفرقة الأولى ← الرابعة بنظام الساعات المعتمدة).`
+                  : `${ACTIVE_LOTUS_DEPARTMENTS[0].nameEn} curriculum (Academic Years 1 to 4 — Credit Hours).`
+                : isAr
+                ? 'الأقسام المفعّلة بجامعة اللوتس للفرق من الأولى إلى الرابعة بنظام الساعات المعتمدة.'
+                : 'Enabled departments at Lotus University (Minya) across Academic Years 1 to 4.'}
             </p>
           </>
         ) : (
@@ -274,10 +288,12 @@ function SubjectsContent() {
               aria-label={isAr ? 'اختر القسم العلمي بجامعة اللوتس' : 'Select Lotus Department'}
               className={`w-full ${isAr ? 'pr-10 pl-3' : 'pl-10 pr-3'} py-3 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/40 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer`}
             >
-              <option value="all">
-                {isAr ? 'كل أقسام جامعة اللوتس الأربعة' : 'All 4 Lotus Departments'}
-              </option>
-              {LOTUS_DEPARTMENTS.map((dept) => (
+              {ACTIVE_LOTUS_DEPARTMENTS.length > 1 && (
+                <option value="all">
+                  {isAr ? 'كل الأقسام المفعّلة بجامعة اللوتس' : 'All Active Lotus Departments'}
+                </option>
+              )}
+              {ACTIVE_LOTUS_DEPARTMENTS.map((dept) => (
                 <option key={dept.id} value={dept.id}>
                   {dept.icon} {isAr ? dept.nameAr : dept.nameEn}
                 </option>

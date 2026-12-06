@@ -27,6 +27,7 @@ export interface LotusDepartmentInfo {
   color: string;
   descriptionAr: string;
   descriptionEn: string;
+  enabled: boolean;
 }
 
 export const LOTUS_DEPARTMENTS: LotusDepartmentInfo[] = [
@@ -40,6 +41,7 @@ export const LOTUS_DEPARTMENTS: LotusDepartmentInfo[] = [
     color: 'bg-emerald-600',
     descriptionAr: 'الكيمياء الإكلينيكية، أمراض الدم، بنك الدم، الميكروبيولوجيا التشخيصية، والتشخيص الجزيئي.',
     descriptionEn: 'Clinical chemistry, hematology, blood banking, diagnostic microbiology, and molecular diagnostics.',
+    enabled: false,
   },
   {
     id: 'radiology_tech',
@@ -51,6 +53,7 @@ export const LOTUS_DEPARTMENTS: LotusDepartmentInfo[] = [
     color: 'bg-sky-600',
     descriptionAr: 'الأشعة السينية، الأشعة المقطعية CT، الرنين المغناطيسي MRI، السونار، والطب النووي.',
     descriptionEn: 'Conventional radiography, CT, MRI, ultrasound & Doppler, nuclear medicine, and radiation protection.',
+    enabled: true,
   },
   {
     id: 'dental_prosthetics',
@@ -62,6 +65,7 @@ export const LOTUS_DEPARTMENTS: LotusDepartmentInfo[] = [
     color: 'bg-violet-600',
     descriptionAr: 'تشريح الأسنان، التركيبات الثابتة والمتحركة، الخزف السني، وتقنيات الـ CAD/CAM وزراعة الأسنان.',
     descriptionEn: 'Dental anatomy, fixed & removable prosthodontics, dental ceramics, CAD/CAM, and implant prosthetics.',
+    enabled: false,
   },
   {
     id: 'biomedical_equip',
@@ -73,8 +77,18 @@ export const LOTUS_DEPARTMENTS: LotusDepartmentInfo[] = [
     color: 'bg-amber-600',
     descriptionAr: 'الإلكترونيات الطبية، أجهزة العناية المركزة والعمليات، صيانة أجهزة الأشعة والمختبرات، والمعايرة.',
     descriptionEn: 'Medical electronics, ICU & life-support devices, imaging equipment engineering, calibration, and hospital safety.',
+    enabled: false,
   },
 ];
+
+export const ACTIVE_LOTUS_DEPARTMENTS: LotusDepartmentInfo[] =
+  LOTUS_DEPARTMENTS.filter((d) => d.enabled);
+
+export const ACTIVE_LOTUS_DEPARTMENT_IDS: readonly LotusDepartmentId[] =
+  ACTIVE_LOTUS_DEPARTMENTS.map((d) => d.id);
+
+export const DEFAULT_LOTUS_DEPARTMENT_ID: LotusDepartmentId =
+  ACTIVE_LOTUS_DEPARTMENT_IDS[0] || 'radiology_tech';
 
 export const LOTUS_VALID_YEARS: readonly LotusYearLevel[] = [1, 2, 3, 4] as const;
 
@@ -1093,6 +1107,13 @@ export function isValidLotusDepartment(id: unknown): id is LotusDepartmentId {
   return (
     typeof id === 'string' &&
     LOTUS_DEPARTMENTS.some((d) => d.id === id)
+  );
+}
+
+export function isActiveLotusDepartment(id: unknown): id is LotusDepartmentId {
+  return (
+    typeof id === 'string' &&
+    ACTIVE_LOTUS_DEPARTMENT_IDS.includes(id as LotusDepartmentId)
   );
 }
 

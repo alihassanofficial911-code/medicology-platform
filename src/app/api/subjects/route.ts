@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/server/auth';
 import { db } from '@/lib/db';
+import { isActiveLotusDepartment } from '@/lib/data/lotusAppliedHealth';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,6 +27,14 @@ export async function GET(request: NextRequest) {
     ]);
 
     let filtered = allSubjects;
+    if (!isAdmin) {
+      filtered = filtered.filter((s) => {
+        if (s.facultyType !== 'applied_health_lotus') return true;
+        if (!s.departmentId || s.departmentId === 'shared') return true;
+        if (isActiveLotusDepartment(s.departmentId)) return true;
+        return Boolean(isVerifiedLotus && user?.departmentId === s.departmentId);
+      });
+    }
     if (facultyFilter === 'medicine' || facultyFilter === 'applied_health_lotus') {
       filtered = filtered.filter(
         (s) => (s.facultyType || 'medicine') === facultyFilter

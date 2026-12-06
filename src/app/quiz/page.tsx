@@ -32,6 +32,8 @@ import {
   getSubjectYearForUniversity,
   formatYearLevelLabel,
   getLotusSubjectsForStudent,
+  DEFAULT_LOTUS_DEPARTMENT_ID,
+  isActiveLotusDepartment,
 } from '@/lib/sample-data';
 import { LotusYearLevel, YearLevel } from '@/lib/types';
 import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
@@ -59,9 +61,21 @@ function QuizSetupForm() {
 
   const prioritizedSubjects = useMemo(() => {
     if (isLotusStudent) {
-      const lotusAll = subjects.filter((s) => s.facultyType === 'applied_health_lotus');
+      const lotusAll = subjects.filter(
+        (s) =>
+          s.facultyType === 'applied_health_lotus' &&
+          (user?.role === 'admin' ||
+            s.departmentId === 'shared' ||
+            !s.departmentId ||
+            isActiveLotusDepartment(s.departmentId) ||
+            (user?.verificationStatus === 'verified' && s.departmentId === user?.departmentId))
+      );
       const targetYear = ((activeUserYear >= 1 && activeUserYear <= 4 ? activeUserYear : 1) as LotusYearLevel);
-      const matched = getLotusSubjectsForStudent(user?.departmentId || 'lab_tech', targetYear);
+      const targetDept =
+        isActiveLotusDepartment(user?.departmentId) || user?.verificationStatus === 'verified'
+          ? (user?.departmentId || DEFAULT_LOTUS_DEPARTMENT_ID)
+          : DEFAULT_LOTUS_DEPARTMENT_ID;
+      const matched = getLotusSubjectsForStudent(targetDept, targetYear);
       const matchedIds = new Set(matched.map((s) => s.id));
       const currentYearList = lotusAll.filter((s) => matchedIds.has(s.id));
       const otherList = lotusAll.filter((s) => !matchedIds.has(s.id));
@@ -615,7 +629,13 @@ function QuizSetupForm() {
                 <span>{t('quiz.select.subject', 'المادة الدراسية')}</span>
               </label>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-                {language === 'ar' ? activeCurriculum.badgeAr : activeCurriculum.badgeEn}
+                {isLotusStudent
+                  ? language === 'ar'
+                    ? 'جامعة اللوتس (LUM) — علوم الأشعة والتصوير الطبي'
+                    : 'Lotus Univ (LUM) — Radiology & Medical Imaging'
+                  : language === 'ar'
+                  ? activeCurriculum.badgeAr
+                  : activeCurriculum.badgeEn}
               </span>
             </div>
 
@@ -623,7 +643,11 @@ function QuizSetupForm() {
             {prioritizedSubjects.currentYearList.length > 0 && (
               <div className="mb-2.5">
                 <span className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1.5 font-medium">
-                  {language === 'ar'
+                  {isLotusStudent
+                    ? language === 'ar'
+                      ? `مقررات الفرقة ${activeUserYear > 4 ? 1 : activeUserYear} — جامعة اللوتس (LUM):`
+                      : `Year ${activeUserYear > 4 ? 1 : activeUserYear} Courses — Lotus Univ (LUM):`
+                    : language === 'ar'
                     ? `مقررات ${formatYearLevelLabel(activeUserYear, 'ar')} في ${activeCurriculum.shortNameAr}:`
                     : `${formatYearLevelLabel(activeUserYear, 'en')} courses at ${activeCurriculum.shortNameEn}:`}
                 </span>
@@ -663,7 +687,11 @@ function QuizSetupForm() {
               <option value="">{language === 'ar' ? '-- اختر المادة الدراسية --' : '-- Select Medical Course --'}</option>
               <optgroup
                 label={
-                  language === 'ar'
+                  isLotusStudent
+                    ? language === 'ar'
+                      ? `⭐ مقررات الفرقة ${activeUserYear > 4 ? 1 : activeUserYear} — جامعة اللوتس`
+                      : `⭐ Year ${activeUserYear > 4 ? 1 : activeUserYear} — Lotus Univ (LUM)`
+                    : language === 'ar'
                     ? `⭐ مقررات ${formatYearLevelLabel(activeUserYear, 'ar')} (${activeCurriculum.shortNameAr})`
                     : `⭐ ${formatYearLevelLabel(activeUserYear, 'en')} (${activeCurriculum.shortNameEn})`
                 }
@@ -677,16 +705,26 @@ function QuizSetupForm() {
               {prioritizedSubjects.otherList.length > 0 && (
                 <optgroup
                   label={
-                    language === 'ar'
+                    isLotusStudent
+                      ? language === 'ar'
+                        ? '📚 باقي مقررات جامعة اللوتس'
+                        : '📚 Other Lotus Courses'
+                      : language === 'ar'
                       ? `📚 باقي المقررات (نظام 5+2 — ${activeCurriculum.shortNameAr})`
                       : `📚 Other Courses (5+2 — ${activeCurriculum.shortNameEn})`
                   }
                 >
                   {prioritizedSubjects.otherList.map((s) => {
-                    const yr = getSubjectYearForUniversity(s.id, activeCurriculum.id, s.yearLevel);
+                    const yr = isLotusStudent
+                      ? s.yearLevel
+                      : getSubjectYearForUniversity(s.id, activeCurriculum.id, s.yearLevel);
                     return (
                       <option key={s.id} value={s.id}>
-                        {language === 'ar'
+                        {isLotusStudent
+                          ? language === 'ar'
+                            ? `${s.icon} ${s.nameAr} — الفرقة ${yr}`
+                            : `${s.icon} ${s.nameEn} — Year ${yr}`
+                          : language === 'ar'
                           ? `${s.icon} ${s.nameAr} — ${formatYearLevelLabel(yr, 'ar', true)}`
                           : `${s.icon} ${s.nameEn} — ${formatYearLevelLabel(yr, 'en', true)}`}
                       </option>

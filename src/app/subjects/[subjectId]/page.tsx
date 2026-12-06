@@ -30,6 +30,7 @@ import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
 import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
+import { isActiveLotusDepartment } from '@/lib/sample-data';
 import { PublicVideoInfo } from '@/lib/types';
 
 // In-memory client cache to guarantee 0ms instant transitions between subjects
@@ -200,6 +201,32 @@ export default function SubjectDetailPage() {
   }
 
   const isLotusSubject = subject.facultyType === 'applied_health_lotus';
+  const isDisabledLotusDept =
+    isLotusSubject &&
+    Boolean(subject.departmentId && subject.departmentId !== 'shared' && !isActiveLotusDepartment(subject.departmentId)) &&
+    user?.role !== 'admin';
+
+  if (isDisabledLotusDept) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-14 text-center space-y-4">
+        <div className="text-5xl">🔒</div>
+        <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+          {isAr
+            ? 'هذا القسم التخصصي قيد التجهيز وسيُفتح قريباً'
+            : 'This Specialized Department Will Open Soon'}
+        </h1>
+        <p className="text-sm text-slate-500 max-w-md mx-auto">
+          {isAr
+            ? 'المتاح حالياً لطلاب جامعة اللوتس بالمنيا هو قسم تكنولوجيا علوم الأشعة والتصوير الطبي والفرقة الأولى المشتركة.'
+            : 'Currently active at Lotus University (LUM) is Radiology & Medical Imaging Technology alongside Year 1 foundational courses.'}
+        </p>
+        <Link href="/subjects" className="btn-primary inline-block text-sm px-6 py-2.5">
+          {isAr ? 'العودة للمواد المتاحة' : 'Back to Available Courses'}
+        </Link>
+      </div>
+    );
+  }
+
   const isAuthorizedLotusViewer =
     !isLotusSubject ||
     user?.role === 'admin' ||

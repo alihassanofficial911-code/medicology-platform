@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server';
 import { normalizeYearLevel } from '@/lib/data/universityCurricula';
 import {
-  isLotusDepartmentId,
+  isActiveLotusDepartment,
   LOTUS_UNIVERSITY_NAME_AR,
   normalizeLotusYearLevel,
 } from '@/lib/data/lotusAppliedHealth';
@@ -86,12 +86,15 @@ export async function POST(request: NextRequest) {
     if (facultyType === 'applied_health_lotus') {
       cleanUniversity = LOTUS_UNIVERSITY_NAME_AR;
 
-      if (!isLotusDepartmentId(departmentIdRaw)) {
+      const isAlreadyVerifiedExistingDept =
+        auth.user.verificationStatus === 'verified' &&
+        auth.user.departmentId === departmentIdRaw;
+      if (!isActiveLotusDepartment(departmentIdRaw) && !isAlreadyVerifiedExistingDept) {
         return NextResponse.json(
           {
             success: false,
             code: 'DEPARTMENT_REQUIRED',
-            error: 'يرجى اختيار القسم الدراسي بكلية تكنولوجيا العلوم الصحية التطبيقية — جامعة اللوتس',
+            error: 'هذا القسم غير مفعّل حالياً. القسم المتاح هو تكنولوجيا علوم الأشعة والتصوير الطبي بجامعة اللوتس.',
           },
           { status: 400 }
         );

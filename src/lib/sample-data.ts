@@ -3,6 +3,9 @@ import { universities, years, subjects, doesYearPassCoverSubject, getSubjectShor
 import {
   LOTUS_CURRICULUM_SUBJECTS,
   LOTUS_DEPARTMENTS,
+  ACTIVE_LOTUS_DEPARTMENTS,
+  ACTIVE_LOTUS_DEPARTMENT_IDS,
+  DEFAULT_LOTUS_DEPARTMENT_ID,
   LOTUS_YEAR_SUMMARIES,
   LOTUS_UNIVERSITY_ID,
   LOTUS_UNIVERSITY_NAME_AR,
@@ -20,6 +23,7 @@ import {
   isLotusUniversity,
   isLotusSubjectId,
   isLotusDepartmentId,
+  isActiveLotusDepartment,
   formatLotusYearLabel,
 } from './data/lotusAppliedHealth';
 import {
@@ -43,6 +47,9 @@ export {
   getSubjectShortLabel,
   LOTUS_CURRICULUM_SUBJECTS,
   LOTUS_DEPARTMENTS,
+  ACTIVE_LOTUS_DEPARTMENTS,
+  ACTIVE_LOTUS_DEPARTMENT_IDS,
+  DEFAULT_LOTUS_DEPARTMENT_ID,
   LOTUS_YEAR_SUMMARIES,
   LOTUS_UNIVERSITY_ID,
   LOTUS_UNIVERSITY_NAME_AR,
@@ -61,6 +68,7 @@ export {
   isLotusUniversity,
   isLotusSubjectId,
   isLotusDepartmentId,
+  isActiveLotusDepartment,
   formatLotusYearLabel,
   UNIVERSITY_CURRICULA,
   EMLE_NATIONAL_CYCLES,

@@ -5,7 +5,7 @@ import { supabaseAdmin, isSupabaseServerConfigured } from '@/lib/supabase/server
 import { checkRateLimitDistributed, extractClientIp } from '@/lib/server/rate-limit';
 import { normalizeYearLevel } from '@/lib/data/universityCurricula';
 import {
-  isLotusDepartmentId,
+  isActiveLotusDepartment,
   LOTUS_UNIVERSITY_NAME_AR,
   normalizeLotusYearLevel,
 } from '@/lib/data/lotusAppliedHealth';
@@ -130,13 +130,13 @@ export async function POST(request: NextRequest) {
       // Lock university exclusively to Lotus University in Minya
       cleanUniversity = LOTUS_UNIVERSITY_NAME_AR;
 
-      if (!isLotusDepartmentId(departmentIdRaw)) {
+      if (!isActiveLotusDepartment(departmentIdRaw)) {
         return NextResponse.json(
           {
             success: false,
             code: 'DEPARTMENT_REQUIRED',
-            error: 'يرجى اختيار القسم الدراسي بكلية تكنولوجيا العلوم الصحية التطبيقية — جامعة اللوتس',
-            errorEn: 'Please select a valid Lotus Applied Health Sciences department',
+            error: 'هذا القسم غير مفعّل للتسجيل حالياً. القسم المتاح هو تكنولوجيا علوم الأشعة والتصوير الطبي بجامعة اللوتس.',
+            errorEn: 'This department is currently disabled. Only Radiology & Medical Imaging Technology is active.',
           },
           { status: 400 }
         );

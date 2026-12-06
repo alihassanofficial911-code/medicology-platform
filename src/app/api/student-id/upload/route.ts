@@ -11,7 +11,7 @@ import {
   deleteStoredStudentIdCard,
 } from '@/lib/server/student-id';
 import { db } from '@/lib/db';
-import { isLotusDepartmentId } from '@/lib/data/lotusAppliedHealth';
+import { isActiveLotusDepartment } from '@/lib/data/lotusAppliedHealth';
 
 export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request);
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
   if (studentIdNumberRaw) {
     profileUpdates.studentIdNumber = studentIdNumberRaw.slice(0, 64);
   }
-  if (isLotusDepartmentId(departmentIdRaw)) {
+  if (isActiveLotusDepartment(departmentIdRaw)) {
     profileUpdates.departmentId = departmentIdRaw;
   }
   if (yearLevelRaw !== null && yearLevelRaw !== '') {

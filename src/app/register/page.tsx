@@ -17,6 +17,7 @@ import {
   UNIVERSITY_CURRICULA,
   resolveUniversityCurriculum,
   LOTUS_UNIVERSITY_NAME_AR,
+  DEFAULT_LOTUS_DEPARTMENT_ID,
 } from '@/lib/sample-data';
 import { FacultyType, LotusDepartmentId, YearLevel } from '@/lib/types';
 import FacultyTrackSelector from '@/components/auth/FacultyTrackSelector';
@@ -30,7 +31,7 @@ function RegisterForm() {
   const [facultyType, setFacultyType] = useState<FacultyType>('medicine');
   const [university, setUniversity] = useState(UNIVERSITY_CURRICULA[0].nameAr);
   const [yearLevel, setYearLevel] = useState<YearLevel>(1);
-  const [departmentId, setDepartmentId] = useState<LotusDepartmentId>('lab_tech');
+  const [departmentId, setDepartmentId] = useState<LotusDepartmentId>(DEFAULT_LOTUS_DEPARTMENT_ID);
   const [studentIdNumber, setStudentIdNumber] = useState('');
   const [idCardFile, setIdCardFile] = useState<File | null>(null);
 

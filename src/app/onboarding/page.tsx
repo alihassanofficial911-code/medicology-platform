@@ -17,6 +17,8 @@ import {
   UNIVERSITY_CURRICULA,
   resolveUniversityCurriculum,
   LOTUS_UNIVERSITY_NAME_AR,
+  DEFAULT_LOTUS_DEPARTMENT_ID,
+  isActiveLotusDepartment,
 } from '@/lib/sample-data';
 import { FacultyType, LotusDepartmentId, YearLevel } from '@/lib/types';
 import FacultyTrackSelector from '@/components/auth/FacultyTrackSelector';
@@ -57,7 +59,7 @@ function OnboardingContent() {
   const [facultyType, setFacultyType] = useState<FacultyType>('medicine');
   const [university, setUniversity] = useState(UNIVERSITY_CURRICULA[0].nameAr);
   const [yearLevel, setYearLevel] = useState<YearLevel>(1);
-  const [departmentId, setDepartmentId] = useState<LotusDepartmentId>('lab_tech');
+  const [departmentId, setDepartmentId] = useState<LotusDepartmentId>(DEFAULT_LOTUS_DEPARTMENT_ID);
   const [studentIdNumber, setStudentIdNumber] = useState('');
   const [idCardFile, setIdCardFile] = useState<File | null>(null);
   const [phone, setPhone] = useState('');
@@ -70,7 +72,11 @@ function OnboardingContent() {
     if (user.facultyType === 'applied_health_lotus') {
       setFacultyType('applied_health_lotus');
       setUniversity(LOTUS_UNIVERSITY_NAME_AR);
-      if (user.departmentId) setDepartmentId(user.departmentId);
+      setDepartmentId(
+        isActiveLotusDepartment(user.departmentId) || user.verificationStatus === 'verified'
+          ? (user.departmentId || DEFAULT_LOTUS_DEPARTMENT_ID)
+          : DEFAULT_LOTUS_DEPARTMENT_ID
+      );
       if (user.studentIdNumber) setStudentIdNumber(user.studentIdNumber);
     } else if (user.university && user.university !== 'كلية الطب البشري') {
       const matched = resolveUniversityCurriculum(user.university);

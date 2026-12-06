@@ -66,7 +66,11 @@ import {
   POST as postAdminLotusVerifications,
 } from '../src/app/api/admin/lotus-verifications/route';
 import { GET as getSubjectsCatalog } from '../src/app/api/subjects/route';
-import { LOTUS_CURRICULUM_SUBJECTS, LOTUS_DEPARTMENTS } from '../src/lib/data/lotusAppliedHealth';
+import {
+  LOTUS_CURRICULUM_SUBJECTS,
+  LOTUS_DEPARTMENTS,
+  ACTIVE_LOTUS_DEPARTMENT_IDS,
+} from '../src/lib/data/lotusAppliedHealth';
 
 let passed = 0;
 let failed = 0;
@@ -1291,13 +1295,16 @@ async function runTests() {
   console.log('\n🧪 Running Phase 22: Lotus Applied Health & Private ID Verification Tests...');
 
   assert(
-    LOTUS_DEPARTMENTS.length === 4 && LOTUS_CURRICULUM_SUBJECTS.length === 54,
-    'Lotus Applied Health curriculum has 4 official departments and 54 subjects across Years 1-4'
+    LOTUS_DEPARTMENTS.length === 4 &&
+      ACTIVE_LOTUS_DEPARTMENT_IDS.length === 1 &&
+      ACTIVE_LOTUS_DEPARTMENT_IDS[0] === 'radiology_tech' &&
+      LOTUS_CURRICULUM_SUBJECTS.length === 54,
+    'Lotus Applied Health keeps all 4 departments & 54 subjects while exposing only radiology_tech as active'
   );
 
   const uniqueSuffix = Date.now().toString(36);
-  // 22a. Reject registering Lotus student without ID card or studentIdNumber (400 ID_CARD_REQUIRED)
-  const missingIdRegRes = await postAuthRegister(
+  // 22a. Reject temporarily disabled department (e.g. lab_tech) AND reject active radiology_tech without ID card (400)
+  const disabledDeptRegRes = await postAuthRegister(
     new NextRequest('http://localhost:3000/api/auth/register', {
       method: 'POST',
       headers: {
@@ -1308,7 +1315,29 @@ async function runTests() {
         facultyType: 'applied_health_lotus',
         departmentId: 'lab_tech',
         yearLevel: 2,
-        name: 'طالب بدون كارنيه',
+        name: 'طالب مختبرات مؤجل',
+        email: `disabled-dept-${uniqueSuffix}@example.com`,
+        password: 'Password123!',
+      }),
+    })
+  );
+  assert(
+    disabledDeptRegRes.status === 400,
+    'POST /api/auth/register rejects temporarily disabled Lotus departments (lab_tech) with 400'
+  );
+
+  const missingIdRegRes = await postAuthRegister(
+    new NextRequest('http://localhost:3000/api/auth/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-forwarded-for': `10.10.${Math.floor(Math.random() * 200) + 2}.1`,
+      },
+      body: JSON.stringify({
+        facultyType: 'applied_health_lotus',
+        departmentId: 'radiology_tech',
+        yearLevel: 2,
+        name: 'طالب أشعة بدون كارنيه',
         email: `no-id-${uniqueSuffix}@example.com`,
         password: 'Password123!',
       }),
@@ -1317,7 +1346,7 @@ async function runTests() {
   const missingIdRegBody = await missingIdRegRes.json();
   assert(
     missingIdRegRes.status === 400 && missingIdRegBody.code === 'ID_CARD_REQUIRED',
-    'POST /api/auth/register rejects Lotus Applied Health registration without student ID card (400 ID_CARD_REQUIRED)'
+    'POST /api/auth/register rejects active Lotus radiology_tech registration without student ID card (400 ID_CARD_REQUIRED)'
   );
 
   // 22b. Reject invalid/fake image upload (non-image/SVG magic bytes disguised as JPEG) -> 400

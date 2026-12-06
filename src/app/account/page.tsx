@@ -32,6 +32,8 @@ import {
   getLotusDepartmentById,
   getLotusSubjectsForStudent,
   LOTUS_UNIVERSITY_NAME_AR,
+  DEFAULT_LOTUS_DEPARTMENT_ID,
+  isActiveLotusDepartment,
 } from '@/lib/sample-data';
 import FacultyTrackSelector from '@/components/auth/FacultyTrackSelector';
 import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
@@ -51,7 +53,7 @@ export default function AccountPage() {
   const [editFacultyType, setEditFacultyType] = useState<FacultyType>('medicine');
   const [editUniversity, setEditUniversity] = useState('');
   const [editYearLevel, setEditYearLevel] = useState<YearLevel>(1);
-  const [editDepartmentId, setEditDepartmentId] = useState<LotusDepartmentId>('lab_tech');
+  const [editDepartmentId, setEditDepartmentId] = useState<LotusDepartmentId>(DEFAULT_LOTUS_DEPARTMENT_ID);
   const [editStudentIdNumber, setEditStudentIdNumber] = useState('');
   const [editIdCardFile, setEditIdCardFile] = useState<File | null>(null);
   const [savingAcademic, setSavingAcademic] = useState(false);
@@ -68,7 +70,11 @@ export default function AccountPage() {
       setEditFacultyType(fType);
       if (fType === 'applied_health_lotus') {
         setEditUniversity(LOTUS_UNIVERSITY_NAME_AR);
-        if (user.departmentId) setEditDepartmentId(user.departmentId);
+        setEditDepartmentId(
+          isActiveLotusDepartment(user.departmentId) || user.verificationStatus === 'verified'
+            ? (user.departmentId || DEFAULT_LOTUS_DEPARTMENT_ID)
+            : DEFAULT_LOTUS_DEPARTMENT_ID
+        );
         if (user.studentIdNumber) setEditStudentIdNumber(user.studentIdNumber);
       } else {
         const matched = resolveUniversityCurriculum(user.university);
@@ -192,7 +198,9 @@ export default function AccountPage() {
   const lotusDept = getLotusDepartmentById(user.departmentId);
   const lotusYearCourses = isLotusUser
     ? getLotusSubjectsForStudent(
-        user.departmentId || 'lab_tech',
+        isActiveLotusDepartment(user.departmentId) || user.verificationStatus === 'verified'
+          ? (user.departmentId || DEFAULT_LOTUS_DEPARTMENT_ID)
+          : DEFAULT_LOTUS_DEPARTMENT_ID,
         ((user.yearLevel >= 1 && user.yearLevel <= 4 ? user.yearLevel : 1) as LotusYearLevel)
       )
     : [];

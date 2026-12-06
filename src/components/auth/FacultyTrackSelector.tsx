@@ -20,7 +20,8 @@ import {
   resolveUniversityCurriculum,
   formatYearLevelLabel,
   getSubjectShortLabel,
-  LOTUS_DEPARTMENTS,
+  ACTIVE_LOTUS_DEPARTMENTS,
+  DEFAULT_LOTUS_DEPARTMENT_ID,
   LOTUS_YEARS,
   LOTUS_UNIVERSITY_NAME_AR,
   LOTUS_UNIVERSITY_NAME_EN,
@@ -177,6 +178,9 @@ export default function FacultyTrackSelector({
             onClick={() => {
               onFacultyTypeChange('applied_health_lotus');
               onUniversityChange(LOTUS_UNIVERSITY_NAME_AR);
+              if (!ACTIVE_LOTUS_DEPARTMENTS.some((d) => d.id === departmentId)) {
+                onDepartmentIdChange(DEFAULT_LOTUS_DEPARTMENT_ID);
+              }
               if (yearLevel > 4 || yearLevel < 1) {
                 onYearLevelChange(1);
               }
@@ -212,8 +216,12 @@ export default function FacultyTrackSelector({
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
               {isAr
-                ? 'نظام الساعات المعتمدة (4 فرق • 4 أقسام رسمية) — يتطلب التحقق بالكارنيه.'
-                : 'Credit Hours (Years 1–4 • 4 Official Departments) — Mandatory LUM ID Card.'}
+                ? ACTIVE_LOTUS_DEPARTMENTS.length === 1
+                  ? `نظام الساعات المعتمدة (4 فرق • ${ACTIVE_LOTUS_DEPARTMENTS[0].nameAr}) — يتطلب التحقق بالكارنيه.`
+                  : 'نظام الساعات المعتمدة (4 فرق • الأقسام المفعّلة) — يتطلب التحقق بالكارنيه.'
+                : ACTIVE_LOTUS_DEPARTMENTS.length === 1
+                ? `Credit Hours (Years 1–4 • ${ACTIVE_LOTUS_DEPARTMENTS[0].nameEn}) — Mandatory LUM ID.`
+                : 'Credit Hours (Years 1–4) — Mandatory LUM ID.'}
             </p>
           </button>
         </div>
@@ -350,18 +358,22 @@ export default function FacultyTrackSelector({
             </span>
           </div>
 
-          {/* 4 Official Lotus Departments */}
+          {/* Active Lotus Department(s) */}
           <div>
             <label className="block text-xs sm:text-sm font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-1.5">
-              <span>🧪</span>
+              <span>🩻</span>
               <span>
-                {isAr
-                  ? '2. اختر القسم الدراسي (الأقسام الأربعة الرسمية بجامعة اللوتس):'
-                  : '2. Select Official Department (Lotus University LUM):'}
+                {ACTIVE_LOTUS_DEPARTMENTS.length === 1
+                  ? isAr
+                    ? '2. القسم الدراسي المتاح حالياً بجامعة اللوتس (محدد تلقائياً):'
+                    : '2. Available Department at Lotus University (Auto-Selected):'
+                  : isAr
+                  ? '2. اختر القسم الدراسي بجامعة اللوتس:'
+                  : '2. Select Department at Lotus University (LUM):'}
               </span>
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {LOTUS_DEPARTMENTS.map((dept) => {
+            <div className={`grid grid-cols-1 ${ACTIVE_LOTUS_DEPARTMENTS.length > 1 ? 'sm:grid-cols-2' : ''} gap-2.5`}>
+              {ACTIVE_LOTUS_DEPARTMENTS.map((dept) => {
                 const selected = departmentId === dept.id;
                 return (
                   <button
