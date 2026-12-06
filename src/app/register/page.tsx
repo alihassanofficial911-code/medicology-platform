@@ -323,16 +323,18 @@ function RegisterForm() {
               {isAr ? 'التسجيل السريع بحساب Google' : 'Sign up with Google'}
             </a>
 
-            <button
-              type="button"
-              onClick={() => {
-                loginAsGuest();
-                router.push('/');
-              }}
-              className="btn-secondary w-full py-2.5 text-xs font-semibold flex items-center justify-center gap-2"
-            >
-              {isAr ? 'المتابعة كزائر (طب بشري فقط)' : 'Continue as Guest (Medicine)'}
-            </button>
+            {facultyType === 'medicine' && (
+              <button
+                type="button"
+                onClick={() => {
+                  loginAsGuest();
+                  router.push('/');
+                }}
+                className="btn-secondary w-full py-2.5 text-xs font-semibold flex items-center justify-center gap-2"
+              >
+                {isAr ? 'المتابعة كزائر (طب بشري فقط)' : 'Continue as Guest (Medicine)'}
+              </button>
+            )}
           </div>
 
           <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-700 text-center">
