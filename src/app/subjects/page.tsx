@@ -204,7 +204,7 @@ function SubjectsContent() {
             }`}
           >
             <span>🩺</span>
-            <span>{isAr ? 'الطب البشري (5+2)' : 'Human Medicine (5+2)'}</span>
+            <span>{isAr ? 'كلية الطب البشري' : 'Human Medicine'}</span>
           </button>
 
           <button
@@ -237,8 +237,8 @@ function SubjectsContent() {
               <Sparkles className="w-3.5 h-3.5" />
               <span>
                 {isAr
-                  ? 'حصري لطلاب جامعة اللوتس بالمنيا (LUM) — نظام الساعات المعتمدة'
-                  : 'Exclusive to Lotus University in Minya (LUM) • Credit Hours'}
+                  ? 'برنامج جامعة اللوتس بالمنيا • المسار الأكاديمي المعتمد'
+                  : 'Lotus University Program • Accredited Academic Track'}
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl md:text-4xl font-black mb-2 text-slate-900 dark:text-white">
@@ -249,11 +249,11 @@ function SubjectsContent() {
             <p className="text-slate-500 dark:text-slate-400 text-sm max-w-2xl mx-auto">
               {ACTIVE_LOTUS_DEPARTMENTS.length === 1
                 ? isAr
-                  ? `المقررات الدراسية المخصصة لقسم ${ACTIVE_LOTUS_DEPARTMENTS[0].nameAr} (الفرقة الأولى ← الرابعة بنظام الساعات المعتمدة).`
-                  : `${ACTIVE_LOTUS_DEPARTMENTS[0].nameEn} curriculum (Academic Years 1 to 4 — Credit Hours).`
+                  ? `المقررات الأكاديمية لقسم ${ACTIVE_LOTUS_DEPARTMENTS[0].nameAr} عبر 4 فرق دراسية.`
+                  : `${ACTIVE_LOTUS_DEPARTMENTS[0].nameEn} curriculum across 4 academic years.`
                 : isAr
-                ? 'الأقسام المفعّلة بجامعة اللوتس للفرق من الأولى إلى الرابعة بنظام الساعات المعتمدة.'
-                : 'Enabled departments at Lotus University (Minya) across Academic Years 1 to 4.'}
+                ? 'المقررات الأكاديمية للأقسام المفعّلة بجامعة اللوتس عبر 4 فرق دراسية.'
+                : 'Academic courses for enabled departments at Lotus University across 4 academic years.'}
             </p>
           </>
         ) : (
@@ -263,7 +263,7 @@ function SubjectsContent() {
               <span>{isAr ? activeCurriculum.badgeAr : activeCurriculum.badgeEn}</span>
             </div>
             <h1 className="text-xl sm:text-2xl md:text-4xl font-black mb-2 text-slate-900 dark:text-white">
-              {isAr ? 'المواد والمقررات الدراسية (نظام 5+2)' : 'Medical Courses & Modules (5+2 System)'}
+              {isAr ? 'المواد والمقررات الطبية' : 'Medical Courses & Modules'}
             </h1>
             <p className="text-slate-500 dark:text-slate-400 text-sm max-w-2xl mx-auto">
               {selectedYear
@@ -271,8 +271,8 @@ function SubjectsContent() {
                   ? activeCurriculum.years[selectedYear as YearLevel]?.modulesSummaryAr
                   : activeCurriculum.years[selectedYear as YearLevel]?.modulesSummaryEn
                 : isAr
-                  ? 'مرتبة تلقائياً وفق لائحة كليتك المعتمدة بنظام 5+2 (5 سنوات دراسية + سنتين امتياز وEMLE)'
-                  : 'Automatically ordered according to your faculty 5+2 integrated curriculum & EMLE track'}
+                  ? 'مناهج الجامعات المصرية • السنوات 1–5 والامتياز واختبارات المعادلة (EMLE / USMLE)'
+                  : 'Years 1–5 & Internship • Egyptian Medical Curricula & EMLE / USMLE'}
             </p>
           </>
         )}
@@ -393,8 +393,8 @@ function SubjectsContent() {
           <span>
             {facultyTrack === 'applied_health_lotus'
               ? isAr
-                ? `${LOTUS_UNIVERSITY_NAME_AR} — نظام الساعات المعتمدة (الفصل الأول: يناير • الفصل الثاني: مايو–يونيو)`
-                : `${LOTUS_UNIVERSITY_NAME_EN} — Credit Hours (Sem 1: Jan • Sem 2: May–Jun)`
+                ? `${LOTUS_UNIVERSITY_NAME_AR} — الفصل الأول: يناير • الفصل الثاني: مايو–يونيو`
+                : `${LOTUS_UNIVERSITY_NAME_EN} — Sem 1: Jan • Sem 2: May–Jun`
               : isAr
               ? `${activeCurriculum.shortNameAr}: الترم الأول (${activeCurriculum.schedule.semester1Final.windowAr}) • الترم الثاني (${activeCurriculum.schedule.semester2Final.windowAr}) • أدوار EMLE (فبراير / مايو / نوفمبر)`
               : `${activeCurriculum.shortNameEn}: Sem 1 (${activeCurriculum.schedule.semester1Final.windowEn}) • Sem 2 (${activeCurriculum.schedule.semester2Final.windowEn}) • EMLE (Feb / May / Nov)`}
@@ -403,8 +403,8 @@ function SubjectsContent() {
         <span className="text-[10px] text-slate-400">
           {facultyTrack === 'applied_health_lotus'
             ? isAr
-              ? 'حصري للطلاب المعتمدين بكارنيه جامعة اللوتس'
-              : 'Verified LUM ID required'
+              ? 'يتطلب توثيق الهوية الجامعية لطلاب جامعة اللوتس'
+              : 'University ID Verification required'
             : isAr
             ? 'تُعتمد المواعيد النهائية وفق إعلان الكلية والمجلس الصحي المصري'
             : 'Final dates per Faculty & Egyptian Health Council'}
@@ -544,8 +544,8 @@ function SubjectsContent() {
                                 ? `${liveQCount} سؤالاً متاحاً`
                                 : `${liveQCount} Questions Ready`
                               : isAr
-                              ? '0 أسئلة — قريباً / بانتظار إضافة الأسئلة'
-                              : '0 Questions — Coming Soon'}
+                              ? 'يجري تحديث محتوى المقرر تباعاً'
+                              : 'Course content updating progressively'}
                           </div>
                         </div>
                       ) : (
@@ -573,11 +573,11 @@ function SubjectsContent() {
                       >
                         {user
                           ? isAr
-                            ? 'يتطلب اعتماد الكارنيه'
+                            ? 'بانتظار توثيق الهوية الجامعية'
                             : 'Verification Pending'
                           : isAr
-                          ? 'سجّل بكارنيه جامعة اللوتس'
-                          : 'Register with LUM ID'}
+                          ? 'سجّل بتوثيق جامعة اللوتس'
+                          : 'Register with University ID'}
                       </Link>
                     ) : (
                       <Link

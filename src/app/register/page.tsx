@@ -78,8 +78,8 @@ function RegisterForm() {
       if (!idCardFile) {
         setError(
           isAr
-            ? 'التسجيل لطلاب جامعة اللوتس بالمنيا يتطلب رفع صورة الكارنيه الجامعي'
-            : 'Uploading your Lotus University student ID card image is mandatory'
+            ? 'يتطلب التسجيل في برنامج جامعة اللوتس رفع صورة البطاقة الجامعية'
+            : 'Uploading your University ID photo is required for Lotus University registration'
         );
         return;
       }
@@ -171,11 +171,11 @@ function RegisterForm() {
               <span>
                 {facultyType === 'applied_health_lotus'
                   ? isAr
-                    ? 'حصري لطلاب جامعة اللوتس بالمنيا — العلوم الصحية التطبيقية'
-                    : 'Exclusive to Lotus University (LUM) Applied Health Sciences'
+                    ? 'برنامج جامعة اللوتس بالمنيا — العلوم الصحية التطبيقية'
+                    : 'Lotus University Program — Applied Health Sciences'
                   : isAr
-                  ? 'مخصص تلقائياً حسب لائحة كليتك بنظام 5+2 المعتمد'
-                  : 'Tailored to Your Egyptian 5+2 Faculty Curriculum'}
+                  ? 'مناهج الجامعات المصرية • السنوات 1–5 والامتياز'
+                  : 'Years 1–5 & Internship • Egyptian Medical Curricula'}
               </span>
             </div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">
@@ -183,8 +183,8 @@ function RegisterForm() {
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isAr
-                ? 'اختر الكلية والجامعة أولاً لضبط مسارك الدراسي والمقررات والمذكرات تلقائياً'
-                : 'Select your faculty first to configure your exact courses, schedule, and verification'}
+                ? 'اختر الكلية والجامعة لضبط مسارك الدراسي والمقررات الأكاديمية'
+                : 'Select your faculty and university to configure your academic track and courses'}
             </p>
           </div>
 
@@ -215,7 +215,7 @@ function RegisterForm() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100 dark:border-slate-700">
               <div className="sm:col-span-2 pt-3">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  {isAr ? 'الاسم بالكامل (مطابق للكارنيه)' : 'Full Name'}
+                  {isAr ? 'الاسم بالكامل (كما في البطاقة الجامعية)' : 'Full Name'}
                 </label>
                 <div className="relative">
                   <div className={`absolute inset-y-0 ${isAr ? 'right-0 pr-3' : 'left-0 pl-3'} flex items-center pointer-events-none`}>
@@ -298,8 +298,8 @@ function RegisterForm() {
                   <span>
                     {facultyType === 'applied_health_lotus'
                       ? isAr
-                        ? 'إرسال الكارنيه وإنشاء حساب جامعة اللوتس'
-                        : 'Submit ID & Create Lotus Account'
+                        ? 'إرسال طلب التوثيق وإنشاء الحساب'
+                        : 'Submit Verification & Create Account'
                       : isAr
                       ? `إنشاء الحساب وفتح منهج ${selectedCurriculum.shortNameAr}`
                       : `Create Account & Open ${selectedCurriculum.shortNameEn} Courses`}

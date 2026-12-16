@@ -171,8 +171,8 @@ export async function POST(request: NextRequest) {
           {
             success: false,
             code: 'ID_CARD_REQUIRED',
-            error: 'التسجيل لطلاب كلية تكنولوجيا العلوم الصحية — جامعة اللوتس يتطلب إدخال الرقم الجامعي ورفع صورة الكارنيه الجامعي',
-            errorEn: 'University ID number and student ID card image are mandatory for Lotus Applied Health students',
+            error: 'يتطلب التسجيل في برنامج جامعة اللوتس إدخال الرقم الجامعي ورفع صورة البطاقة الجامعية',
+            errorEn: 'University ID number and University ID photo are required for Lotus Applied Health students',
           },
           { status: 400 }
         );
@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
           {
             success: false,
             code: 'ID_CARD_TOO_LARGE',
-            error: 'الحد الأقصى لحجم صورة الكارنيه هو 5 ميجابايت',
+            error: 'الحد الأقصى لحجم صورة البطاقة الجامعية هو 5 ميجابايت',
           },
           { status: 413 }
         );
@@ -363,11 +363,11 @@ export async function POST(request: NextRequest) {
         verificationStatus: initialVerificationStatus,
         message:
           facultyType === 'applied_health_lotus'
-            ? 'تم استلام طلب تسجيلك وكارنيه جامعة اللوتس بنجاح! حسابك الآن قيد المراجعة وسيتم تفعيله فور اعتماد الكارنيه من إدارة المنصة.'
+            ? 'تم استلام طلب تسجيلك وصورة البطاقة الجامعية بنجاح. طلب التوثيق الآن قيد المراجعة وسيُفعّل حسابك فور الاعتماد.'
             : 'تم إنشاء الحساب بنجاح. يمكنك الآن تسجيل الدخول.',
         messageEn:
           facultyType === 'applied_health_lotus'
-            ? 'Registration received! Your Lotus University ID card is under review and will be activated once approved.'
+            ? 'Registration received! Your University ID verification is under review and your account will be activated upon approval.'
             : 'Account created successfully. You can now log in.',
       },
       { status: 201 }

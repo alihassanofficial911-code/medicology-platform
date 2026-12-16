@@ -21,8 +21,8 @@ const DEFAULT_PLANS: SubscriptionPlan[] = [
     titleAr: 'الباقة الشهرية الشاملة',
     titleEn: 'All-Access Monthly Pass',
     badgeAr: 'الأكثر طلباً ⭐',
-    descriptionAr: 'وصول غير محدود لجميع مواد بنك الأسئلة (16 مادة) عبر السنوات الدراسية الـ 5 ومسار الامتياز (نظام 5+2)',
-    descriptionEn: 'Unlimited access to all 16 subjects across all 5 academic years & EMLE Internship (5+2) for 30 days',
+    descriptionAr: 'وصول غير محدود لجميع مواد بنك الأسئلة (16 مادة) عبر السنوات الدراسية (1–5) ومسار الامتياز',
+    descriptionEn: 'Unlimited access to all 16 medical courses across Years 1–5 & Internship (EMLE) for 30 days',
     price: 149,
     originalPrice: 250,
     periodDays: 30,
@@ -147,7 +147,7 @@ const DEFAULT_ACTIVATION_CODES: ActivationCode[] = [
     maxUses: 200,
     usedCount: 5,
     isActive: true,
-    description: 'خصم 30% على باقة العام الدراسي 2026/2027 (نظام 5+2)',
+    description: 'خصم 30% على الباقة السنوية الشاملة للعام الدراسي 2026/2027',
   },
   {
     code: 'KASR50',
@@ -590,10 +590,10 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       const endDate = new Date(now.getTime() + subData.durationDays * 86400000);
       const subjectObj = subData.subjectId ? getSubjectById(subData.subjectId) : undefined;
 
-      let planTitleAr = 'اشتراك ممنوح من الإدارة';
-      if (subData.planType === 'monthly_all') planTitleAr = 'الباقة الشهرية الشاملة (منحة إدارية)';
-      else if (subData.planType === 'yearly_year') planTitleAr = `باقة ${formatYearLevelLabel(subData.yearLevel || 1, 'ar')} (منحة إدارية)`;
-      else if (subData.planType === 'single_subject') planTitleAr = `كورس ${subjectObj?.nameAr || subData.subjectId} (منحة)`;
+      let planTitleAr = 'اشتراك مفعّل من فريق Medicology';
+      if (subData.planType === 'monthly_all') planTitleAr = 'الباقة الشهرية الشاملة';
+      else if (subData.planType === 'yearly_year') planTitleAr = `الباقة السنوية — ${formatYearLevelLabel(subData.yearLevel || 1, 'ar')}`;
+      else if (subData.planType === 'single_subject') planTitleAr = `مقرر ${subjectObj?.nameAr || subData.subjectId}`;
 
       const newSub: UserSubscription = {
         id: 'sub-admin-' + Date.now(),

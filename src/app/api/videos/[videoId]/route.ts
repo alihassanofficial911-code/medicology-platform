@@ -50,7 +50,7 @@ export async function GET(
         {
           success: false,
           code: 'LOTUS_VERIFICATION_REQUIRED',
-          error: 'يتطلب الوصول لمحاضرات جامعة اللوتس اعتماد الكارنيه الجامعي أولاً',
+          error: 'يتطلب الوصول لمحاضرات برنامج جامعة اللوتس اعتماد توثيق الهوية الجامعية أولاً',
         },
         { status: 403 }
       );

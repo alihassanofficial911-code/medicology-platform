@@ -127,8 +127,8 @@ export default function WeakAreasCard({ compact = false, className = '' }: WeakA
         const emptyMsg =
           data.emptyReason === 'no_track_questions'
             ? isAr
-              ? 'لا توجد أسئلة مرفوعة بعد في مسارك الحالي.'
-              : 'No questions uploaded yet for your current track.'
+              ? 'يجري تحديث محتوى هذا المسار وإضافة الأسئلة تباعاً.'
+              : 'Questions for your current track are being updated progressively.'
             : isAr
             ? 'لا توجد محاولات كافية بعد لتحليل نقاط ضعفك — ابدأ اختباراً تدريبياً أولاً!'
             : 'Not enough attempt history yet — complete a quick practice quiz first!';
@@ -243,12 +243,12 @@ export default function WeakAreasCard({ compact = false, className = '' }: WeakA
           </div>
           <div>
             <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
-              {isAr ? 'يتطلب اعتماد الكارنيه الجامعي' : 'Lotus ID Verification Required'}
+              {isAr ? 'توثيق الهوية الجامعية مطلوب' : 'University ID Verification Required'}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
               {isAr
-                ? 'بعد اعتماد كارنيه جامعة اللوتس، سيقوم المحرك الذكي بتتبع أدائك وتوليد اختبارات نقاط الضعف المخصصة لقسمك.'
-                : 'Once your Lotus University ID is verified, adaptive weak-areas quizzes will unlock for your department.'}
+                ? 'بعد اعتماد توثيق الهوية الجامعية، سيتيح المحرك الذكي تتبع أدائك وتوليد اختبارات نقاط الضعف المخصصة لقسمك.'
+                : 'Once your University ID is verified, adaptive weak-areas quizzes will unlock for your department.'}
             </p>
           </div>
         </div>
@@ -273,8 +273,8 @@ export default function WeakAreasCard({ compact = false, className = '' }: WeakA
               <h3 className="font-black text-base text-slate-900 dark:text-white">
                 {isNoTrackQuestions
                   ? isAr
-                    ? 'لا توجد أسئلة مرفوعة بعد لمسارك الحالي'
-                    : 'No Questions Uploaded Yet for Your Track'
+                    ? 'يجري تحديث محتوى المقررات تباعاً'
+                    : 'Course Question Bank Updating Progressively'
                   : isAr
                   ? 'ابدأ أول اختبار لتفعيل تحليل نقاط الضعف'
                   : 'Complete a Practice Quiz to Unlock Weak-Areas'}
@@ -282,11 +282,11 @@ export default function WeakAreasCard({ compact = false, className = '' }: WeakA
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                 {isNoTrackQuestions
                   ? isAr
-                    ? 'مقررات قسم تكنولوجيا الأشعة بجامعة اللوتس بانتظار رفع الأسئلة المعتمدة (0 أسئلة حالياً). يمكنك تصفح المقررات والمذكرات المتاحة الآن.'
-                    : 'Lotus Radiology Tech courses currently have 0 uploaded questions. You can browse available course pages and notes in the meantime.'
+                    ? 'يجري تحديث محتوى مقررات قسم تكنولوجيا الأشعة بجامعة اللوتس وإضافة الأسئلة المعتمدة تباعاً. يمكنك استعراض المقررات المتاحة الآن.'
+                    : 'Questions for Lotus Radiology Technology courses are being updated progressively. You can browse available course pages in the meantime.'
                   : isAr
-                  ? 'بمجرد حل أول جلسة تدريب أو اختبار، سنحدد تلقائياً الشباتر الأقل دقة والأسئلة التي أخطأت فيها لبناء جلسة ذكية من 15 سؤالاً.'
-                  : 'As soon as you finish your first practice session, we will automatically rank your weakest chapters and missed questions into a 15-question drill.'}
+                  ? 'بمجرد إنهاء أول جلسة تدريب، نحدد الشباتر الأقل دقة والأسئلة التي أخطأت فيها لبناء جلسة ذكية من 15 سؤالاً.'
+                  : 'As soon as you finish your first practice session, we rank your lowest-accuracy chapters and missed questions into a targeted 15-question drill.'}
               </p>
               {errorMsg && (
                 <p className="text-xs text-rose-600 dark:text-rose-400 mt-2 font-semibold">{errorMsg}</p>

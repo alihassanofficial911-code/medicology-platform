@@ -57,9 +57,9 @@ export const years: YearInfo[] = [
   },
   {
     level: 6,
-    nameAr: 'الامتياز وEMLE (5+2)',
-    nameEn: 'Internship & EMLE (5+2)',
-    shortNameAr: 'الامتياز (5+2)',
+    nameAr: 'الامتياز وEMLE',
+    nameEn: 'Internship & EMLE',
+    shortNameAr: 'الامتياز',
     shortNameEn: 'Internship / EMLE',
     isInternship: true,
     subjects: [

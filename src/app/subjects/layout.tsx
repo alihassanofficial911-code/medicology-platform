@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Subjects & Medical Courses | المواد والمقررات — Medicology',
   description:
-    'Explore 16 Human Medicine (5+2) modules and Lotus University Applied Health Sciences courses with structured chapters and progress tracking. استعرض المواد والشباتر الدراسية على Medicology.',
+    'Explore 16 Human Medicine modules across Years 1–5 & Internship and Lotus University Applied Health Sciences courses with structured chapters and progress tracking. استعرض المواد والشباتر الدراسية على Medicology.',
   openGraph: {
     title: 'Medicology Subjects | المواد والمقررات الطبية',
     description:

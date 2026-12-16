@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           code: 'VERIFIED_IDENTITY_LOCKED',
-          error: 'بيانات الكارنيه والكلية الموثقة مقفلة بعد الاعتماد ولا يمكن تغيير الكلية يدوياً',
+          error: 'بيانات الهوية الجامعية والكلية الموثّقة مقفلة بعد الاعتماد ولا يمكن تغييرها يدوياً',
         },
         { status: 403 }
       );
@@ -135,7 +135,7 @@ export async function POST(request: NextRequest) {
           {
             success: false,
             code: 'VERIFIED_IDENTITY_LOCKED',
-            error: 'تم توثيق القسم بالكارنيه الجامعي ولا يمكن تغييره بعد الاعتماد',
+            error: 'تم توثيق التخصص بالبطاقة الجامعية ولا يمكن تغييره بعد الاعتماد',
           },
           { status: 403 }
         );
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
           {
             success: false,
             code: 'VERIFIED_IDENTITY_LOCKED',
-            error: 'تم توثيق الرقم الجامعي بالكارنيه ولا يمكن تعديله بعد الاعتماد',
+            error: 'تم توثيق الرقم الجامعي ولا يمكن تعديله بعد الاعتماد',
           },
           { status: 403 }
         );
@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
       if (idCardFile) {
         if (auth.user.verificationStatus === 'verified' && auth.user.role !== 'admin') {
           return NextResponse.json(
-            { error: 'تم توثيق الكارنيه بالفعل ولا يمكن تغييره', code: 'ALREADY_VERIFIED' },
+            { error: 'تم توثيق الهوية الجامعية بالفعل ولا يمكن تعديلها', code: 'ALREADY_VERIFIED' },
             { status: 403 }
           );
         }
@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
             {
               success: false,
               code: 'ID_CARD_TOO_LARGE',
-              error: 'الحد الأقصى لحجم صورة الكارنيه هو 5 ميجابايت',
+              error: 'الحد الأقصى لحجم صورة البطاقة الجامعية هو 5 ميجابايت',
             },
             { status: 413 }
           );
@@ -213,7 +213,7 @@ export async function POST(request: NextRequest) {
             {
               success: false,
               code: 'INVALID_ID_CARD_PATH',
-              error: 'مسار صورة الكارنيه غير صالح',
+              error: 'مسار صورة البطاقة الجامعية غير صالح',
             },
             { status: 403 }
           );
@@ -226,7 +226,7 @@ export async function POST(request: NextRequest) {
           {
             success: false,
             code: 'ID_CARD_REQUIRED',
-            error: 'لا يمكن إتمام الإعداد لطلاب جامعة اللوتس بدون رفع صورة الكارنيه الجامعي',
+            error: 'يتطلب إتمام الإعداد لطلاب جامعة اللوتس رفع صورة البطاقة الجامعية',
           },
           { status: 400 }
         );
@@ -342,11 +342,11 @@ export async function POST(request: NextRequest) {
       success: true,
       message:
         facultyType === 'applied_health_lotus' && nextVerificationStatus !== 'verified'
-          ? 'تم استلام بياناتك وكارنيه الجامعة! حسابك الآن قيد المراجعة.'
+          ? 'تم استلام بياناتك وصورة البطاقة الجامعية بنجاح — طلبك الآن قيد المراجعة.'
           : 'تم حفظ بياناتك الأكاديمية بنجاح!',
       messageEn:
         facultyType === 'applied_health_lotus' && nextVerificationStatus !== 'verified'
-          ? 'ID card submitted! Your account is pending admin verification.'
+          ? 'University ID submitted! Your verification request is under review.'
           : 'Academic profile completed successfully!',
       user: updatedUser,
       redirectTo,

@@ -93,7 +93,7 @@ export async function GET(
         {
           success: false,
           error: 'LOTUS_VERIFICATION_REQUIRED',
-          message: 'يتطلب تشغيل محاضرات جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
+          message: 'يتطلب تشغيل محاضرات برنامج جامعة اللوتس اعتماد توثيق الهوية الجامعية أولاً.',
         },
         { status: 403 }
       );
@@ -121,7 +121,7 @@ export async function GET(
             {
               success: false,
               error: 'LOTUS_VERIFICATION_REQUIRED',
-              message: 'يتطلب تشغيل محاضرات جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
+              message: 'يتطلب تشغيل محاضرات برنامج جامعة اللوتس اعتماد توثيق الهوية الجامعية أولاً.',
             },
             { status: 403 }
           );

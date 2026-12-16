@@ -171,8 +171,8 @@ function QuizSetupForm() {
     if (isUnverifiedLotus) {
       setError(
         language === 'ar'
-          ? 'يرجى انتظار اعتماد الكارنيه الجامعي أولاً لبدء الاختبار.'
-          : 'Please wait for your Lotus student ID verification before starting.'
+          ? 'يرجى انتظار اعتماد توثيق الهوية الجامعية قبل بدء الاختبار.'
+          : 'Please wait for University ID Verification before starting.'
       );
       return;
     }
@@ -180,8 +180,8 @@ function QuizSetupForm() {
     if (subject.facultyType === 'applied_health_lotus' && availableQuestions === 0) {
       setError(
         language === 'ar'
-          ? 'هذا المقرر لم تُضف له أسئلة بعد (0 أسئلة — قريباً).'
-          : 'This Lotus course currently has 0 questions added.'
+          ? 'يجري تحديث محتوى هذا المقرر وإضافة الأسئلة تباعاً.'
+          : 'Course content and questions are being updated progressively.'
       );
       return;
     }
@@ -545,8 +545,8 @@ function QuizSetupForm() {
 
             <p className="text-xs sm:text-sm text-indigo-100/80 mb-5 leading-relaxed font-medium">
               {language === 'ar'
-                ? 'بلوكات تدريبية كاملة بنظام 5+2 ومواصفات المجلس الصحي المصري (أدوار فبراير / مايو / نوفمبر)؛ تجمع حالات إكلينيكية متوازنة لقياس جاهزيتك للامتحان القومي تحت ضغط الوقت الفعلي مع تصحيح وشرح تفصيلي فوري.'
-                : 'Full timed blocks simulating the Egyptian Medical Licensing Examination (5+2 System — Feb/May/Nov cycles) & USMLE Step 1 with balanced vignettes, countdown timer, and comprehensive rationale.'}
+                ? 'بلوكات تدريبية متكاملة وفق مواصفات المجلس الصحي المصري (أدوار فبراير / مايو / نوفمبر)؛ تجمع حالات إكلينيكية متوازنة لقياس جاهزيتك للامتحان القومي تحت ضغط الوقت الفعلي مع تصحيح وشرح تفصيلي فوري.'
+                : 'Full timed blocks simulating the Egyptian Medical Licensing Examination (Feb/May/Nov cycles) & USMLE Step 1 with balanced clinical vignettes, countdown timer, and comprehensive rationales.'}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -740,8 +740,8 @@ function QuizSetupForm() {
                         ? '📚 باقي مقررات جامعة اللوتس'
                         : '📚 Other Lotus Courses'
                       : language === 'ar'
-                      ? `📚 باقي المقررات (نظام 5+2 — ${activeCurriculum.shortNameAr})`
-                      : `📚 Other Courses (5+2 — ${activeCurriculum.shortNameEn})`
+                      ? `📚 باقي المقررات — ${activeCurriculum.shortNameAr}`
+                      : `📚 Other Courses — ${activeCurriculum.shortNameEn}`
                   }
                 >
                   {prioritizedSubjects.otherList.map((s) => {

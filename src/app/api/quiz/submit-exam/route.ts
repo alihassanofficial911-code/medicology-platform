@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error: 'LOTUS_VERIFICATION_REQUIRED',
-          message: 'يتطلب الوصول لأسئلة وامتحانات جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
+          message: 'يتطلب الوصول لأسئلة وامتحانات برنامج جامعة اللوتس اعتماد توثيق الهوية الجامعية أولاً.',
         },
         { status: 403 }
       );
@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error: 'LOTUS_VERIFICATION_REQUIRED',
-            message: 'يتطلب تصحيح أسئلة جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
+            message: 'يتطلب تصحيح أسئلة برنامج جامعة اللوتس اعتماد توثيق الهوية الجامعية أولاً.',
           },
           { status: 403 }
         );

@@ -109,7 +109,7 @@ async function handleDecision(request: NextRequest) {
   if (action === 'reject' && rejectionReason.length < 3) {
     return NextResponse.json(
       {
-        error: 'يرجى كتابة سبب واضح للرفض (3 أحرف على الأقل) ليتمكن الطالب من تصحيح الكارنيه',
+        error: 'يرجى كتابة سبب واضح للرفض (3 أحرف على الأقل) ليتمكن الطالب من تصحيح البطاقة الجامعية',
         code: 'REJECTION_REASON_REQUIRED',
       },
       { status: 400 }
@@ -159,8 +159,8 @@ async function handleDecision(request: NextRequest) {
     action,
     message:
       action === 'approve'
-        ? 'تم اعتماد الكارنيه وتفعيل حساب الطالب بنجاح ✅'
-        : 'تم رفض الكارنيه مع إرسال السبب للطالب ❌',
+        ? 'تم اعتماد توثيق الهوية الجامعية وتفعيل حساب الطالب بنجاح ✅'
+        : 'تم رفض طلب التوثيق مع إرسال السبب للطالب ❌',
     user: safeUser,
   });
 }

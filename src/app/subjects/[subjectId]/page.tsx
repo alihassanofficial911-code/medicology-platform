@@ -243,17 +243,17 @@ export default function SubjectDetailPage() {
             <div className="text-5xl">🏛️</div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white">
               {isAr
-                ? 'هذا المقرر مخصص لطلاب جامعة اللوتس بالمنيا فقط'
-                : 'Exclusive to Lotus University (LUM) Students'}
+                ? 'برنامج جامعة اللوتس بالمنيا'
+                : 'Lotus University Program'}
             </h1>
             <p className="text-sm text-slate-500 max-w-md mx-auto">
               {isAr
-                ? 'للوصول لمقررات ومذكرات كلية تكنولوجيا العلوم الصحية التطبيقية، يجب إنشاء حساب طالب باللوتس ورفع الكارنيه الجامعي واعتماده.'
-                : 'Access requires registering as a Lotus University Applied Health student and ID card approval.'}
+                ? 'للوصول إلى مقررات كلية تكنولوجيا العلوم الصحية التطبيقية، يرجى إنشاء حساب وإتمام توثيق الهوية الجامعية.'
+                : 'Access to Applied Health Sciences courses requires registration and University ID Verification.'}
             </p>
             <div className="flex justify-center gap-3 pt-2">
               <Link href="/register" className="btn-primary text-sm px-6 py-2.5">
-                {isAr ? 'إنشاء حساب جامعة اللوتس' : 'Register with LUM ID'}
+                {isAr ? 'التسجيل وتوثيق الهوية الجامعية' : 'Register & Verify University ID'}
               </Link>
               <Link href="/subjects" className="btn-secondary text-sm px-6 py-2.5">
                 {isAr ? 'العودة للمواد' : 'Back to Subjects'}
@@ -356,11 +356,11 @@ export default function SubjectDetailPage() {
               <span className="badge-primary text-xs font-bold">
                 {isAr
                   ? subject.yearLevel === 6
-                    ? 'الامتياز وEMLE (5+2)'
-                    : `الفرقة ${subject.yearLevel} (نظام 5+2)`
+                    ? 'الامتياز وEMLE'
+                    : `الفرقة ${subject.yearLevel}`
                   : subject.yearLevel === 6
-                    ? 'Internship & EMLE (5+2)'
-                    : `Year ${subject.yearLevel} (5+2 System)`}
+                    ? 'Internship & EMLE'
+                    : `Year ${subject.yearLevel}`}
               </span>
               <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 {subject.chapters.length} {isAr ? 'أبواب سريرية' : 'Modules'}
@@ -398,7 +398,9 @@ export default function SubjectDetailPage() {
               </>
             ) : (
               <div className="px-4 py-3 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 text-center">
-                {isAr ? '⏳ بانتظار إضافة الأسئلة من الإدارة' : '⏳ Awaiting Admin Questions'}
+                {isAr
+                  ? 'يجري تحديث محتوى هذا المقرر وإضافة الأسئلة تباعاً'
+                  : 'Course content and questions are being updated progressively'}
               </div>
             )}
           </div>

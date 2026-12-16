@@ -64,14 +64,14 @@ export function parseValidYearLevel(value: unknown): {
   } else {
     return {
       valid: false,
-      error: 'Invalid yearLevel: must be Academic Year 1-5 or 6 (Internship/EMLE 5+2)',
+      error: 'Invalid yearLevel: must be Academic Year 1-5 or 6 (Internship & EMLE)',
     };
   }
 
   if (!Number.isInteger(parsed) || parsed < 1 || parsed > 6) {
     return {
       valid: false,
-      error: 'Invalid yearLevel: must be between 1 and 5 (or 6 for Internship/EMLE 5+2)',
+      error: 'Invalid yearLevel: must be between 1 and 5 (or 6 for Internship & EMLE)',
     };
   }
 

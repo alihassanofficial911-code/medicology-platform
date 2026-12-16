@@ -12,10 +12,10 @@ export const LOTUS_UNIVERSITY_NAME_AR = 'جامعة اللوتس بالمنيا 
 export const LOTUS_UNIVERSITY_NAME_EN = 'Lotus University in Minya (LUM) — Applied Health Sciences Technology';
 export const LOTUS_SHORT_NAME_AR = 'تكنولوجيا العلوم الصحية — جامعة اللوتس';
 export const LOTUS_SHORT_NAME_EN = 'LUM Applied Health';
-export const LOTUS_BADGE_AR = 'حصري لطلاب جامعة اللوتس بالمنيا';
-export const LOTUS_BADGE_EN = 'Exclusive for Lotus University in Minya (LUM)';
-export const LOTUS_BYLAW_AR = 'نظام الساعات المعتمدة (4 فرق دراسية — 4 أقسام تكنولوجية طبية)';
-export const LOTUS_BYLAW_EN = 'Credit-Hour System (4 Academic Years — 4 Medical Technology Departments)';
+export const LOTUS_BADGE_AR = 'برنامج جامعة اللوتس بالمنيا';
+export const LOTUS_BADGE_EN = 'Lotus University Program';
+export const LOTUS_BYLAW_AR = 'المسار الأكاديمي المعتمد — 4 فرق دراسية';
+export const LOTUS_BYLAW_EN = 'Accredited Academic Track • 4 Academic Years';
 
 export interface LotusDepartmentInfo {
   id: LotusDepartmentId;
@@ -1156,14 +1156,14 @@ export function formatLotusYearLabel(
   if (language === 'ar') {
     if (short) return info.shortAr;
     const names: Record<LotusYearLevel, string> = {
-      1: 'الفرقة الأولى — الساعات المعتمدة',
-      2: 'الفرقة الثانية — الساعات المعتمدة',
-      3: 'الفرقة الثالثة — الساعات المعتمدة',
-      4: 'الفرقة الرابعة — الساعات المعتمدة',
+      1: 'الفرقة الأولى',
+      2: 'الفرقة الثانية',
+      3: 'الفرقة الثالثة',
+      4: 'الفرقة الرابعة',
     };
     return names[yr];
   }
-  return short ? info.shortEn : `Year ${yr} — Credit Hours`;
+  return short ? info.shortEn : `Year ${yr}`;
 }
 
 /**

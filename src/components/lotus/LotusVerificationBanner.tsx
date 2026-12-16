@@ -47,8 +47,8 @@ export default function LotusVerificationBanner({
         <div>
           <div className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
             {isAr
-              ? 'حسابك موثّق ومعتمد كطالب في جامعة اللوتس بالمنيا (LUM) ✅'
-              : 'Your Lotus University (LUM) Student ID is Verified ✅'}
+              ? 'تم توثيق هويتك الجامعية بنجاح — جامعة اللوتس بالمنيا'
+              : 'University ID Verified — Lotus University'}
           </div>
           <div className="text-xs text-emerald-700 dark:text-emerald-300 mt-0.5">
             {dept ? (isAr ? dept.nameAr : dept.nameEn) : ''} • {LOTUS_UNIVERSITY_NAME_AR}
@@ -74,7 +74,7 @@ export default function LotusVerificationBanner({
       return;
     }
     if (!selectedFile) {
-      setErrorMsg(isAr ? 'يرجى اختيار صورة الكارنيه الجديدة' : 'Please select an ID card image');
+      setErrorMsg(isAr ? 'يرجى اختيار صورة البطاقة الجامعية' : 'Please select a University ID photo');
       return;
     }
 
@@ -99,8 +99,8 @@ export default function LotusVerificationBanner({
 
       setFeedback(
         isAr
-          ? 'تم إعادة رفع الكارنيه بنجاح! حسابك الآن قيد المراجعة.'
-          : 'ID card uploaded! Your account is now pending review.'
+          ? 'تم إرسال البطاقة الجامعية بنجاح — طلبك الآن قيد المراجعة.'
+          : 'University ID submitted — your verification request is under review.'
       );
       setSelectedFile(null);
       await refreshSession();
@@ -142,29 +142,29 @@ export default function LotusVerificationBanner({
             >
               {isRejected
                 ? isAr
-                  ? 'تم رفض الكارنيه — يتطلب إعادة الرفع'
-                  : 'ID Rejected — Re-upload Required'
+                  ? 'يتطلب إعادة رفع البطاقة الجامعية'
+                  : 'Verification Re-upload Required'
                 : isAr
-                ? 'حسابك في انتظار مراجعة الكارنيه الجامعي'
-                : 'Account Pending ID Verification'}
+                ? 'قيد توثيق الهوية الجامعية'
+                : 'University ID Verification Pending'}
             </span>
             <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
               {isRejected
                 ? isAr
-                  ? 'يرجى إعادة رفع صورة أوضح لكارنيه جامعة اللوتس'
-                  : 'Please Re-upload a Clear Lotus University ID Card'
+                  ? 'يرجى إعادة رفع صورة واضحة للبطاقة الجامعية'
+                  : 'Please Re-upload a Clear University ID Photo'
                 : isAr
-                ? 'مرحباً بك! جاري مراجعة كارنيه جامعة اللوتس الخاص بك'
-                : 'Welcome! Your Lotus University ID Card is Under Review'}
+                ? 'طلب توثيق الهوية الجامعية قيد المراجعة'
+                : 'Your University ID Verification Is Under Review'}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
               {isRejected
                 ? isAr
                   ? `سبب الرفض: ${user.verificationRejectionReason || 'الصورة غير واضحة أو الرقم الجامعي غير مطابق.'}`
-                  : `Reason: ${user.verificationRejectionReason || 'Image unclear or student ID mismatch.'}`
+                  : `Reason: ${user.verificationRejectionReason || 'Image unclear or University ID mismatch.'}`
                 : isAr
-                ? 'يتم مراجعة الكارنيه الجامعي من قِبل إدارة المنصة لضمان اقتصار المحتوى على طلاب كلية تكنولوجيا العلوم الصحية بجامعة اللوتس بالمنيا.'
-                : 'Our team is verifying your student ID to keep Lotus Applied Health courses exclusive to LUM students.'}
+                ? 'نجري مراجعة بيانات البطاقة الجامعية لتأكيد التحاقك بكلية تكنولوجيا العلوم الصحية التطبيقية بجامعة اللوتس بالمنيا.'
+                : 'We are reviewing your University ID to confirm enrollment in Applied Health Sciences at Lotus University.'}
             </p>
           </div>
         </div>
@@ -211,11 +211,11 @@ export default function LotusVerificationBanner({
             <span>
               {isRejected
                 ? isAr
-                  ? 'إعادة رفع الكارنيه الجامعي للمراجعة:'
-                  : 'Re-submit Student ID Card:'
+                  ? 'إعادة إرسال البطاقة الجامعية للمراجعة:'
+                  : 'Re-submit University ID:'
                 : isAr
-                ? 'رفع صورة جديدة / تحديث الكارنيه الجامعي:'
-                : 'Update / Re-upload Student ID Card:'}
+                ? 'تحديث صورة البطاقة الجامعية:'
+                : 'Update University ID Photo:'}
             </span>
           </div>
 
@@ -251,8 +251,8 @@ export default function LotusVerificationBanner({
                 {selectedFile
                   ? selectedFile.name
                   : isAr
-                  ? 'اختر صورة الكارنيه (JPG/PNG/WEBP)'
-                  : 'Choose ID Card Image'}
+                  ? 'اختر صورة البطاقة الجامعية (JPG/PNG/WEBP)'
+                  : 'Choose University ID Photo'}
               </span>
               <input
                 type="file"

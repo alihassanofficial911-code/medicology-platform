@@ -109,8 +109,8 @@ export const OFFICIAL_SCHEDULE_DISCLAIMER_EN =
 
 const INTERNSHIP_EMLE_CURRICULUM: UniversityYearCurriculum = {
   level: 6,
-  titleAr: 'امتياز الطب البشري والامتحان القومي (5+2)',
-  titleEn: 'Internship (2 Years) & EMLE Track',
+  titleAr: 'امتياز الطب البشري والامتحان القومي EMLE',
+  titleEn: 'Clinical Internship & EMLE Track',
   modulesSummaryAr: 'التدريب الإكلينيكي الإلزامي (باطنة، جراحة، أطفال، نساء، طوارئ، تخصصات خاصة) + التحضير لامتحان EMLE',
   modulesSummaryEn: '2-Year Mandatory Clinical Rotations + Egyptian Medical Licensing Examination (EMLE) Prep',
   subjects: [
@@ -172,10 +172,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Cairo University — Kasr Al-Ainy',
     shortNameAr: 'قصر العيني',
     shortNameEn: 'Kasr Al-Ainy',
-    badgeAr: 'نظام 5+2 — قصر العيني',
-    badgeEn: '5+2 System — Kasr Al-Ainy',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار بنظام النقاط المعتمدة (Kasr Al-Ainy 5+2 Credit Points)',
-    bylawNameEn: '5+2 Integrated Modular Credit-Point System (Kasr Al-Ainy)',
+    badgeAr: 'كلية الطب — قصر العيني',
+    badgeEn: 'Kasr Al-Ainy Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار بنظام النقاط المعتمدة — طب قصر العيني',
+    bylawNameEn: 'Integrated Modular Credit-Point Curriculum — Kasr Al-Ainy',
     aliases: ['cairo', 'القاهرة (قصر العيني)', 'جامعة القاهرة - قصر العيني', 'طب قصر العيني - جامعة القاهرة', 'طب قصر العيني', 'قصر العيني', 'Cairo University', 'Kasr Al-Ainy'],
     years: {
       1: {
@@ -235,10 +235,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Ain Shams University — Faculty of Medicine',
     shortNameAr: 'طب عين شمس',
     shortNameEn: 'Ain Shams Medicine',
-    badgeAr: 'نظام 5+2 — طب عين شمس',
-    badgeEn: '5+2 System — Ain Shams',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار المعتمد دولياً (Ain Shams Modular 5+2)',
-    bylawNameEn: '5+2 Integrated Modular System (Ain Shams)',
+    badgeAr: 'كلية الطب — عين شمس',
+    badgeEn: 'Ain Shams Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار المعتمد دولياً — طب عين شمس',
+    bylawNameEn: 'Integrated Modular Curriculum — Ain Shams University',
     aliases: ['ain-shams', 'ain_shams', 'عين شمس (الدمرداش)', 'جامعة عين شمس', 'كلية الطب - جامعة عين شمس', 'طب عين شمس', 'Ain Shams University'],
     years: {
       1: {
@@ -298,10 +298,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Mansoura University — Faculty of Medicine',
     shortNameAr: 'طب المنصورة',
     shortNameEn: 'Mansoura Medicine',
-    badgeAr: 'نظام 5+2 — طب المنصورة',
-    badgeEn: '5+2 System — Mansoura',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار الفصلي بالساعات المعتمدة (Mansoura Modular & Manchester 5+2)',
-    bylawNameEn: '5+2 Semester Modular & Manchester-Aligned System (Mansoura)',
+    badgeAr: 'كلية الطب — المنصورة',
+    badgeEn: 'Mansoura Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار الفصلي — طب المنصورة (برنامج مانشستر)',
+    bylawNameEn: 'Semester Modular & Manchester-Aligned Curriculum — Mansoura',
     aliases: ['mansoura', 'المنصورة', 'جامعة المنصورة', 'كلية الطب - جامعة المنصورة', 'طب المنصورة', 'Mansoura University'],
     years: {
       1: {
@@ -361,10 +361,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Alexandria University — Faculty of Medicine',
     shortNameAr: 'طب الإسكندرية',
     shortNameEn: 'Alexandria Medicine',
-    badgeAr: 'نظام 5+2 — طب الإسكندرية',
-    badgeEn: '5+2 System — Alexandria',
-    bylawNameAr: 'نظام 5+2 التكاملي المبني على الجدارات المهنية (Alexandria Competency-Based 5+2)',
-    bylawNameEn: '5+2 Competency-Based Integrated Modular Curriculum (Alexandria)',
+    badgeAr: 'كلية الطب — الإسكندرية',
+    badgeEn: 'Alexandria Curriculum',
+    bylawNameAr: 'المنهج التكاملي المبني على الجدارات المهنية — طب الإسكندرية',
+    bylawNameEn: 'Competency-Based Integrated Modular Curriculum — Alexandria',
     aliases: ['alexandria', 'الإسكندرية', 'جامعة الإسكندرية', 'كلية الطب - جامعة الإسكندرية', 'طب الإسكندرية', 'Alexandria University'],
     years: {
       1: {
@@ -424,10 +424,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Assiut University — Faculty of Medicine',
     shortNameAr: 'طب أسيوط',
     shortNameEn: 'Assiut Medicine',
-    badgeAr: 'نظام 5+2 — طب أسيوط',
-    badgeEn: '5+2 System — Assiut',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار بنقاط الساعات المعتمدة (Assiut Integrated 5+2)',
-    bylawNameEn: '5+2 Integrated Credit-Point Modular Curriculum (Assiut)',
+    badgeAr: 'كلية الطب — أسيوط',
+    badgeEn: 'Assiut Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار — طب أسيوط',
+    bylawNameEn: 'Integrated Credit-Point Modular Curriculum — Assiut',
     aliases: ['assiut', 'أسيوط', 'جامعة أسيوط', 'كلية الطب - جامعة أسيوط', 'طب أسيوط', 'Assiut University'],
     years: {
       1: {
@@ -487,10 +487,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Minia University — Faculty of Medicine',
     shortNameAr: 'طب المنيا',
     shortNameEn: 'Minia Medicine',
-    badgeAr: 'نظام 5+2 — طب المنيا',
-    badgeEn: '5+2 System — Minia',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار — طب المنيا (Minia Integrated Modular 5+2)',
-    bylawNameEn: '5+2 Integrated Modular Medical System — Minia University',
+    badgeAr: 'كلية الطب — المنيا',
+    badgeEn: 'Minia Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار — طب المنيا',
+    bylawNameEn: 'Integrated Modular Medical Curriculum — Minia University',
     aliases: ['minia', 'المنيا', 'جامعة المنيا', 'كلية الطب - جامعة المنيا', 'طب المنيا', 'Minia University'],
     years: {
       1: {
@@ -550,10 +550,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Al-Azhar University — Faculties of Medicine',
     shortNameAr: 'طب الأزهر',
     shortNameEn: 'Al-Azhar Medicine',
-    badgeAr: 'نظام 5+2 — طب الأزهر',
-    badgeEn: '5+2 System — Al-Azhar',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار المعتمد بكليات طب الأزهر',
-    bylawNameEn: '5+2 Integrated Modular Medical System — Al-Azhar University',
+    badgeAr: 'كلية الطب — الأزهر',
+    badgeEn: 'Al-Azhar Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار المعتمد بكليات طب الأزهر',
+    bylawNameEn: 'Integrated Modular Medical Curriculum — Al-Azhar University',
     aliases: ['azhar', 'الأزهر', 'جامعة الأزهر', 'طب الأزهر', 'Al-Azhar University'],
     years: {
       1: {
@@ -613,10 +613,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Tanta University — Faculty of Medicine',
     shortNameAr: 'طب طنطا',
     shortNameEn: 'Tanta Medicine',
-    badgeAr: 'نظام 5+2 — طب طنطا',
-    badgeEn: '5+2 System — Tanta',
-    bylawNameAr: 'نظام 5+2 التكاملي المبني على الجدارات بالساعات المعتمدة (Tanta CBME 5+2)',
-    bylawNameEn: '5+2 Competency-Based Credit-Hour System (Tanta)',
+    badgeAr: 'كلية الطب — طنطا',
+    badgeEn: 'Tanta Curriculum',
+    bylawNameAr: 'المنهج التكاملي المبني على الجدارات — طب طنطا',
+    bylawNameEn: 'Competency-Based Integrated Curriculum — Tanta University',
     aliases: ['tanta', 'طنطا', 'جامعة طنطا', 'كلية الطب - جامعة طنطا', 'طب طنطا', 'Tanta University'],
     years: {
       1: {
@@ -676,10 +676,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Zagazig University — Faculty of Medicine',
     shortNameAr: 'طب الزقازيق',
     shortNameEn: 'Zagazig Medicine',
-    badgeAr: 'نظام 5+2 — طب الزقازيق',
-    badgeEn: '5+2 System — Zagazig',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار المبني على الجدارات (Zagazig Modular 5+2)',
-    bylawNameEn: '5+2 Competency-Based Integrated Modular System (Zagazig)',
+    badgeAr: 'كلية الطب — الزقازيق',
+    badgeEn: 'Zagazig Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار المبني على الجدارات — طب الزقازيق',
+    bylawNameEn: 'Competency-Based Integrated Modular Curriculum — Zagazig',
     aliases: ['zagazig', 'الزقازيق', 'جامعة الزقازيق', 'كلية الطب - جامعة الزقازيق', 'طب الزقازيق', 'Zagazig University'],
     years: {
       1: {
@@ -739,10 +739,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Beni-Suef University — Faculty of Medicine',
     shortNameAr: 'طب بني سويف',
     shortNameEn: 'Beni-Suef Medicine',
-    badgeAr: 'نظام 5+2 — طب بني سويف',
-    badgeEn: '5+2 System — Beni-Suef',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار — طب بني سويف',
-    bylawNameEn: '5+2 Integrated Modular Medical System — Beni-Suef University',
+    badgeAr: 'كلية الطب — بني سويف',
+    badgeEn: 'Beni-Suef Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار — طب بني سويف',
+    bylawNameEn: 'Integrated Modular Medical Curriculum — Beni-Suef University',
     aliases: ['beni-suef', 'beni_suef', 'بني سويف', 'جامعة بني سويف', 'طب بني سويف', 'Beni Suef University', 'Beni-Suef University'],
     years: {
       1: {
@@ -802,10 +802,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Fayoum University — Faculty of Medicine',
     shortNameAr: 'طب الفيوم',
     shortNameEn: 'Fayoum Medicine',
-    badgeAr: 'نظام 5+2 — طب الفيوم',
-    badgeEn: '5+2 System — Fayoum',
-    bylawNameAr: 'نظام 5+2 التكاملي الهجين والتعلم التفاعلي (Fayoum Hybrid Modular & TBL 5+2)',
-    bylawNameEn: '5+2 Hybrid Modular & Team-Based Learning System (Fayoum)',
+    badgeAr: 'كلية الطب — الفيوم',
+    badgeEn: 'Fayoum Curriculum',
+    bylawNameAr: 'المنهج التكاملي الهجين والتعلم التفاعلي — طب الفيوم',
+    bylawNameEn: 'Hybrid Modular & Team-Based Learning Curriculum — Fayoum',
     aliases: ['fayoum', 'الفيوم', 'جامعة الفيوم', 'طب الفيوم', 'Fayoum University'],
     years: {
       1: {
@@ -865,10 +865,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Sohag University — Faculty of Medicine',
     shortNameAr: 'طب سوهاج',
     shortNameEn: 'Sohag Medicine',
-    badgeAr: 'نظام 5+2 — طب سوهاج',
-    badgeEn: '5+2 System — Sohag',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار — طب سوهاج',
-    bylawNameEn: '5+2 Integrated Modular Medical System — Sohag University',
+    badgeAr: 'كلية الطب — سوهاج',
+    badgeEn: 'Sohag Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار — طب سوهاج',
+    bylawNameEn: 'Integrated Modular Medical Curriculum — Sohag University',
     aliases: ['sohag', 'سوهاج', 'جامعة سوهاج', 'طب سوهاج', 'Sohag University'],
     years: {
       1: {
@@ -928,10 +928,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Suez Canal University — Faculty of Medicine (PBL)',
     shortNameAr: 'طب قناة السويس (PBL)',
     shortNameEn: 'Suez Canal (PBL)',
-    badgeAr: 'نظام 5+2 PBL — قناة السويس',
-    badgeEn: '5+2 PBL System — Suez Canal',
-    bylawNameAr: 'نظام 5+2 التكاملي القائم على حل المشكلات والمجتمع (PBL & Community-Oriented 5+2)',
-    bylawNameEn: '5+2 Problem-Based & Community-Oriented Medical System (PBL)',
+    badgeAr: 'طب قناة السويس — PBL',
+    badgeEn: 'Suez Canal — PBL',
+    bylawNameAr: 'المنهج التكاملي القائم على حل المشكلات والمجتمع — طب قناة السويس',
+    bylawNameEn: 'Problem-Based & Community-Oriented Curriculum — Suez Canal',
     aliases: ['suez', 'قناة السويس', 'جامعة قناة السويس', 'طب قناة السويس', 'Suez Canal University'],
     years: {
       1: {
@@ -991,10 +991,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Benha University — Faculty of Medicine',
     shortNameAr: 'طب بنها',
     shortNameEn: 'Benha Medicine',
-    badgeAr: 'نظام 5+2 — طب بنها',
-    badgeEn: '5+2 System — Benha',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار بنظام النقاط المعتمدة — طب بنها',
-    bylawNameEn: '5+2 Integrated Credit-Point Modular System — Benha University',
+    badgeAr: 'كلية الطب — بنها',
+    badgeEn: 'Benha Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار بنظام النقاط المعتمدة — طب بنها',
+    bylawNameEn: 'Integrated Credit-Point Modular Curriculum — Benha University',
     aliases: ['benha', 'بنها', 'جامعة بنها', 'طب بنها', 'Benha University'],
     years: {
       1: {
@@ -1054,10 +1054,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Menofia University — Faculty of Medicine',
     shortNameAr: 'طب المنوفية',
     shortNameEn: 'Menofia Medicine',
-    badgeAr: 'نظام 5+2 — طب المنوفية',
-    badgeEn: '5+2 System — Menofia',
-    bylawNameAr: 'نظام 5+2 التكاملي الموديولار — طب المنوفية (شبين الكوم)',
-    bylawNameEn: '5+2 Integrated Modular System — Menofia University',
+    badgeAr: 'كلية الطب — المنوفية',
+    badgeEn: 'Menofia Curriculum',
+    bylawNameAr: 'المنهج التكاملي الموديولار — طب المنوفية (شبين الكوم)',
+    bylawNameEn: 'Integrated Modular Curriculum — Menofia University',
     aliases: ['menofia', 'المنوفية', 'جامعة المنوفية', 'طب المنوفية', 'Menofia University'],
     years: {
       1: {
@@ -1117,10 +1117,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'Helwan University — Faculty of Medicine',
     shortNameAr: 'طب حلوان',
     shortNameEn: 'Helwan Medicine',
-    badgeAr: 'نظام 5+2 — طب حلوان',
-    badgeEn: '5+2 System — Helwan',
-    bylawNameAr: 'نظام 5+2 التكاملي الحديث ذو التعرض الإكلينيكي المبكر (Helwan Early-Clinical 5+2)',
-    bylawNameEn: '5+2 Integrated Early-Clinical Exposure Curriculum (Helwan)',
+    badgeAr: 'كلية الطب — حلوان',
+    badgeEn: 'Helwan Curriculum',
+    bylawNameAr: 'المنهج التكاملي الحديث ذو التعرض الإكلينيكي المبكر — طب حلوان',
+    bylawNameEn: 'Integrated Early-Clinical Exposure Curriculum — Helwan',
     aliases: ['helwan', 'حلوان', 'جامعة حلوان', 'طب حلوان', 'Helwan University'],
     years: {
       1: {
@@ -1180,10 +1180,10 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
     nameEn: 'National & Private Universities (Galala, Alamein, NGU, MUST, O6U, BUE)',
     shortNameAr: 'الجامعات الأهلية والخاصة',
     shortNameEn: 'National & Private Univs',
-    badgeAr: 'نظام 5+2 — الجامعات الأهلية والخاصة',
-    badgeEn: '5+2 ECTS/Credit — National & Private',
-    bylawNameAr: 'نظام 5+2 التكاملي بالساعات المعتمدة ونقاط ECTS الأوروبية',
-    bylawNameEn: '5+2 Integrated Modular Credit-Hour / ECTS System',
+    badgeAr: 'الجامعات الأهلية والخاصة',
+    badgeEn: 'National & Private Universities',
+    bylawNameAr: 'المنهج التكاملي بالساعات المعتمدة ونقاط ECTS الأوروبية',
+    bylawNameEn: 'Integrated Modular Credit-Hour & ECTS Curriculum',
     aliases: [
       'private-national',
       'private_national',
@@ -1252,14 +1252,14 @@ export const UNIVERSITY_CURRICULA: UniversityCurriculumProfile[] = [
   // 18. كليات الطب المصرية الأخرى (اللائحة المرجعية الموحدة 5+2)
   {
     id: 'other',
-    nameAr: 'كليات الطب المصرية الأخرى (اللائحة الموحدة 5+2)',
-    nameEn: 'Other Egyptian Medical Faculties (Standard 5+2 Bylaw)',
-    shortNameAr: 'اللائحة المصرية 5+2',
-    shortNameEn: 'Standard Egyptian 5+2',
-    badgeAr: 'نظام 5+2 التكاملي الموحد',
-    badgeEn: 'Standard 5+2 Modular System',
-    bylawNameAr: 'اللائحة الإرشادية الموحدة لكليات الطب البشري في مصر (نظام 5+2 التكاملي)',
-    bylawNameEn: 'Supreme Council of Universities Standard 5+2 Integrated Medical Bylaw',
+    nameAr: 'كليات الطب المصرية الأخرى (اللائحة الموحدة)',
+    nameEn: 'Other Egyptian Medical Faculties (Standard Curriculum)',
+    shortNameAr: 'اللائحة المصرية الموحدة',
+    shortNameEn: 'Standard Egyptian Curriculum',
+    badgeAr: 'اللائحة التكاملية الموحدة',
+    badgeEn: 'Standard Integrated Curriculum',
+    bylawNameAr: 'اللائحة الإرشادية الموحدة لكليات الطب البشري في مصر',
+    bylawNameEn: 'Supreme Council of Universities Standard Integrated Medical Curriculum',
     aliases: ['other', 'أخرى', 'Other Medical School', 'كلية الطب البشري'],
     years: {
       1: {
@@ -1343,8 +1343,8 @@ export function formatYearLevelLabel(
 ): string {
   const yr = normalizeYearLevel(level) || 1;
   if (yr === 6) {
-    if (language === 'ar') return short ? 'الامتياز (5+2)' : 'الامتياز وEMLE (5+2)';
-    return short ? 'Intern/EMLE' : 'Internship & EMLE (5+2)';
+    if (language === 'ar') return short ? 'الامتياز' : 'الامتياز وEMLE';
+    return short ? 'Intern/EMLE' : 'Internship & EMLE';
   }
 
   if (language === 'ar') {

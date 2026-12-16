@@ -583,18 +583,18 @@ export default function PricingPage() {
             </div>
 
             <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
-              {language === 'ar' ? 'باقة العام الدراسي / الامتياز (5+2)' : 'Academic Year / EMLE Pass (5+2)'}
+              {language === 'ar' ? 'الباقة السنوية الشاملة (الدراسة والامتياز)' : 'Annual All-Access & EMLE Pass'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-6">
               {language === 'ar'
-                ? 'جميع مواد فرقتك الدراسية (1–5) أو باقة الامتياز وEMLE مفعلة طوال 365 يوماً حتى امتحانات الدور النهائي.'
-                : 'All courses for your academic year (1–5) or Internship/EMLE track unlocked for a full 365 days.'}
+                ? 'جميع مواد فرقتك الدراسية (السنوات 1–5) أو مسار الامتياز وEMLE مفعّلة لمدة 365 يوماً.'
+                : 'All courses for your academic year (Years 1–5) or Internship & EMLE track unlocked for 365 days.'}
             </p>
 
             {/* Year Selector */}
             <div className="mb-6 p-3.5 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                {language === 'ar' ? 'اختر فرقتك الدراسية أو مسار الامتياز (5+2):' : 'Select Academic Year or EMLE Track:'}
+                {language === 'ar' ? 'اختر فرقتك الدراسية أو مسار الامتياز:' : 'Select Academic Year or EMLE Track:'}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {years.map((y) => (
@@ -618,8 +618,8 @@ export default function PricingPage() {
                     ? `تشمل: ${years.find((y) => y.level === 6)?.subjects.length} تخصصات إكلينيكية رئيسية للامتياز وامتحان EMLE.`
                     : `Includes: ${years.find((y) => y.level === 6)?.subjects.length} core clinical subjects for Internship & EMLE.`
                   : language === 'ar'
-                    ? `تشمل: ${years.find((y) => y.level === selectedYear)?.subjects.length} مواد كاملة لهذه الفرقة بنظام 5+2.`
-                    : `Includes: ${years.find((y) => y.level === selectedYear)?.subjects.length} complete subjects for this year (5+2).`}
+                    ? `تشمل: ${years.find((y) => y.level === selectedYear)?.subjects.length} مواد كاملة لهذه الفرقة الدراسية.`
+                    : `Includes: ${years.find((y) => y.level === selectedYear)?.subjects.length} complete courses for this academic year.`}
               </p>
             </div>
 

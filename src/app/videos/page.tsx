@@ -164,8 +164,8 @@ export default function VideosHubPage() {
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
               <span>
                 {isAr
-                  ? 'مكتبة المحاضرات الإكلينيكية والملخصات المرفقة (نظام 5+2)'
-                  : 'Clinical Lectures Library & Study Handouts (5+2 System)'}
+                  ? 'مكتبة المحاضرات الإكلينيكية والملخصات الدراسية'
+                  : 'Clinical Lectures Library & Study Handouts'}
               </span>
             </div>
 
@@ -175,8 +175,8 @@ export default function VideosHubPage() {
 
             <p className="text-sm sm:text-base text-primary-100/90 leading-relaxed max-w-2xl">
               {isAr
-                ? 'شروحات طبية عالية التركيز بأسلوب المنصات العالمية (Osmosis & Boards & Beyond)، تغطي الـ 16 مادة عبر السنوات الـ 5 ومسار الامتياز مع ملخصات سريرية مكتوبة، ملفات PDF للطباعة، وأسئلة استرجاع فوري.'
-                : 'High-yield clinical lectures inspired by global medical platforms (Osmosis & Boards & Beyond), covering all 16 subjects across the 5+2 system with written notes, printable PDFs, and quick recall quizzes.'}
+                ? 'شروحات طبية عالية التركيز تغطي المقررات الـ 16 عبر السنوات الدراسية (1–5) والامتياز مع ملخصات سريرية مكتوبة، ملفات PDF للطباعة، وأسئلة استرجاع فوري.'
+                : 'High-yield clinical lectures covering all 16 medical courses across Years 1–5 & Internship with written clinical summaries, printable PDFs, and rapid recall quizzes.'}
             </p>
 
             {/* Quick Stats Badges */}
@@ -200,9 +200,9 @@ export default function VideosHubPage() {
                 </span>
               </div>
               <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/10 text-center">
-                <span className="block text-xl sm:text-2xl font-black text-purple-300">5+2</span>
+                <span className="block text-xl sm:text-2xl font-black text-purple-300">1–5 + EMLE</span>
                 <span className="text-[11px] text-primary-200 font-medium">
-                  {isAr ? 'النظام المصري المعتمد' : 'Egyptian Curriculum'}
+                  {isAr ? 'السنوات والامتياز' : 'Years & Internship'}
                 </span>
               </div>
             </div>
@@ -239,7 +239,7 @@ export default function VideosHubPage() {
           <div>
             <div className="flex items-center gap-2 mb-2 text-xs font-bold text-slate-500 dark:text-slate-400">
               <GraduationCap className="w-4 h-4 text-primary-600" />
-              <span>{isAr ? 'الفرقة الدراسية (نظام 5+2):' : 'Academic Year (5+2 System):'}</span>
+              <span>{isAr ? 'الفرقة الدراسية:' : 'Academic Year:'}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -250,7 +250,7 @@ export default function VideosHubPage() {
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
-                {isAr ? 'جميع الفرق (نظام 5+2)' : 'All Years (5+2 System)'}
+                {isAr ? 'جميع السنوات والامتياز' : 'All Years & Internship'}
               </button>
               {[1, 2, 3, 4, 5, 6].map((yr) => (
                 <button

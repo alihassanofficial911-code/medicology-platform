@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const requestedUserId = searchParams.get('userId')?.trim();
 
   if (requestedUserId && requestedUserId !== auth.user.id && auth.user.role !== 'admin') {
-    return NextResponse.json({ error: 'غير مصرح بالوصول لهذا الكارنيه' }, { status: 403 });
+    return NextResponse.json({ error: 'غير مصرح بالوصول إلى هذه البطاقة الجامعية' }, { status: 403 });
   }
 
   const targetUserId = requestedUserId || auth.user.id;
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
 
   if (auth.user.verificationStatus === 'verified' && auth.user.role !== 'admin') {
     return NextResponse.json(
-      { error: 'حسابك موثق بالفعل ولا يمكن تعديل الكارنيه بعد الاعتماد', code: 'ALREADY_VERIFIED' },
+      { error: 'حسابك موثّق بالفعل ولا يمكن تعديل البطاقة الجامعية بعد الاعتماد', code: 'ALREADY_VERIFIED' },
       { status: 403 }
     );
   }
@@ -91,20 +91,20 @@ export async function POST(request: NextRequest) {
   const fileEntry = formData.get('file') || formData.get('studentIdCard');
   if (!fileEntry || !(fileEntry instanceof File)) {
     return NextResponse.json(
-      { error: 'يرجى إرفاق صورة الكارنيه الجامعي', code: 'ID_CARD_REQUIRED' },
+      { error: 'يرجى إرفاق صورة البطاقة الجامعية', code: 'ID_CARD_REQUIRED' },
       { status: 400 }
     );
   }
 
   if (fileEntry.size <= 0) {
     return NextResponse.json(
-      { error: 'ملف صورة الكارنيه فارغ', code: 'ID_CARD_EMPTY' },
+      { error: 'ملف صورة البطاقة الجامعية فارغ', code: 'ID_CARD_EMPTY' },
       { status: 400 }
     );
   }
   if (fileEntry.size > STUDENT_ID_MAX_BYTES) {
     return NextResponse.json(
-      { error: 'الحد الأقصى لحجم صورة الكارنيه هو 5 ميجابايت', code: 'ID_CARD_TOO_LARGE' },
+      { error: 'الحد الأقصى لحجم صورة البطاقة الجامعية هو 5 ميجابايت', code: 'ID_CARD_TOO_LARGE' },
       { status: 413 }
     );
   }
@@ -130,7 +130,7 @@ export async function POST(request: NextRequest) {
   if (submitForReview && !effectiveStudentIdNumber) {
     return NextResponse.json(
       {
-        error: 'يرجى إدخال الرقم الجامعي الصحيح بجامعة اللوتس قبل إرسال الكارنيه للمراجعة',
+        error: 'يرجى إدخال الرقم الجامعي الصحيح بجامعة اللوتس قبل إرسال طلب التوثيق',
         code: 'ID_CARD_REQUIRED',
       },
       { status: 400 }
@@ -194,6 +194,6 @@ export async function POST(request: NextRequest) {
     studentIdCardPath: stored.path,
     verificationStatus: updated?.verificationStatus || (submitForReview ? 'pending' : auth.user.verificationStatus || 'unverified'),
     signedUrl,
-    message: 'تم رفع صورة الكارنيه بنجاح وبشكل آمن',
+    message: 'تم رفع صورة البطاقة الجامعية بنجاح وبشكل آمن',
   });
 }

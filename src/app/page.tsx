@@ -513,12 +513,12 @@ export default function HomePage() {
                     ? activeCurriculum.badgeAr
                     : activeCurriculum.badgeEn
                   : language === 'ar'
-                    ? 'نظام 5+2 التكاملي المعتمد (5 سنوات + امتياز)'
-                    : 'Egyptian 5+2 Medical Curriculum'}
+                    ? 'كلية الطب البشري • السنوات 1–5 والامتياز'
+                    : 'Human Medicine • Years 1–5 & Internship'}
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">
-              {language === 'ar' ? 'اختر فرقتك الدراسية أو مسار الامتياز (5+2)' : 'Select Academic Year or EMLE Track (5+2)'}
+              {language === 'ar' ? 'السنوات الدراسية (1–5) والامتياز' : 'Select Academic Year or Internship'}
             </h2>
             <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm mt-2">
               {activeCurriculum
@@ -526,8 +526,8 @@ export default function HomePage() {
                   ? activeCurriculum.years[(selectedYear as 1 | 2 | 3 | 4 | 5 | 6) || 1]?.modulesSummaryAr
                   : activeCurriculum.years[(selectedYear as 1 | 2 | 3 | 4 | 5 | 6) || 1]?.modulesSummaryEn
                 : language === 'ar'
-                  ? 'اختر سنتك الدراسية (الفرقة 1 ← 5) أو مسار الامتياز وEMLE للاطلاع على المقررات المعتمدة'
-                  : 'Choose Year 1–5 or the 2-Year Internship & EMLE track to access high-yield clinical banks'}
+                  ? 'مناهج الجامعات المصرية • السنوات 1–5 والامتياز واختبارات المعادلة (EMLE / USMLE)'
+                  : 'Years 1–5 & Internship • Egyptian Medical Curricula & EMLE / USMLE'}
             </p>
           </div>
 

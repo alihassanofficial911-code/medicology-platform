@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
               selection.subjectId ||
               (selection.yearLevel
                 ? selection.yearLevel === 6
-                  ? 'Internship & EMLE (5+2)'
+                  ? 'Internship & EMLE'
                   : `Year ${selection.yearLevel}`
                 : 'All Access'),
             quantity: '1',

@@ -109,8 +109,8 @@ export default function FacultyTrackSelector({
     if (file.size > 5 * 1024 * 1024) {
       alert(
         isAr
-          ? 'الحد الأقصى لحجم صورة الكارنيه هو 5 ميجابايت.'
-          : 'Maximum ID card image size is 5 MB.'
+          ? 'الحد الأقصى لحجم صورة البطاقة الجامعية هو 5 ميجابايت.'
+          : 'Maximum University ID photo size is 5 MB.'
       );
       return;
     }
@@ -137,7 +137,7 @@ export default function FacultyTrackSelector({
         </label>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {/* Option 1: Human Medicine (5+2) */}
+          {/* Option 1: Human Medicine */}
           <button
             type="button"
             disabled={isIdentityLocked}
@@ -153,10 +153,10 @@ export default function FacultyTrackSelector({
                 <span className="text-2xl">🩺</span>
                 <div>
                   <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                    {isAr ? 'كلية الطب البشري' : 'Faculty of Human Medicine'}
+                    {isAr ? 'كلية الطب البشري' : 'Human Medicine'}
                   </div>
                   <div className="text-[10px] font-bold text-teal-600 dark:text-teal-400">
-                    {isAr ? 'نظام 5+2 • 18 جامعة مصرية' : '5+2 System • 18 Egyptian Universities'}
+                    {isAr ? 'السنوات الدراسية (1–5) والامتياز' : 'Years 1–5 & Internship'}
                   </div>
                 </div>
               </div>
@@ -166,8 +166,8 @@ export default function FacultyTrackSelector({
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
               {isAr
-                ? 'السنوات 1–5 + سنة الامتياز والتحضير لاختبارات EMLE و USMLE.'
-                : 'Years 1–5 + Internship, EMLE & USMLE clinical question banks.'}
+                ? 'مناهج الجامعات المصرية • السنوات 1–5 والامتياز واختبارات المعادلة (EMLE / USMLE).'
+                : 'Years 1–5 & Internship • Egyptian Medical Curricula & EMLE / USMLE.'}
             </p>
           </button>
 
@@ -204,8 +204,8 @@ export default function FacultyTrackSelector({
                     <span>🏛️</span>
                     <span>
                       {isAr
-                        ? 'حصري لطلاب جامعة اللوتس بالمنيا'
-                        : 'Exclusive: Lotus University (LUM)'}
+                        ? 'برنامج جامعة اللوتس بالمنيا'
+                        : 'Lotus University Program'}
                     </span>
                   </div>
                 </div>
@@ -217,11 +217,11 @@ export default function FacultyTrackSelector({
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
               {isAr
                 ? ACTIVE_LOTUS_DEPARTMENTS.length === 1
-                  ? `نظام الساعات المعتمدة (4 فرق • ${ACTIVE_LOTUS_DEPARTMENTS[0].nameAr}) — يتطلب التحقق بالكارنيه.`
-                  : 'نظام الساعات المعتمدة (4 فرق • الأقسام المفعّلة) — يتطلب التحقق بالكارنيه.'
+                  ? `4 فرق دراسية • ${ACTIVE_LOTUS_DEPARTMENTS[0].nameAr} — يتطلب توثيق الهوية الجامعية.`
+                  : '4 فرق دراسية — يتطلب توثيق الهوية الجامعية.'
                 : ACTIVE_LOTUS_DEPARTMENTS.length === 1
-                ? `Credit Hours (Years 1–4 • ${ACTIVE_LOTUS_DEPARTMENTS[0].nameEn}) — Mandatory LUM ID.`
-                : 'Credit Hours (Years 1–4) — Mandatory LUM ID.'}
+                ? `4 Academic Years • ${ACTIVE_LOTUS_DEPARTMENTS[0].nameEn} — University ID Verification required.`
+                : '4 Academic Years — University ID Verification required.'}
             </p>
           </button>
         </div>
@@ -271,8 +271,8 @@ export default function FacultyTrackSelector({
               <GraduationCap className="w-4 h-4 text-primary-600 dark:text-primary-400" />
               <span>
                 {isAr
-                  ? `3. اختر سنتك الدراسية بنظام 5+2 (${selectedCurriculum.shortNameAr}):`
-                  : `3. Select Academic Year in ${selectedCurriculum.shortNameEn} (5+2):`}
+                  ? `3. اختر الفرقة الدراسية أو مسار الامتياز (${selectedCurriculum.shortNameAr}):`
+                  : `3. Select Academic Year or Internship (${selectedCurriculum.shortNameEn}):`}
               </span>
             </label>
 
@@ -348,14 +348,14 @@ export default function FacultyTrackSelector({
                 </div>
                 <div className="text-[11px] text-indigo-700 dark:text-indigo-300 font-semibold">
                   {isAr
-                    ? 'الجامعة مثبتة تلقائياً — نظام الساعات المعتمدة (4 فرق)'
-                    : 'Locked University • Credit Hours System (4 Academic Years)'}
+                    ? 'المسار الأكاديمي المعتمد — 4 فرق دراسية'
+                    : 'Accredited Academic Track • 4 Academic Years'}
                 </div>
               </div>
             </div>
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-indigo-600 text-white text-[11px] font-bold shadow-xs">
               <Sparkles className="w-3 h-3" />
-              <span>{isAr ? 'حصري لطلاب جامعة اللوتس بالمنيا' : 'Exclusive: LUM Minya'}</span>
+              <span>{isAr ? 'برنامج جامعة اللوتس بالمنيا' : 'Lotus University Program'}</span>
             </span>
           </div>
 
@@ -366,11 +366,11 @@ export default function FacultyTrackSelector({
               <span>
                 {ACTIVE_LOTUS_DEPARTMENTS.length === 1
                   ? isAr
-                    ? '2. القسم الدراسي المتاح حالياً بجامعة اللوتس (محدد تلقائياً):'
-                    : '2. Available Department at Lotus University (Auto-Selected):'
+                    ? '2. التخصص الأكاديمي:'
+                    : '2. Academic Department:'
                   : isAr
-                  ? '2. اختر القسم الدراسي بجامعة اللوتس:'
-                  : '2. Select Department at Lotus University (LUM):'}
+                  ? '2. اختر التخصص الأكاديمي:'
+                  : '2. Select Academic Department:'}
               </span>
             </label>
             <div className={`grid grid-cols-1 ${ACTIVE_LOTUS_DEPARTMENTS.length > 1 ? 'sm:grid-cols-2' : ''} gap-2.5`}>
@@ -414,8 +414,8 @@ export default function FacultyTrackSelector({
               <GraduationCap className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               <span>
                 {isAr
-                  ? '3. اختر الفرقة الدراسية (4 فرق — نظام الساعات المعتمدة):'
-                  : '3. Select Academic Year (Years 1–4 Credit Hours):'}
+                  ? '3. اختر الفرقة الدراسية:'
+                  : '3. Select Academic Year:'}
               </span>
             </label>
 
@@ -477,8 +477,8 @@ export default function FacultyTrackSelector({
             </div>
             <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
               {isAr
-                ? `المقررات المخصصة لفرقتك (${lotusSelectedCourses.length} مواد): جاهزة لإضافة الأسئلة والمذكرات الحقيقية من الإدارة.`
-                : `Assigned courses (${lotusSelectedCourses.length} courses): clean structure ready for real handouts and question banks.`}
+                ? `${lotusSelectedCourses.length} مقررات أكاديمية مخصصة لفرقتك الدراسية.`
+                : `${lotusSelectedCourses.length} academic courses tailored to your year.`}
             </p>
           </div>
 
@@ -490,20 +490,20 @@ export default function FacultyTrackSelector({
                 <div>
                   <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
                     {isAr
-                      ? '4. التحقق الإلزامي بالكارنيه الجامعي — جامعة اللوتس (LUM)'
-                      : '4. Mandatory Lotus University Student ID Verification'}
+                      ? '4. توثيق الهوية الجامعية — جامعة اللوتس'
+                      : '4. University ID Verification — Lotus University'}
                   </h4>
                   <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed">
                     {isAr
-                      ? 'لا يمكن إتمام التسجيل بدون إدخال الرقم الجامعي ورفع صورة واضحة للكارنيه الجامعي (JPG / PNG / WEBP بحد أقصى 5 ميجابايت). تُحفظ الصورة في مخزن خاص مشفّر ولا يطلع عليها سوى الإدارة.'
-                      : 'Registration requires your LUM Student ID number and a clear photo of your ID card (JPG / PNG / WEBP, max 5MB), stored in private encrypted storage.'}
+                      ? 'لإتمام التسجيل، يرجى إدخال الرقم الجامعي ورفع صورة واضحة للبطاقة الجامعية (JPG / PNG / WEBP بحد أقصى 5 ميجابايت). تُحفظ الصورة في مخزن خاص مشفّر لأغراض التوثيق الأكاديمي فقط.'
+                      : 'Registration requires your University ID number and a clear photo of your University ID (JPG / PNG / WEBP, max 5 MB), stored in private encrypted storage strictly for academic verification.'}
                   </p>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
-                  {isAr ? 'الرقم الجامعي / كود الطالب (Student ID Number) *' : 'Student ID Number *'}
+                  {isAr ? 'الرقم الجامعي *' : 'University ID Number *'}
                 </label>
                 <div className="relative">
                   <div className={`absolute inset-y-0 ${isAr ? 'right-0 pr-3' : 'left-0 pl-3'} flex items-center pointer-events-none`}>
@@ -525,7 +525,7 @@ export default function FacultyTrackSelector({
               {!isIdentityLocked && (
                 <div>
                   <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1.5">
-                    {isAr ? 'صورة الكارنيه الجامعي *' : 'University ID Card Image *'}
+                    {isAr ? 'صورة البطاقة الجامعية *' : 'University ID Photo *'}
                   </label>
 
                   {lotusPreviewUrl && idCardFile ? (
@@ -566,11 +566,11 @@ export default function FacultyTrackSelector({
                       <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
                         {existingIdCardPath
                           ? isAr
-                            ? 'تم رفع كارنيه سابقاً — اضغط لرفع صورة جديدة بديلة'
-                            : 'Existing ID card on file — click to replace'
+                            ? 'تم رفع البطاقة الجامعية مسبقاً — اضغط لاستبدال الصورة'
+                            : 'University ID on file — click to replace'
                           : isAr
-                          ? 'اضغط هنا لالتقاط أو اختيار صورة الكارنيه الجامعي'
-                          : 'Click to upload photo of your university ID card'}
+                          ? 'اضغط هنا لالتقاط أو اختيار صورة البطاقة الجامعية'
+                          : 'Click to upload a photo of your University ID'}
                       </div>
                       <div className="text-[10px] text-slate-500">
                         JPG, PNG, WEBP • Max 5MB

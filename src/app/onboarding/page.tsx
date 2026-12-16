@@ -34,7 +34,7 @@ const STUDY_GOALS = [
   },
   {
     id: 'emle',
-    titleAr: 'الامتحان القومي الموحد EMLE (5+2)',
+    titleAr: 'الامتحان القومي الموحد EMLE',
     titleEn: 'EMLE National Licensing Exam',
     descAr: 'اجتياز امتحان مزاولة مهنة الطب البشري بالمجلس الصحي المصري بدرجة امتياز',
     descEn: 'Pass the Egyptian Medical Licensing Examination with top percentile',
@@ -112,8 +112,8 @@ function OnboardingContent() {
       if (!idCardFile && !user?.studentIdCardPath) {
         setError(
           isAr
-            ? 'التحقق الإلزامي يتطلب رفع صورة الكارنيه الجامعي قبل المتابعة'
-            : 'Uploading your Lotus University student ID card image is mandatory'
+            ? 'يتطلب استكمال الإعداد رفع صورة البطاقة الجامعية'
+            : 'Uploading your University ID photo is required to continue'
         );
         return;
       }
@@ -212,19 +212,19 @@ function OnboardingContent() {
             <Sparkles className="w-3.5 h-3.5" />
             {facultyType === 'applied_health_lotus'
               ? isAr
-                ? 'إعداد مسار العلوم الصحية — جامعة اللوتس بالمنيا'
-                : 'Personalize Lotus Applied Health Sciences'
+                ? 'برنامج جامعة اللوتس بالمنيا — العلوم الصحية التطبيقية'
+                : 'Lotus University Program — Applied Health Sciences'
               : isAr
-              ? 'تخصيص منهج كليتك بنظام 5+2'
-              : 'Personalize Your 5+2 Medical Curriculum'}
+              ? 'مناهج الجامعات المصرية • السنوات 1–5 والامتياز'
+              : 'Years 1–5 & Internship • Egyptian Medical Curricula'}
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
             {isAr ? `أهلاً بك يا ${displayName}!` : `Welcome ${displayName}!`}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-lg mx-auto">
             {isAr
-              ? 'اختر الكلية والفرقة أولاً لضبط المقررات والملفات الدراسية ومواعيد الامتحانات تلقائياً.'
-              : 'Choose your faculty and academic year to tailor courses, handouts, and schedules.'}
+              ? 'اختر الكلية والفرقة الدراسية لضبط المقررات والجدول الأكاديمي.'
+              : 'Choose your faculty and academic year to tailor your courses and study schedule.'}
           </p>
           {displayEmail && (
             <p className="text-xs font-mono text-teal-600 dark:text-teal-400 mt-1">{displayEmail}</p>
@@ -339,8 +339,8 @@ function OnboardingContent() {
                     <span>
                       {facultyType === 'applied_health_lotus'
                         ? isAr
-                          ? 'إرسال الكارنيه وحفظ البيانات للمراجعة'
-                          : 'Submit ID Card & Complete Lotus Onboarding'
+                          ? 'إرسال البطاقة الجامعية وحفظ البيانات'
+                          : 'Submit University ID & Save Profile'
                         : isAr
                         ? `حفظ وبدء مذاكرة منهج ${selectedCurriculum.shortNameAr}`
                         : `Save & Open ${selectedCurriculum.shortNameEn} Curriculum`}

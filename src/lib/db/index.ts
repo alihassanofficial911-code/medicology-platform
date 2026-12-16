@@ -1550,7 +1550,7 @@ export const db = {
         return {
           allowed: false,
           errorCode: 'LOTUS_VERIFICATION_REQUIRED',
-          message: 'يتطلب حل أسئلة جامعة اللوتس اعتماد الكارنيه الجامعي أولاً.',
+          message: 'يتطلب حل أسئلة برنامج جامعة اللوتس اعتماد توثيق الهوية الجامعية أولاً.',
         };
       }
 

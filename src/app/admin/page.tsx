@@ -2170,7 +2170,7 @@ export default function AdminPage() {
             <UserCheck className="w-4 h-4 text-indigo-500" />
             <span>
               {isAr
-                ? `🪪 مراجعة كارنيهات جامعة اللوتس (${lotusPendingCount})`
+                ? `🪪 توثيق الهوية الجامعية — اللوتس (${lotusPendingCount})`
                 : `🪪 Lotus ID Reviews (${lotusPendingCount})`}
             </span>
           </button>
@@ -7044,7 +7044,7 @@ export default function AdminPage() {
                         {newSubjectForm.facultyType !== 'applied_health_lotus' && (
                           <>
                             <option value={5}>{isAr ? 'الفرقة الخامسة (Year 5)' : 'Year 5'}</option>
-                            <option value={6}>{isAr ? 'الامتياز وEMLE (نظام 5+2)' : 'Internship & EMLE (5+2)'}</option>
+                            <option value={6}>{isAr ? 'الامتياز وEMLE' : 'Internship & EMLE'}</option>
                           </>
                         )}
                       </select>

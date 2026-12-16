@@ -115,7 +115,7 @@ export default function AccountPage() {
           return;
         }
         if (!editIdCardFile && !user?.studentIdCardPath) {
-          setActionMessage(isAr ? 'يرجى رفع صورة الكارنيه الجامعي أولاً' : 'ID card photo is required');
+          setActionMessage(isAr ? 'يرجى رفع صورة البطاقة الجامعية أولاً' : 'University ID photo is required');
           setSavingAcademic(false);
           return;
         }
@@ -308,15 +308,15 @@ export default function AccountPage() {
                       ? 'منهج تكنولوجيا العلوم الصحية — جامعة اللوتس'
                       : 'Lotus Applied Health Sciences Curriculum'
                     : isAr
-                    ? 'منهج جامعتك المخصص (نظام 5+2)'
-                    : 'Your Personalized 5+2 University Curriculum'}
+                    ? 'منهج كليتك الأكاديمي'
+                    : 'Your Personalized Medical Curriculum'}
                 </span>
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {isLotusUser
                   ? isAr
-                    ? `${lotusDept?.nameAr || ''} — نظام الساعات المعتمدة`
-                    : `${lotusDept?.nameEn || ''} — Credit Hours System`
+                    ? `${lotusDept?.nameAr || ''} • المسار الأكاديمي المعتمد`
+                    : `${lotusDept?.nameEn || ''} • Accredited Academic Track`
                   : isAr
                   ? activeCurriculum.bylawNameAr
                   : activeCurriculum.bylawNameEn}

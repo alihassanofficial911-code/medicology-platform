@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   const ownerId = cleanPath.split('/')[0];
   if (auth.user.role !== 'admin' && auth.user.id !== ownerId) {
     return NextResponse.json(
-      { error: 'غير مصرح بعرض هذا الكارنيه' },
+      { error: 'غير مصرح بعرض هذه البطاقة الجامعية' },
       { status: 403 }
     );
   }

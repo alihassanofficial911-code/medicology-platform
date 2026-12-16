@@ -48,9 +48,9 @@ interface LotusVerificationsTabProps {
 }
 
 const PRESET_REJECTIONS_AR = [
-  'صورة الكارنيه غير واضحة أو مقصوصة — يرجى تصوير الكارنيه كاملاً بإضاءة واضحة.',
-  'الرقم الجامعي المدخل غير مطابق للرقم المطبوع على الكارنيه.',
-  'الكارنيه المرفق لا يتبع كلية تكنولوجيا العلوم الصحية التطبيقية بجامعة اللوتس بالمنيا.',
+  'صورة البطاقة الجامعية غير واضحة أو مقصوصة — يرجى تصوير البطاقة الجامعية كاملة بإضاءة واضحة.',
+  'الرقم الجامعي المدخل غير مطابق للرقم المطبوع على البطاقة الجامعية.',
+  'البطاقة الجامعية المرفقة لا تتبع كلية تكنولوجيا العلوم الصحية التطبيقية بجامعة اللوتس بالمنيا.',
 ];
 
 export default function LotusVerificationsTab({
@@ -135,7 +135,7 @@ export default function LotusVerificationsTab({
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setErrorMsg(data.error || 'فشل تحديث حالة الكارنيه');
+        setErrorMsg(data.error || 'فشل تحديث حالة توثيق الهوية الجامعية');
         return;
       }
 
@@ -165,12 +165,12 @@ export default function LotusVerificationsTab({
             </div>
             <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
               {isAr
-                ? '🪪 مراجعة كارنيهات جامعة اللوتس (العلوم الصحية التطبيقية)'
+                ? '🪪 توثيق الهوية الجامعية — جامعة اللوتس (العلوم الصحية التطبيقية)'
                 : '🪪 Lotus University Applied Health ID Verifications'}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               {isAr
-                ? 'راجع صور الكارنيهات الجامعية المرفوعة بأمان واعتمد الطلاب الموثقين لفتح مقرراتهم ومذكراتهم.'
+                ? 'راجع صور البطاقات الجامعية المرفوعة بأمان واعتمد الطلاب الموثقين لفتح مقرراتهم.'
                 : 'Review private university ID uploads and approve verified LUM students.'}
             </p>
           </div>
@@ -231,7 +231,7 @@ export default function LotusVerificationsTab({
       {loading ? (
         <div className="card p-12 text-center">
           <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-xs text-slate-500">{isAr ? 'جاري تحميل طلبات الكارنيهات...' : 'Loading verification requests...'}</p>
+          <p className="text-xs text-slate-500">{isAr ? 'جاري تحميل طلبات توثيق الهوية الجامعية...' : 'Loading verification requests...'}</p>
         </div>
       ) : requests.length === 0 ? (
         <div className="card p-12 text-center space-y-2">
@@ -282,13 +282,13 @@ export default function LotusVerificationsTab({
                         className="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-slate-900/80 text-white text-[10px] font-bold flex items-center gap-1 hover:bg-slate-900 cursor-pointer"
                       >
                         <Eye className="w-3 h-3" />
-                        <span>{isAr ? 'تكبير الكارنيه' : 'Zoom ID'}</span>
+                        <span>{isAr ? 'تكبير البطاقة الجامعية' : 'Zoom ID'}</span>
                       </button>
                     </>
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-xs p-3 text-center">
                       <ShieldAlert className="w-6 h-6 mb-1 opacity-60" />
-                      <span>{isAr ? 'لم يتم رفع صورة كارنيه' : 'No ID card uploaded'}</span>
+                      <span>{isAr ? 'لم يتم رفع صورة البطاقة الجامعية' : 'No University ID uploaded'}</span>
                     </div>
                   )}
                 </div>
@@ -396,7 +396,7 @@ export default function LotusVerificationsTab({
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
                 {isAr
-                  ? `رفض كارنيه: ${rejectModalStudent.name}`
+                  ? `رفض طلب التوثيق: ${rejectModalStudent.name}`
                   : `Reject ID: ${rejectModalStudent.name}`}
               </h3>
               <button
@@ -428,7 +428,7 @@ export default function LotusVerificationsTab({
 
             <div>
               <label className="block text-xs font-bold mb-1">
-                {isAr ? 'سبب الرفض (سيظهر للطالب ليصحح الكارنيه):' : 'Rejection reason:'}
+                {isAr ? 'سبب الرفض (سيظهر للطالب لإعادة رفع البطاقة الجامعية):' : 'Rejection reason:'}
               </label>
               <textarea
                 rows={3}

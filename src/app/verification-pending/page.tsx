@@ -49,8 +49,8 @@ export default function VerificationPendingPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-2 text-xs text-slate-500 dark:text-slate-400">
           <span>
             {isAr
-              ? 'ستظهر لك جميع مقررات ومذكرات قسمك فور اعتماد الكارنيه.'
-              : 'All department courses and handouts unlock immediately once approved.'}
+              ? 'ستُفتح جميع مقررات قسمك فور اعتماد توثيق الهوية الجامعية.'
+              : 'All department courses unlock immediately once your University ID is verified.'}
           </span>
           <Link
             href="/"

@@ -110,7 +110,7 @@ export function validateStudentIdImage(
       valid: false,
       code: 'ID_CARD_EMPTY',
       status: 400,
-      error: 'ملف صورة الكارنيه فارغ',
+      error: 'ملف صورة البطاقة الجامعية فارغ',
     };
   }
 
@@ -119,7 +119,7 @@ export function validateStudentIdImage(
       valid: false,
       code: 'ID_CARD_TOO_LARGE',
       status: 413,
-      error: 'الحد الأقصى لحجم صورة الكارنيه هو 5 ميجابايت',
+      error: 'الحد الأقصى لحجم صورة البطاقة الجامعية هو 5 ميجابايت',
     };
   }
 

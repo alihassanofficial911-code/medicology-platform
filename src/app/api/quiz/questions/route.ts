@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
         {
           success: false,
           code: 'LOTUS_VERIFICATION_REQUIRED',
-          error: 'يتطلب الوصول لمحتوى جامعة اللوتس اعتماد الكارنيه الجامعي أولاً',
+          error: 'يتطلب الوصول لمحتوى برنامج جامعة اللوتس اعتماد توثيق الهوية الجامعية أولاً',
           questions: [],
           total: 0,
         },
@@ -91,7 +91,7 @@ export async function GET(request: NextRequest) {
             {
               success: false,
               code: 'LOTUS_VERIFICATION_REQUIRED',
-              error: 'يتطلب الوصول لمحتوى جامعة اللوتس اعتماد الكارنيه الجامعي أولاً',
+              error: 'يتطلب الوصول لمحتوى برنامج جامعة اللوتس اعتماد توثيق الهوية الجامعية أولاً',
               questions: [],
               total: 0,
             },

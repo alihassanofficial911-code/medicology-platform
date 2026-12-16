@@ -475,20 +475,20 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
         titleAr: s.nameAr,
         titleEn: s.nameEn,
         subtitleAr: isLotusSub
-          ? `جامعة اللوتس · الفرقة ${s.yearLevel} · ${chapters.length} أبواب · ${qCount} سؤال`
-          : `${s.yearLevel === 6 ? 'الامتياز (5+2)' : `الفرقة ${s.yearLevel}`} · ${chapters.length} أبواب · ${qCount}+ سؤال`,
+          ? `جامعة اللوتس · الفرقة ${s.yearLevel} · ${chapters.length} وحدات${qCount > 0 ? ` · ${qCount} سؤال` : ''}`
+          : `${s.yearLevel === 6 ? 'الامتياز وEMLE' : `الفرقة ${s.yearLevel}`} · ${chapters.length} أبواب · ${qCount}+ سؤال`,
         subtitleEn: isLotusSub
-          ? `Lotus LUM · Year ${s.yearLevel} · ${chapters.length} Chapters · ${qCount} Qs`
-          : `${s.yearLevel === 6 ? 'Internship / EMLE' : `Year ${s.yearLevel}`} · ${chapters.length} Chapters · ${qCount}+ Qs`,
+          ? `Lotus University · Year ${s.yearLevel} · ${chapters.length} Units${qCount > 0 ? ` · ${qCount} Qs` : ''}`
+          : `${s.yearLevel === 6 ? 'Internship & EMLE' : `Year ${s.yearLevel}`} · ${chapters.length} Chapters · ${qCount}+ Qs`,
         summaryAr:
           s.description ||
           (isLotusSub
-            ? `مقرر ${s.nameAr} ضمن كلية تكنولوجيا العلوم الصحية التطبيقية بجامعة اللوتس (${qCount} سؤال مضاف حتى الآن).`
+            ? `مقرر ${s.nameAr} ضمن كلية تكنولوجيا العلوم الصحية التطبيقية بجامعة اللوتس.`
             : `بنك أسئلة وشباتر مادة ${s.nameAr} مع شروحات سريرية تفصيلية وبطاقات مراجعة سريعة.`),
         summaryEn:
           s.descriptionEn ||
           (isLotusSub
-            ? `${s.nameEn} course in Lotus University Applied Health Sciences (${qCount} questions available).`
+            ? `${s.nameEn} course in Lotus University Applied Health Sciences.`
             : `Comprehensive ${s.nameEn} clinical question bank with structured rationales and flashcards.`),
         keywords: `${s.id} ${s.nameAr} ${s.nameEn} ${s.description || ''} ${s.descriptionEn || ''}`,
         href: `/subjects/${s.id}`,
@@ -833,8 +833,8 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
                       <Lock className="w-3.5 h-3.5 shrink-0" />
                       <span>
                         {isAr
-                          ? 'يتطلب بدء الكويز اعتماد كارنيه جامعة اللوتس أولاً.'
-                          : 'Lotus ID verification is required before starting quizzes.'}
+                          ? 'يتطلب بدء الكويز اعتماد توثيق الهوية الجامعية أولاً.'
+                          : 'University ID Verification is required before starting quizzes.'}
                       </span>
                     </div>
                   )}
@@ -842,8 +842,8 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
                   {activeItem.isLotus && !activeItem.requiresVerification && activeItem.questionCount === 0 && (
                     <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-800 dark:text-indigo-200 font-semibold">
                       {isAr
-                        ? 'هذا المقرر حالياً بـ 0 أسئلة مضافة (قريباً) — يمكنك تصفح صفحة المقرر.'
-                        : '0 questions uploaded yet for this course — open the course page for updates.'}
+                        ? 'يجري تحديث محتوى هذا المقرر وإضافة الأسئلة تباعاً — يمكنك استعراض صفحة المقرر.'
+                        : 'Course content and questions are being updated progressively — open the course page.'}
                     </div>
                   )}
                 </div>
