@@ -66,10 +66,22 @@ import {
 } from '@/lib/sample-data';
 import { getAllQuestionReports, updateReportStatus } from '@/lib/question-interactions';
 import { getStoredTestimonials, saveTestimonials } from '@/lib/data/testimonials';
-import MarkdownNotesViewer from '@/components/video/MarkdownNotesViewer';
-import LotusVerificationsTab from '@/components/admin/LotusVerificationsTab';
+import dynamic from 'next/dynamic';
 import { useLanguage } from '@/context/LanguageContext';
 import { FacultyType, LotusDepartmentId } from '@/lib/types';
+import {
+  compressImage,
+  formatFileSize,
+  ImageCompressionError,
+  isCompressibleImage,
+} from '@/lib/utils/compressImage';
+
+const MarkdownNotesViewer = dynamic(() => import('@/components/video/MarkdownNotesViewer'), {
+  ssr: false,
+});
+const LotusVerificationsTab = dynamic(() => import('@/components/admin/LotusVerificationsTab'), {
+  ssr: false,
+});
 
 function AdminDirectLoginForm({ login }: { login: (email: string, pass: string, override?: boolean) => Promise<any> }) {
   const { language } = useLanguage();
@@ -249,6 +261,7 @@ export default function AdminPage() {
   const [videoSourceMode, setVideoSourceMode] = useState<'interactive' | 'file' | 'url'>('interactive');
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [isUploadingQuestionImage, setIsUploadingQuestionImage] = useState(false);
   const [videoNotesPreview, setVideoNotesPreview] = useState(false);
 
   const [videoForm, setVideoForm] = useState<{
@@ -443,12 +456,21 @@ export default function AdminPage() {
   };
 
   const handleAttachmentFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     try {
       setIsUploadingAttachment(true);
+      let fileToUpload = rawFile;
+      let compressionSuffix = '';
+      if (isCompressibleImage(rawFile)) {
+        const compressed = await compressImage(rawFile);
+        fileToUpload = compressed.file;
+        if (compressed.wasCompressed) {
+          compressionSuffix = ` (${formatFileSize(compressed.originalSize)} → ${formatFileSize(compressed.compressedSize)})`;
+        }
+      }
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', fileToUpload);
       formData.append('type', 'attachment');
       const res = await fetch('/api/upload', {
         method: 'POST',
@@ -460,11 +482,11 @@ export default function AdminPage() {
         const fileSize = data.size || data.file?.size || '';
         const newAtt: VideoAttachment = {
           id: `att_${Date.now()}`,
-          title: file.name.replace(/\.[^/.]+$/, ''),
-          type: file.type.includes('pdf') ? 'pdf' : file.type.includes('image') ? 'image' : 'document',
+          title: fileToUpload.name.replace(/\.[^/.]+$/, ''),
+          type: fileToUpload.type.includes('pdf') ? 'pdf' : fileToUpload.type.includes('image') ? 'image' : 'document',
           url: fileUrl,
           size: fileSize,
-          description: isAr ? `ملف مرفق رسمي: ${file.name}` : `Official attachment: ${file.name}`,
+          description: isAr ? `ملف مرفق رسمي: ${fileToUpload.name}` : `Official attachment: ${fileToUpload.name}`,
         };
         setVideoForm((prev) => ({
           ...prev,
@@ -472,16 +494,63 @@ export default function AdminPage() {
         }));
         showToast(
           isAr
-            ? `تم رفع ملف المذكرة/الـ PDF بنجاح (${file.name})!`
-            : `Handout/PDF uploaded successfully (${file.name})!`
+            ? `تم رفع الملف بنجاح (${fileToUpload.name})${compressionSuffix}!`
+            : `File uploaded successfully (${fileToUpload.name})${compressionSuffix}!`
         );
       } else {
         showToast(data.error || (isAr ? 'فشل رفع المرفق' : 'Failed to upload attachment'), 'error');
       }
     } catch (err) {
-      showToast(isAr ? 'حدث خطأ أثناء رفع المرفق' : 'Error uploading attachment', 'error');
+      if (err instanceof ImageCompressionError) {
+        showToast(isAr ? err.messageAr : err.messageEn, 'error');
+      } else {
+        showToast(isAr ? 'حدث خطأ أثناء رفع المرفق' : 'Error uploading attachment', 'error');
+      }
     } finally {
       setIsUploadingAttachment(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleQuestionImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0];
+    e.target.value = '';
+    if (!rawFile) return;
+    try {
+      setIsUploadingQuestionImage(true);
+      const compressed = await compressImage(rawFile);
+      const formData = new FormData();
+      formData.append('file', compressed.file);
+      formData.append('type', 'attachment');
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const fileUrl = data.url || data.file?.url || data.supabaseUrl || data.localUrl;
+        if (fileUrl) {
+          setQuestionFormData((prev) => ({ ...prev, imageUrl: fileUrl }));
+          const ratioNote = compressed.wasCompressed
+            ? ` (${formatFileSize(compressed.originalSize)} → ${formatFileSize(compressed.compressedSize)})`
+            : '';
+          showToast(
+            isAr
+              ? `تم ضغط ورفع صورة السؤال بنجاح${ratioNote}`
+              : `Question image compressed & uploaded${ratioNote}`
+          );
+        }
+      } else {
+        showToast(data.error || (isAr ? 'فشل رفع صورة السؤال' : 'Failed to upload question image'), 'error');
+      }
+    } catch (err) {
+      if (err instanceof ImageCompressionError) {
+        showToast(isAr ? err.messageAr : err.messageEn, 'error');
+      } else {
+        showToast(isAr ? 'تعذّر ضغط أو رفع صورة السؤال' : 'Unable to compress or upload question image', 'error');
+      }
+    } finally {
+      setIsUploadingQuestionImage(false);
     }
   };
 
@@ -705,12 +774,17 @@ export default function AdminPage() {
   };
 
   const handleUploadSubjectFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !subjectAttachmentTarget) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile || !subjectAttachmentTarget) return;
     try {
       setIsUploadingSubjectFile(true);
+      let fileToUpload = rawFile;
+      if (isCompressibleImage(rawFile)) {
+        const compressed = await compressImage(rawFile);
+        fileToUpload = compressed.file;
+      }
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', fileToUpload);
       formData.append('type', 'attachment');
       const uploadRes = await fetch('/api/upload', {
         method: 'POST',
@@ -722,11 +796,11 @@ export default function AdminPage() {
         const fileSize = uploadData.size || uploadData.file?.size || '';
         const attachment = {
           id: `att_${Date.now()}`,
-          title: file.name.replace(/\.[^/.]+$/, ''),
-          type: file.type.includes('pdf') ? 'pdf' : 'document',
+          title: fileToUpload.name.replace(/\.[^/.]+$/, ''),
+          type: fileToUpload.type.includes('pdf') ? 'pdf' : fileToUpload.type.includes('image') ? 'image' : 'document',
           url: fileUrl,
           size: fileSize,
-          description: isAr ? `مذكرة معتمدة: ${file.name}` : `Verified handout: ${file.name}`,
+          description: isAr ? `مذكرة معتمدة: ${fileToUpload.name}` : `Verified handout: ${fileToUpload.name}`,
         };
 
         const attachRes = await fetch('/api/admin/subjects', {
@@ -743,8 +817,8 @@ export default function AdminPage() {
         if (attachRes.ok) {
           showToast(
             isAr
-              ? `تم ربط المذكرة الـ PDF (${file.name}) بنجاح بالمادة!`
-              : `Handout PDF (${file.name}) attached successfully!`
+              ? `تم ربط الملف (${fileToUpload.name}) بنجاح بالمادة!`
+              : `File (${fileToUpload.name}) attached successfully!`
           );
           setSubjectAttachmentTarget(null);
           fetchAdminSubjects();
@@ -756,7 +830,11 @@ export default function AdminPage() {
         showToast(uploadData.error || (isAr ? 'فشل رفع الملف' : 'Upload failed'), 'error');
       }
     } catch (err) {
-      showToast(isAr ? 'حدث خطأ أثناء الرفع' : 'Error uploading file', 'error');
+      if (err instanceof ImageCompressionError) {
+        showToast(isAr ? err.messageAr : err.messageEn, 'error');
+      } else {
+        showToast(isAr ? 'حدث خطأ أثناء الرفع' : 'Error uploading file', 'error');
+      }
     } finally {
       setIsUploadingSubjectFile(false);
     }
@@ -6043,15 +6121,36 @@ export default function AdminPage() {
 
               <div>
                 <label className="block text-xs font-bold mb-1">
-                  {isAr ? 'رابط الصورة الطبية (اختياري - أشعة، شريحة، تشريح):' : 'Medical Image URL (Optional - X-Ray, Slide, Anatomy):'}
+                  {isAr ? 'الصورة الطبية (رابط مباشر أو رفع بضغط تلقائي):' : 'Medical Image (URL or Auto-Compressed Upload):'}
                 </label>
-                <input
-                  type="text"
-                  value={questionFormData.imageUrl || ''}
-                  onChange={(e) => setQuestionFormData({ ...questionFormData, imageUrl: e.target.value })}
-                  placeholder="https://... or /images/histology-slide.jpg"
-                  className="w-full p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs ltr-text"
-                />
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={questionFormData.imageUrl || ''}
+                    onChange={(e) => setQuestionFormData({ ...questionFormData, imageUrl: e.target.value })}
+                    placeholder="https://... or /uploads/..."
+                    className="flex-1 p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs ltr-text"
+                  />
+                  <label className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap transition-colors">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>
+                      {isUploadingQuestionImage
+                        ? isAr
+                          ? 'جاري الضغط والرفع...'
+                          : 'Compressing...'
+                        : isAr
+                        ? 'رفع صورة (ضغط تلقائي)'
+                        : 'Upload Image'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={isUploadingQuestionImage}
+                      onChange={handleQuestionImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="flex gap-3 pt-4">

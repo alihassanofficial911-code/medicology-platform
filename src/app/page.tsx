@@ -20,28 +20,35 @@ import {
   Award,
   Lightbulb,
 } from 'lucide-react';
+import { subjects as defaultSubjects, years } from '@/lib/data/subjects';
 import {
-  subjects as defaultSubjects,
-  years,
   resolveUniversityCurriculum,
   formatYearLevelLabel,
   getSubjectYearForUniversity,
-} from '@/lib/sample-data';
+} from '@/lib/data/universityCurricula';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
-import TestimonialsSection from '@/components/home/TestimonialsSection';
-import AcademicTrustSection from '@/components/home/AcademicTrustSection';
-import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 import ScrollReveal from '@/components/ui/ScrollReveal';
 import TiltCard from '@/components/ui/TiltCard';
 import SubjectIcon from '@/components/ui/SubjectIcon';
-import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
 import { DAILY_CLINICAL_QUESTIONS } from '@/lib/data/dailyQuestions';
 import dynamic from 'next/dynamic';
 
 const WeakAreasCard = dynamic(() => import('@/components/quiz/WeakAreasCard'), {
+  ssr: false,
+});
+const TestimonialsSection = dynamic(() => import('@/components/home/TestimonialsSection'), {
+  ssr: false,
+});
+const AcademicTrustSection = dynamic(() => import('@/components/home/AcademicTrustSection'), {
+  ssr: false,
+});
+const ResumeQuizBanner = dynamic(() => import('@/components/quiz/ResumeQuizBanner'), {
+  ssr: false,
+});
+const InstallAppPrompt = dynamic(() => import('@/components/layout/InstallAppPrompt'), {
   ssr: false,
 });
 

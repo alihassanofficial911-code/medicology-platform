@@ -16,12 +16,22 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
       }
       const testimonials = await db.testimonials.getAll();
-      return NextResponse.json({ success: true, testimonials });
+      return NextResponse.json(
+        { success: true, testimonials },
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     // Public only gets real approved testimonials
     const testimonials = await db.testimonials.getApprovedReal();
-    return NextResponse.json({ success: true, testimonials });
+    return NextResponse.json(
+      { success: true, testimonials },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        },
+      }
+    );
   } catch (err) {
     return NextResponse.json({ error: 'Failed to fetch testimonials' }, { status: 500 });
   }

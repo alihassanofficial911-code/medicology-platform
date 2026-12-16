@@ -26,6 +26,8 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react', 'recharts'],
   },
   images: {
+    formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 2678400,
     domains: ['localhost', 'i.ytimg.com'],
   },
   async rewrites() {

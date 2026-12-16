@@ -1188,6 +1188,8 @@ export default function VideoDetailPage() {
                   <img
                     src={previewAttachment.url}
                     alt={previewAttachment.title}
+                    loading="lazy"
+                    decoding="async"
                     className="max-h-[55vh] max-w-full rounded-xl object-contain shadow-md"
                   />
                 </div>

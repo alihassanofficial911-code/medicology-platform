@@ -14,6 +14,11 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { getLotusDepartmentById, LOTUS_UNIVERSITY_NAME_AR } from '@/lib/data/lotusAppliedHealth';
+import {
+  compressImage,
+  formatFileSize,
+  ImageCompressionError,
+} from '@/lib/utils/compressImage';
 
 interface LotusVerificationBannerProps {
   compact?: boolean;
@@ -29,6 +34,8 @@ export default function LotusVerificationBanner({
 
   const [studentIdNumber, setStudentIdNumber] = useState(user?.studentIdNumber || '');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [compressing, setCompressing] = useState(false);
+  const [compressionNote, setCompressionNote] = useState('');
   const [uploading, setUploading] = useState(false);
   const [checking, setChecking] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -62,6 +69,35 @@ export default function LotusVerificationBanner({
     setChecking(true);
     await refreshSession();
     setChecking(false);
+  };
+
+  const handlePickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0] || null;
+    e.target.value = '';
+    if (!rawFile) return;
+
+    setErrorMsg('');
+    setCompressionNote('');
+    setCompressing(true);
+    try {
+      const result = await compressImage(rawFile);
+      setSelectedFile(result.file);
+      if (result.wasCompressed) {
+        setCompressionNote(
+          isAr
+            ? `تم الضغط تلقائياً: ${formatFileSize(result.originalSize)} ← ${formatFileSize(result.compressedSize)}`
+            : `Auto-compressed: ${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)}`
+        );
+      }
+    } catch (err) {
+      if (err instanceof ImageCompressionError) {
+        setErrorMsg(isAr ? err.messageAr : err.messageEn);
+      } else {
+        setErrorMsg(isAr ? 'تعذّر معالجة الصورة المختارة' : 'Unable to process selected image');
+      }
+    } finally {
+      setCompressing(false);
+    }
   };
 
   const handleReupload = async (e: React.FormEvent) => {
@@ -248,20 +284,30 @@ export default function LotusVerificationBanner({
             <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-indigo-950/20 text-xs font-bold text-indigo-700 dark:text-indigo-300 cursor-pointer hover:bg-indigo-50">
               <Upload className="w-4 h-4 shrink-0" />
               <span className="truncate">
-                {selectedFile
-                  ? selectedFile.name
+                {compressing
+                  ? isAr
+                    ? 'يتم ضغط الصورة تلقائياً...'
+                    : 'Compressing image...'
+                  : selectedFile
+                  ? `${selectedFile.name} (${formatFileSize(selectedFile.size)})`
                   : isAr
-                  ? 'اختر صورة البطاقة الجامعية (JPG/PNG/WEBP)'
-                  : 'Choose University ID Photo'}
+                  ? 'اختر صورة البطاقة الجامعية (ضغط تلقائي)'
+                  : 'Choose University ID Photo (Auto-Compress)'}
               </span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                disabled={compressing}
+                onChange={handlePickFile}
                 className="hidden"
               />
             </label>
           </div>
+          {compressionNote && (
+            <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              {compressionNote}
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button

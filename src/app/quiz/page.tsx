@@ -27,21 +27,36 @@ import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
+import dynamic from 'next/dynamic';
 import {
   resolveUniversityCurriculum,
   getSubjectYearForUniversity,
   formatYearLevelLabel,
-  getLotusSubjectsForStudent,
+} from '@/lib/data/universityCurricula';
+import {
+  getLotusSubjectsFor as getLotusSubjectsForStudent,
   DEFAULT_LOTUS_DEPARTMENT_ID,
   isActiveLotusDepartment,
-} from '@/lib/sample-data';
+} from '@/lib/data/lotusAppliedHealth';
 import { LotusYearLevel, YearLevel } from '@/lib/types';
-import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
-import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
-import StreakAndCountdownWidget from '@/components/stats/StreakAndCountdownWidget';
-import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
-import WeakAreasCard from '@/components/quiz/WeakAreasCard';
-import { QuizSetupSkeleton } from '@/components/ui/SkeletonLoaders';
+import { QuizSetupSkeleton, WeakAreasCardSkeleton } from '@/components/ui/SkeletonLoaders';
+
+const ResumeQuizBanner = dynamic(() => import('@/components/quiz/ResumeQuizBanner'), {
+  ssr: false,
+});
+const DailyGoalWidget = dynamic(() => import('@/components/quiz/DailyGoalWidget'), {
+  ssr: false,
+});
+const StreakAndCountdownWidget = dynamic(() => import('@/components/stats/StreakAndCountdownWidget'), {
+  ssr: false,
+});
+const LotusVerificationBanner = dynamic(() => import('@/components/lotus/LotusVerificationBanner'), {
+  ssr: false,
+});
+const WeakAreasCard = dynamic(() => import('@/components/quiz/WeakAreasCard'), {
+  ssr: false,
+  loading: () => <WeakAreasCardSkeleton />,
+});
 
 function QuizSetupForm() {
   const searchParams = useSearchParams();

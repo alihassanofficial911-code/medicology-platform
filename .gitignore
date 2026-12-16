@@ -11,6 +11,8 @@ dist/
 
 # Local databases & sensitive runtime data
 .data/
+.private-student-ids/
+.private-payment-proofs/
 *.sqlite
 *.db
 

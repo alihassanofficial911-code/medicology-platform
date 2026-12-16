@@ -199,15 +199,18 @@ export async function GET(request: NextRequest) {
       total = res.total;
     }
 
-    return NextResponse.json({
-      success: true,
-      questions,
-      total,
-      isFreeTrial,
-      hasSubscription,
-      freeTrialLimit: isFreeTrial ? freeTrialLimit : null,
-      mode,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        questions,
+        total,
+        isFreeTrial,
+        hasSubscription,
+        freeTrialLimit: isFreeTrial ? freeTrialLimit : null,
+        mode,
+      },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (err: any) {
     console.error('Fetch questions error:', err);
     return NextResponse.json({ error: 'Failed to fetch questions' }, { status: 500 });

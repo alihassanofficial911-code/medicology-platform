@@ -20,7 +20,14 @@ import {
   ArrowRight,
   Clock,
   Layers,
+  Upload,
+  X,
 } from 'lucide-react';
+import {
+  compressImage,
+  formatFileSize,
+  ImageCompressionError,
+} from '@/lib/utils/compressImage';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -83,6 +90,10 @@ export default function PricingPage() {
 
   const [paymentMethod, setPaymentMethod] = useState<'vodafone_cash' | 'instapay' | 'fawry' | 'card'>('vodafone_cash');
   const [senderPhoneOrRef, setSenderPhoneOrRef] = useState('');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [isCompressingReceipt, setIsCompressingReceipt] = useState(false);
+  const [receiptInfo, setReceiptInfo] = useState<string | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutSuccess, setCheckoutSuccess] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -159,19 +170,74 @@ export default function PricingPage() {
       periodDays,
     });
     setCheckoutSuccess(null);
+    setReceiptFile(null);
+    setReceiptInfo(null);
+    setReceiptError(null);
     setIsCheckoutOpen(true);
+  };
+
+  const handleReceiptPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0] || null;
+    e.target.value = '';
+    if (!rawFile) return;
+
+    setReceiptError(null);
+    setReceiptInfo(null);
+    setIsCompressingReceipt(true);
+    try {
+      const result = await compressImage(rawFile);
+      setReceiptFile(result.file);
+      setReceiptInfo(
+        result.wasCompressed
+          ? language === 'ar'
+            ? `تم ضغط الإيصال تلقائياً: ${formatFileSize(result.originalSize)} ← ${formatFileSize(result.compressedSize)}`
+            : `Auto-compressed: ${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)}`
+          : `${result.file.name} (${formatFileSize(result.compressedSize)})`
+      );
+    } catch (err) {
+      if (err instanceof ImageCompressionError) {
+        setReceiptError(language === 'ar' ? err.messageAr : err.messageEn);
+      } else {
+        setReceiptError(
+          language === 'ar'
+            ? 'تعذّر معالجة صورة الإيصال. يرجى اختيار صورة JPG أو PNG أو WEBP صالحة.'
+            : 'Unable to process receipt image. Please select a valid JPG, PNG, or WEBP photo.'
+        );
+      }
+    } finally {
+      setIsCompressingReceipt(false);
+    }
   };
 
   // Handle Submit Checkout
   const handleConfirmSubscription = async (instantDemo = false) => {
     if (!checkoutPlan) return;
     setIsSubmitting(true);
+    setReceiptError(null);
 
     try {
       if (!instantDemo) {
         // Submit manual payment request to server for admin verification
         try {
           const token = typeof window !== 'undefined' ? localStorage.getItem('med_token') : null;
+          let uploadedProofUrl: string | undefined;
+
+          if (receiptFile) {
+            const fd = new FormData();
+            fd.append('file', receiptFile);
+            const proofRes = await fetch('/api/payments/proof', {
+              method: 'POST',
+              headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+              body: fd,
+            });
+            if (proofRes.ok) {
+              const proofData = await proofRes.json();
+              if (proofData.success && typeof proofData.url === 'string') {
+                uploadedProofUrl = proofData.url;
+              }
+            }
+          }
+
           await fetch('/api/payments/manual', {
             method: 'POST',
             headers: {
@@ -186,6 +252,7 @@ export default function PricingPage() {
               method: paymentMethod,
               senderNumber: senderPhoneOrRef,
               transferRef: senderPhoneOrRef,
+              proofImageUrl: uploadedProofUrl,
             }),
           });
         } catch {}
@@ -1118,7 +1185,7 @@ export default function PricingPage() {
             </div>
 
             {/* Reference Input */}
-            <div className="mb-6">
+            <div className="mb-4">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                 {language === 'ar'
                   ? 'رقم الهاتف المحول منه أو رقم العملية (اختياري للتأكيد):'
@@ -1132,6 +1199,65 @@ export default function PricingPage() {
                 className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:ring-2 focus:ring-primary-500 outline-none"
               />
             </div>
+
+            {/* Optional Payment Receipt Screenshot Upload (Auto-Compressed) */}
+            {paymentMethod !== 'card' && (
+              <div className="mb-6">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  {language === 'ar'
+                    ? 'إرفاق صورة إيصال التحويل (اختياري — ضغط تلقائي لتسريع الرفع):'
+                    : 'Attach Transfer Receipt Screenshot (Optional — Auto-Compressed):'}
+                </label>
+                {isCompressingReceipt ? (
+                  <div className="p-3 rounded-xl border border-primary-200 dark:border-primary-800 bg-primary-50/60 dark:bg-primary-950/30 flex items-center justify-center gap-2 text-xs font-bold text-primary-700 dark:text-primary-300">
+                    <div className="w-4 h-4 border-2 border-primary-500/30 border-t-primary-600 rounded-full animate-spin" />
+                    <span>
+                      {language === 'ar'
+                        ? 'يتم ضغط الصورة تلقائياً لتسريع الرفع...'
+                        : 'Compressing image automatically for faster upload...'}
+                    </span>
+                  </div>
+                ) : receiptFile ? (
+                  <div className="p-2.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 dark:text-white truncate">{receiptFile.name}</div>
+                      {receiptInfo && (
+                        <div className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">{receiptInfo}</div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReceiptFile(null);
+                        setReceiptInfo(null);
+                      }}
+                      className="p-1 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 hover:bg-red-200 shrink-0"
+                      aria-label={language === 'ar' ? 'إزالة الإيصال' : 'Remove receipt'}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 hover:border-primary-400 cursor-pointer transition-colors text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <Upload className="w-4 h-4 text-primary-500 shrink-0" />
+                    <span>
+                      {language === 'ar'
+                        ? 'اختر صورة الإيصال (Vodafone Cash / InstaPay — حتى 15 ميجابايت)'
+                        : 'Upload Receipt Photo (Vodafone Cash / InstaPay — up to 15 MB)'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handleReceiptPick}
+                      className="hidden"
+                    />
+                  </label>
+                )}
+                {receiptError && (
+                  <p className="mt-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400">{receiptError}</p>
+                )}
+              </div>
+            )}
 
             {/* Success message */}
             {checkoutSuccess && (

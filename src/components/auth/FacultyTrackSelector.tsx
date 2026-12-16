@@ -1,6 +1,11 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
+import {
+  compressImage,
+  formatFileSize,
+  ImageCompressionError,
+} from '@/lib/utils/compressImage';
 import {
   Building2,
   GraduationCap,
@@ -88,10 +93,20 @@ export default function FacultyTrackSelector({
     [university]
   );
 
+  const [isCompressingId, setIsCompressingId] = useState(false);
+  const [compressionNote, setCompressionNote] = useState<string | null>(null);
+  const [compressionError, setCompressionError] = useState<string | null>(null);
+
   const lotusPreviewUrl = useMemo(() => {
     if (!idCardFile) return null;
     return URL.createObjectURL(idCardFile);
   }, [idCardFile]);
+
+  useEffect(() => {
+    return () => {
+      if (lotusPreviewUrl) URL.revokeObjectURL(lotusPreviewUrl);
+    };
+  }, [lotusPreviewUrl]);
 
   const getSubjectObjects = (ids: string[]) =>
     ids
@@ -103,26 +118,38 @@ export default function FacultyTrackSelector({
     return getLotusSubjectsForStudent(departmentId, safeYear);
   }, [departmentId, yearLevel]);
 
-  const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      alert(
-        isAr
-          ? 'الحد الأقصى لحجم صورة البطاقة الجامعية هو 5 ميجابايت.'
-          : 'Maximum University ID photo size is 5 MB.'
-      );
-      return;
+  const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0] || null;
+    e.target.value = '';
+    if (!rawFile) return;
+
+    setCompressionError(null);
+    setCompressionNote(null);
+    setIsCompressingId(true);
+
+    try {
+      const result = await compressImage(rawFile);
+      onIdCardFileChange(result.file);
+      if (result.wasCompressed) {
+        setCompressionNote(
+          isAr
+            ? `تم الضغط تلقائياً: ${formatFileSize(result.originalSize)} ← ${formatFileSize(result.compressedSize)}`
+            : `Auto-compressed: ${formatFileSize(result.originalSize)} → ${formatFileSize(result.compressedSize)}`
+        );
+      }
+    } catch (err) {
+      if (err instanceof ImageCompressionError) {
+        setCompressionError(isAr ? err.messageAr : err.messageEn);
+      } else {
+        setCompressionError(
+          isAr
+            ? 'تعذّر معالجة الصورة. يرجى اختيار صورة JPG أو PNG أو WEBP صالحة.'
+            : 'Unable to process image. Please select a valid JPG, PNG, or WEBP photo.'
+        );
+      }
+    } finally {
+      setIsCompressingId(false);
     }
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      alert(
-        isAr
-          ? 'يرجى اختيار صورة صالحة بصيغة JPG أو PNG أو WEBP فقط.'
-          : 'Please choose a valid JPG, PNG, or WEBP image.'
-      );
-      return;
-    }
-    onIdCardFileChange(file);
   };
 
   return (
@@ -495,8 +522,8 @@ export default function FacultyTrackSelector({
                   </h4>
                   <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5 leading-relaxed">
                     {isAr
-                      ? 'لإتمام التسجيل، يرجى إدخال الرقم الجامعي ورفع صورة واضحة للبطاقة الجامعية (JPG / PNG / WEBP بحد أقصى 5 ميجابايت). تُحفظ الصورة في مخزن خاص مشفّر لأغراض التوثيق الأكاديمي فقط.'
-                      : 'Registration requires your University ID number and a clear photo of your University ID (JPG / PNG / WEBP, max 5 MB), stored in private encrypted storage strictly for academic verification.'}
+                      ? 'لإتمام التسجيل، يرجى إدخال الرقم الجامعي ورفع صورة واضحة للبطاقة الجامعية (تُضغط الصور تلقائياً لتسريع الرفع حتى 15 ميجابايت). تُحفظ الصورة في مخزن خاص مشفّر لأغراض التوثيق الأكاديمي فقط.'
+                      : 'Registration requires your University ID number and a clear photo of your University ID (camera photos up to 15 MB are auto-compressed for fast upload). Stored in private encrypted storage strictly for academic verification.'}
                   </p>
                 </div>
               </div>
@@ -528,12 +555,23 @@ export default function FacultyTrackSelector({
                     {isAr ? 'صورة البطاقة الجامعية *' : 'University ID Photo *'}
                   </label>
 
-                  {lotusPreviewUrl && idCardFile ? (
+                  {isCompressingId ? (
+                    <div className="rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/30 p-4 flex items-center justify-center gap-2.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                      <div className="w-4 h-4 border-2 border-indigo-500/30 border-t-indigo-600 rounded-full animate-spin shrink-0" />
+                      <span>
+                        {isAr
+                          ? 'يتم ضغط الصورة تلقائياً لتسريع الرفع...'
+                          : 'Compressing image automatically for faster upload...'}
+                      </span>
+                    </div>
+                  ) : lotusPreviewUrl && idCardFile ? (
                     <div className="relative rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 p-3 flex items-center gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={lotusPreviewUrl}
                         alt="Student ID Preview"
+                        loading="lazy"
+                        decoding="async"
                         className="w-20 h-14 object-cover rounded-lg border border-slate-200 dark:border-slate-700"
                       />
                       <div className="flex-1 min-w-0">
@@ -541,13 +579,15 @@ export default function FacultyTrackSelector({
                           {idCardFile.name}
                         </div>
                         <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                          {(idCardFile.size / 1024).toFixed(0)} KB •{' '}
-                          {isAr ? 'جاهز للرفع الآمن' : 'Ready for secure upload'}
+                          {compressionNote || `${formatFileSize(idCardFile.size)} • ${isAr ? 'جاهز للرفع الآمن' : 'Ready for secure upload'}`}
                         </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => onIdCardFileChange(null)}
+                        onClick={() => {
+                          onIdCardFileChange(null);
+                          setCompressionNote(null);
+                        }}
                         className="p-1.5 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 hover:bg-red-100 cursor-pointer"
                         title={isAr ? 'إزالة الصورة' : 'Remove image'}
                       >
@@ -573,7 +613,9 @@ export default function FacultyTrackSelector({
                           : 'Click to upload a photo of your University ID'}
                       </div>
                       <div className="text-[10px] text-slate-500">
-                        JPG, PNG, WEBP • Max 5MB
+                        {isAr
+                          ? 'JPG, PNG, WEBP • ضغط تلقائي ذكي (حتى 15 ميجابايت)'
+                          : 'JPG, PNG, WEBP • Auto-compressed (up to 15 MB)'}
                       </div>
                       <input
                         type="file"
@@ -582,6 +624,11 @@ export default function FacultyTrackSelector({
                         className="hidden"
                       />
                     </label>
+                  )}
+                  {compressionError && (
+                    <p className="mt-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                      {compressionError}
+                    </p>
                   )}
                 </div>
               )}

@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   try {
     const auth = await authenticateRequest(request);
     if (!auth) {
-      return NextResponse.json({ user: null });
+      return NextResponse.json({ user: null }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
     const subscriptions = await db.subscriptions.getActive(auth.user.id);
@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
           isCurrent: d.deviceId === auth.session.deviceId,
         })),
       },
-    });
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err) {
     return NextResponse.json({ error: 'Failed to verify session' }, { status: 500 });
   }

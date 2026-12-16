@@ -261,6 +261,8 @@ export default function LotusVerificationsTab({
                       <img
                         src={student.signedIdCardUrl}
                         alt={`ID ${student.name}`}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover cursor-pointer"
                         onClick={() =>
                           setZoomedImageUrl({
@@ -493,6 +495,7 @@ export default function LotusVerificationsTab({
             <img
               src={zoomedImageUrl.url}
               alt={zoomedImageUrl.name}
+              decoding="async"
               className="w-full max-h-[75vh] object-contain rounded-2xl bg-black"
             />
           </div>

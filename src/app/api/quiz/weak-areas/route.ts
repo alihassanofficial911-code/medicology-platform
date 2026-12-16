@@ -514,20 +514,23 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      questions: selected,
-      total: selected.length,
-      isFreeTrial: !allEntitled,
-      hasSubscription: allEntitled,
-      freeTrialLimit: !allEntitled ? freeTrialLimit : null,
-      weakChapters,
-      weakSubjects,
-      mistakeCount: wrongCountByQuestion.size,
-      totalAttempts: Math.max(trackAttemptsCount, trackMistakes.length),
-      emptyReason: selected.length === 0 ? 'insufficient_history' : null,
-      mode: 'practice',
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        questions: selected,
+        total: selected.length,
+        isFreeTrial: !allEntitled,
+        hasSubscription: allEntitled,
+        freeTrialLimit: !allEntitled ? freeTrialLimit : null,
+        weakChapters,
+        weakSubjects,
+        mistakeCount: wrongCountByQuestion.size,
+        totalAttempts: Math.max(trackAttemptsCount, trackMistakes.length),
+        emptyReason: selected.length === 0 ? 'insufficient_history' : null,
+        mode: 'practice',
+      },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (err) {
     console.error('[weak-areas] Error:', err);
     return NextResponse.json(

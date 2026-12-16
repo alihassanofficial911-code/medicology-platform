@@ -314,6 +314,8 @@ export default function ClinicalMediaViewer({
             <img
               src={sanitizeSafeUrl(question.imageUrl)!}
               alt={question.text || 'Clinical Diagnostic Media'}
+              loading="lazy"
+              decoding="async"
               className="max-h-[340px] w-auto object-contain rounded-lg"
             />
           ) : diagnosticType === 'ecg_stemi' ? (
@@ -410,6 +412,7 @@ export default function ClinicalMediaViewer({
                 <img
                   src={sanitizeSafeUrl(question.imageUrl)!}
                   alt={question.text || 'Clinical Diagnostic Media'}
+                  decoding="async"
                   className="max-h-[80vh] w-auto object-contain rounded-xl shadow-2xl"
                 />
               ) : diagnosticType === 'ecg_stemi' ? (

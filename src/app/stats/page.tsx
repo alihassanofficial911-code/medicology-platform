@@ -16,17 +16,29 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { getFromStorage } from '@/lib/utils';
-import { subjects, allQuestions } from '@/lib/sample-data';
+import { subjects } from '@/lib/data/subjects';
 import ProgressBar from '@/components/ui/ProgressBar';
 import { useLanguage } from '@/context/LanguageContext';
 import { useAuth } from '@/context/AuthContext';
-import StreakAndCountdownWidget from '@/components/stats/StreakAndCountdownWidget';
-import StudyPlanWidget from '@/components/stats/StudyPlanWidget';
-import MedicalSchoolsLeaderboard from '@/components/stats/MedicalSchoolsLeaderboard';
-import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
-import WeakAreasCard from '@/components/quiz/WeakAreasCard';
-import { StatsPageSkeleton } from '@/components/ui/SkeletonLoaders';
+import { StatsPageSkeleton, WeakAreasCardSkeleton } from '@/components/ui/SkeletonLoaders';
 import dynamic from 'next/dynamic';
+
+const StreakAndCountdownWidget = dynamic(() => import('@/components/stats/StreakAndCountdownWidget'), {
+  ssr: false,
+});
+const StudyPlanWidget = dynamic(() => import('@/components/stats/StudyPlanWidget'), {
+  ssr: false,
+});
+const MedicalSchoolsLeaderboard = dynamic(() => import('@/components/stats/MedicalSchoolsLeaderboard'), {
+  ssr: false,
+});
+const DailyGoalWidget = dynamic(() => import('@/components/quiz/DailyGoalWidget'), {
+  ssr: false,
+});
+const WeakAreasCard = dynamic(() => import('@/components/quiz/WeakAreasCard'), {
+  ssr: false,
+  loading: () => <WeakAreasCardSkeleton />,
+});
 
 // Dynamically import Recharts to avoid SSR issues
 const RechartsLineChart = dynamic(
@@ -314,7 +326,7 @@ export default function StatsPage() {
               {Object.entries(stats.subjectMap).map(([subjectId, data]) => {
                 const sub = subjects.find((s) => s.id === subjectId);
                 const accuracy = data.total > 0 ? Math.round((data.correct / data.total) * 100) : 0;
-                const totalAvailable = allQuestions.filter((q) => q.subjectId === subjectId).length;
+                const totalAvailable = sub?.questionCount ?? data.total;
                 return (
                   <div key={subjectId} className="flex items-center gap-3">
                     <span className="text-2xl">{sub?.icon || '📖'}</span>

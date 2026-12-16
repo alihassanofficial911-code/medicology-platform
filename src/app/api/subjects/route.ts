@@ -76,11 +76,18 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    return NextResponse.json({
-      success: true,
-      subjects,
-      countsBySubject: rawCounts,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        subjects,
+        countsBySubject: rawCounts,
+      },
+      {
+        headers: {
+          'Cache-Control': 'private, no-store',
+        },
+      }
+    );
   } catch (error: any) {
     console.error('Error in GET /api/subjects:', error);
     return NextResponse.json(

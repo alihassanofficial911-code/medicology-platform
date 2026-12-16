@@ -36,6 +36,8 @@ export default function ImageLightbox({ src, alt, caption, className = '' }: Ima
         <img
           src={src}
           alt={alt}
+          loading="lazy"
+          decoding="async"
           onClick={handleOpen}
           className="w-full max-h-72 object-contain transition-transform group-hover:scale-105 duration-200"
         />
@@ -98,6 +100,7 @@ export default function ImageLightbox({ src, alt, caption, className = '' }: Ima
             <img
               src={src}
               alt={alt}
+              decoding="async"
               style={{
                 transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
                 transition: 'transform 0.2s ease-out',

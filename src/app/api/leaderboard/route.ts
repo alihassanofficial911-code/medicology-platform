@@ -196,14 +196,21 @@ export async function GET(request: NextRequest) {
 
     const totalRealQuestionsSolved = rankedStudents.reduce((sum, s) => sum + s.questionsSolved, 0);
 
-    return NextResponse.json({
-      success: true,
-      students: rankedStudents,
-      faculties: leaderboardFaculties,
-      totalRealStudents: profilesList.length,
-      totalRankedStudents: rankedStudents.length,
-      totalRealQuestionsSolved,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        students: rankedStudents,
+        faculties: leaderboardFaculties,
+        totalRealStudents: profilesList.length,
+        totalRankedStudents: rankedStudents.length,
+        totalRealQuestionsSolved,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        },
+      }
+    );
   } catch (error: any) {
     console.error('Error fetching leaderboard data:', error);
     return NextResponse.json({ success: false, error: 'Failed to fetch leaderboard data' }, { status: 500 });
