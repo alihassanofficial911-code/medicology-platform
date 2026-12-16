@@ -321,8 +321,9 @@ export default function FacultyTrackSelector({
                         </span>
                       ))}
                       {yrSubjects.length > 4 && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-teal-100 dark:bg-teal-900/50 text-teal-800 dark:text-teal-200 text-[10px] font-bold">
-                          +{yrSubjects.length - 4} {isAr ? 'تخصصات' : 'more'}
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-teal-100 dark:bg-teal-900/50 text-teal-800 dark:text-teal-200 text-[10px] font-bold">
+                          <span dir="ltr" className="inline-block">+{yrSubjects.length - 4}</span>
+                          <span>{isAr ? 'تخصصات' : 'more'}</span>
                         </span>
                       )}
                     </div>
@@ -462,7 +463,10 @@ export default function FacultyTrackSelector({
                         </span>
                       ))}
                       {yrSubjects.length > 3 && (
-                        <span className="px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 text-[10px] font-bold">
+                        <span
+                          dir="ltr"
+                          className="inline-block px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200 text-[10px] font-bold"
+                        >
                           +{yrSubjects.length - 3}
                         </span>
                       )}

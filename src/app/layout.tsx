@@ -15,8 +15,13 @@ import MobileBottomNav from '@/components/layout/MobileBottomNav';
 import FloatingSupportButton from '@/components/layout/FloatingSupportButton';
 import MedicalIntroSplash from '@/components/layout/MedicalIntroSplash';
 
+const RAW_APP_URL = (process.env.NEXT_PUBLIC_APP_URL || '').trim();
+const APP_URL = /^https?:\/\//i.test(RAW_APP_URL)
+  ? RAW_APP_URL
+  : 'https://medicology-eg.vercel.app';
+
 export const metadata: Metadata = {
-  metadataBase: new URL('https://med-question-bank.vercel.app'),
+  metadataBase: new URL(APP_URL),
   title: 'Medicology — Smart Medical Platform & Clinical Question Bank',
   description:
     'Medicology: The premier smart clinical question bank for medical students in Egypt. 16 comprehensive modules and 4,800+ clinical vignettes with in-depth explanations and continuous performance tracking.',
@@ -43,7 +48,7 @@ export const metadata: Metadata = {
     title: 'Medicology | المنصة الطبية الذكية — Smart Medical Platform',
     description:
       '+4,800 clinical vignettes • 16 medical courses • Smart Weak-Areas training & EMLE/USMLE explanations | المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي لطلاب الطب في مصر.',
-    url: 'https://med-question-bank.vercel.app',
+    url: APP_URL,
     type: 'website',
     locale: 'ar_EG',
     alternateLocale: ['en_US'],
@@ -73,8 +78,8 @@ export default function RootLayout({
     '@type': 'EducationalOrganization',
     name: 'Medicology - Smart Medical Platform',
     description: 'Medicology: Smart clinical question bank and interactive training for medical students in Egypt.',
-    url: 'https://medicology-eg.vercel.app',
-    logo: 'https://medicology-eg.vercel.app/medicology-icon-512.png?v=10',
+    url: APP_URL,
+    logo: `${APP_URL}/medicology-icon-512.png?v=10`,
     address: {
       '@type': 'PostalAddress',
       addressCountry: 'EG',

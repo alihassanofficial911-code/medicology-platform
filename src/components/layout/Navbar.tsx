@@ -33,8 +33,17 @@ import { useSubscription } from '@/context/SubscriptionContext';
 import InstallAppPrompt from './InstallAppPrompt';
 import PomodoroTimer from './PomodoroTimer';
 
+const preloadGlobalSearchModal = () => {
+  void import('./GlobalSearchModal');
+};
+
 const GlobalSearchModal = dynamic(() => import('./GlobalSearchModal'), {
   ssr: false,
+  loading: () => (
+    <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-10 sm:pt-16 px-3 sm:px-4 bg-slate-950/60 backdrop-blur-sm">
+      <div className="w-full max-w-4xl h-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl animate-pulse" />
+    </div>
+  ),
 });
 
 export default function Navbar() {
@@ -47,13 +56,25 @@ export default function Navbar() {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [hasOpenedSearch, setHasOpenedSearch] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  const openSearchModal = (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    setUserDropdownOpen(false);
+    setHasOpenedSearch(true);
+    setSearchModalOpen(true);
+  };
 
   // Global Ctrl+K / Cmd+K listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setHasOpenedSearch(true);
         setSearchModalOpen((prev) => !prev);
       }
     };
@@ -156,8 +177,8 @@ export default function Navbar() {
             : 'bg-white/85 dark:bg-slate-900/85 backdrop-blur-md'
         } border-b border-slate-200/70 dark:border-slate-800/70 max-w-[100vw]`}
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 md:h-16">
+        <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 xl:px-8">
+          <div className="flex items-center justify-between gap-2 h-14 md:h-16 min-w-0">
             {/* Sleek Medical Logo */}
             <Link
               href="/"
@@ -166,18 +187,18 @@ export default function Navbar() {
               <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs shadow-teal-600/20 group-hover:bg-teal-700 transition-colors shrink-0">
                 <Stethoscope className="w-4 h-4 md:w-5 md:h-5" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-black text-base md:text-xl tracking-tight bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent leading-none">
+              <div className="flex flex-col min-w-0">
+                <span className="font-black text-base xl:text-xl tracking-tight bg-gradient-to-r from-teal-600 to-emerald-600 bg-clip-text text-transparent leading-none">
                   Medicology
                 </span>
-                <span className="text-[9px] md:text-[10px] font-semibold text-slate-500 dark:text-slate-400 tracking-wider mt-0.5">
+                <span className="text-[9px] xl:text-[10px] font-semibold text-slate-500 dark:text-slate-400 tracking-wider mt-0.5 hidden sm:block lg:hidden xl:block">
                   {language === 'ar' ? 'المنصة الطبية الذكية' : 'Smart Medical Platform'}
                 </span>
               </div>
             </Link>
 
-            {/* Desktop Nav Links (Exactly 5 core links, centered, whitespace-nowrap) */}
-            <div className="hidden lg:flex items-center gap-1 shrink-0">
+            {/* Desktop Nav Links (Exactly 5 core links, centered, responsive spacing) */}
+            <div className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0">
               {primaryNavLinks.map((link) => {
                 const Icon = link.icon;
                 const active = isActive(link.href);
@@ -185,30 +206,37 @@ export default function Navbar() {
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`relative flex items-center gap-1 xl:gap-1.5 px-2 xl:px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       active
                         ? 'bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 nav-link-active'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`} />
+                    <Icon className={`w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 ${active ? 'text-teal-600 dark:text-teal-400' : 'text-slate-400'}`} />
                     <span>{link.label}</span>
                   </Link>
                 );
               })}
             </div>
 
-            {/* Desktop Right Side (Search, Language, Theme, User Dropdown) */}
-            <div className="hidden lg:flex items-center gap-2 shrink-0">
+            {/* Desktop Right Side (Search, Pomodoro, Language, Theme, User Dropdown) */}
+            <div className="hidden lg:flex items-center gap-1 lg:gap-1.5 xl:gap-2 shrink-0 min-w-0">
               {/* Global Search Button (AMBOSS-Style Ctrl+K) */}
               <button
-                onClick={() => setSearchModalOpen(true)}
-                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all group shrink-0 whitespace-nowrap"
+                type="button"
+                onMouseEnter={preloadGlobalSearchModal}
+                onFocus={preloadGlobalSearchModal}
+                onClick={openSearchModal}
+                className="flex items-center justify-center gap-1.5 xl:gap-2 p-2 xl:px-2.5 xl:py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-all group shrink-0 whitespace-nowrap cursor-pointer"
                 title={language === 'ar' ? 'بحث طبي شامل (Ctrl + K)' : 'Global Search (Ctrl + K)'}
+                aria-label={language === 'ar' ? 'بحث طبي شامل (Ctrl + K)' : 'Global Search (Ctrl + K)'}
               >
                 <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors shrink-0" />
                 <span className="hidden xl:inline">{language === 'ar' ? 'بحث...' : 'Search...'}</span>
-                <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shadow-2xs">
+                <kbd
+                  dir="ltr"
+                  className="hidden xl:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded shadow-2xs"
+                >
                   <span className="text-[9px]">Ctrl</span> K
                 </kbd>
               </button>
@@ -218,18 +246,21 @@ export default function Navbar() {
 
               {/* Language Switcher */}
               <button
+                type="button"
                 onClick={toggleLanguage}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shrink-0 whitespace-nowrap"
+                className="flex items-center gap-1 xl:gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition-colors shrink-0 whitespace-nowrap cursor-pointer"
                 title={language === 'ar' ? 'Switch to English' : 'التحويل إلى العربية'}
               >
                 <Globe className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-                <span>{language === 'ar' ? 'English' : 'العربية'}</span>
+                <span className="xl:hidden font-bold">{language === 'ar' ? 'EN' : 'ع'}</span>
+                <span className="hidden xl:inline">{language === 'ar' ? 'English' : 'العربية'}</span>
               </button>
 
               {/* Dark / Light Mode Toggle */}
               <button
+                type="button"
                 onClick={toggleTheme}
-                className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
                 aria-label={
                   theme === 'dark'
                     ? language === 'ar' ? 'تفعيل الوضع الفاتح' : 'Switch to Light Mode'
@@ -245,18 +276,18 @@ export default function Navbar() {
 
               {/* User Dropdown or Login Button */}
               {isLoggedIn ? (
-                <div ref={userMenuRef} className="relative shrink-0">
+                <div ref={userMenuRef} className="relative shrink-0 min-w-0">
                   <button
                     type="button"
                     onClick={() => setUserDropdownOpen((prev) => !prev)}
-                    className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 transition-all cursor-pointer shrink-0"
+                    className="flex items-center gap-1.5 xl:gap-2 px-2 xl:px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 transition-all cursor-pointer shrink-0 max-w-full"
                     aria-expanded={userDropdownOpen}
                     aria-label={displayedUserName || 'User Menu'}
                   >
                     <div className="w-6 h-6 rounded-full bg-teal-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
                       {userInitial}
                     </div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 max-w-[120px] truncate whitespace-nowrap">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 max-w-[90px] xl:max-w-[140px] truncate whitespace-nowrap">
                       {displayedUserName}
                     </span>
                     <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${userDropdownOpen ? 'rotate-180' : ''}`} />
@@ -360,8 +391,11 @@ export default function Navbar() {
             {/* Mobile Controls: circular buttons for Search, Language, Theme, Menu */}
             <div className="flex lg:hidden items-center gap-1.5 shrink-0">
               <button
-                onClick={() => setSearchModalOpen(true)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                type="button"
+                onTouchStart={preloadGlobalSearchModal}
+                onMouseEnter={preloadGlobalSearchModal}
+                onClick={openSearchModal}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 title={language === 'ar' ? 'بحث طبي شامل (Ctrl + K)' : 'Search (Ctrl + K)'}
                 aria-label={language === 'ar' ? 'بحث طبي شامل' : 'Search'}
               >
@@ -545,8 +579,8 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Lazy-Loaded Command Palette (mounted on demand for smaller First Load JS) */}
-      {searchModalOpen && (
+      {/* Lazy-Loaded Command Palette (kept mounted after first open so clicks are instantaneous) */}
+      {(searchModalOpen || hasOpenedSearch) && (
         <GlobalSearchModal isOpen={searchModalOpen} onClose={() => setSearchModalOpen(false)} />
       )}
     </>

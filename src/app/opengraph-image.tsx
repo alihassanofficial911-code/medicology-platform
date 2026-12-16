@@ -19,6 +19,6 @@ export default async function OpenGraphImage() {
       { label: '16 Medical Courses', accent: 'slate' },
       { label: 'USMLE & EMLE Ready', accent: 'amber' },
     ],
-    routeLabel: 'med-question-bank.vercel.app',
+    routeLabel: 'medicology-eg.vercel.app',
   });
 }

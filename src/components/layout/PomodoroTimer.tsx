@@ -515,7 +515,7 @@ export default function PomodoroTimer({ variant = 'desktop' }: PomodoroTimerProp
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+        className={`flex items-center justify-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
           state.isRunning
             ? state.phase === 'focus'
               ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-700'

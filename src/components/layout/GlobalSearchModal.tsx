@@ -210,7 +210,7 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
 
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [mounted, setMounted] = useState(false);
+  const [mounted, setMounted] = useState(() => typeof document !== 'undefined');
 
   const isAdmin = user?.role === 'admin';
   const isLotusUser = user?.facultyType === 'applied_health_lotus';
@@ -221,16 +221,17 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
     : 'medicine';
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    if (!mounted) setMounted(true);
+  }, [mounted]);
 
   useEffect(() => {
     if (isOpen) {
       setQuery('');
       setSelectedIndex(0);
-      setTimeout(() => {
+      const raf = requestAnimationFrame(() => {
         inputRef.current?.focus();
-      }, 40);
+      });
+      return () => cancelAnimationFrame(raf);
     }
   }, [isOpen]);
 
@@ -625,7 +626,11 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
   return createPortal(
     <div
       className="fixed inset-0 z-[9999] flex items-start justify-center pt-10 sm:pt-16 px-3 sm:px-4 bg-slate-950/70 backdrop-blur-md animate-fade-in"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
     >
       <div
         role="dialog"
@@ -641,6 +646,7 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
           <Search className="w-5 h-5 text-teal-600 dark:text-teal-400 shrink-0" />
           <input
             ref={inputRef}
+            autoFocus
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -898,7 +904,10 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
               <span>{isAr ? 'فتح' : 'Open'}</span>
             </span>
             <span className="hidden sm:flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 font-mono text-[9px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded">
+              <kbd
+                dir="ltr"
+                className="px-1.5 py-0.5 font-mono text-[9px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded"
+              >
                 Ctrl+K
               </kbd>
               <span>{isAr ? 'فتح/إغلاق' : 'Toggle'}</span>
