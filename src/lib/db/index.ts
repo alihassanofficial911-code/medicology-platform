@@ -2184,6 +2184,14 @@ export const db = {
         recentAttempts: userAttempts.slice(-15).reverse(),
       };
     },
+
+    async getUserHistory(userId: string) {
+      const state = loadDatabase();
+      return state.attempts
+        .filter((a) => a.userId === userId)
+        .slice(-500)
+        .reverse();
+    },
   },
 
   mistakes: {

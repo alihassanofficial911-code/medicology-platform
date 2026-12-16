@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import {
   Menu,
@@ -29,8 +30,12 @@ import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
-import GlobalSearchModal from './GlobalSearchModal';
 import InstallAppPrompt from './InstallAppPrompt';
+import PomodoroTimer from './PomodoroTimer';
+
+const GlobalSearchModal = dynamic(() => import('./GlobalSearchModal'), {
+  ssr: false,
+});
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -144,6 +149,7 @@ export default function Navbar() {
   return (
     <>
       <nav
+        data-quiz-focus-hide="true"
         className={`sticky top-0 z-50 transition-all duration-300 ${
           scrolled
             ? 'bg-white/95 dark:bg-slate-900/95 shadow-xs shadow-slate-200/50 dark:shadow-slate-950/50 backdrop-blur-xl'
@@ -206,6 +212,9 @@ export default function Navbar() {
                   <span className="text-[9px]">Ctrl</span> K
                 </kbd>
               </button>
+
+              {/* Optional Study Pomodoro Timer (25/5 & 50/10) */}
+              <PomodoroTimer variant="desktop" />
 
               {/* Language Switcher */}
               <button
@@ -282,6 +291,15 @@ export default function Navbar() {
 
                       {/* Dropdown Navigation Links */}
                       <div className="py-1 space-y-0.5">
+                        <Link
+                          href="/account"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          <User className="w-4 h-4 text-primary-600 shrink-0" />
+                          <span>{language === 'ar' ? 'حسابي وملفي الأكاديمي' : 'Account & Profile'}</span>
+                        </Link>
+
                         <Link
                           href="/stats"
                           onClick={() => setUserDropdownOpen(false)}
@@ -423,10 +441,13 @@ export default function Navbar() {
             </button>
           </div>
 
-          {/* Top Drawer Actions: Install App & Language */}
+          {/* Top Drawer Actions: Install App, Pomodoro & Language */}
           <div className="p-3 border-b border-slate-100 dark:border-slate-800 space-y-2 bg-slate-50/60 dark:bg-slate-950/60">
             {/* Install App Prompt */}
             <InstallAppPrompt variant="drawer" />
+
+            {/* Compact Study Pomodoro Timer */}
+            <PomodoroTimer variant="drawer" />
 
             {/* Language Switcher */}
             <button
@@ -524,8 +545,10 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* AMBOSS-Style Global Search Modal */}
-      <GlobalSearchModal isOpen={searchModalOpen} onClose={() => setSearchModalOpen(false)} />
+      {/* Lazy-Loaded Command Palette (mounted on demand for smaller First Load JS) */}
+      {searchModalOpen && (
+        <GlobalSearchModal isOpen={searchModalOpen} onClose={() => setSearchModalOpen(false)} />
+      )}
     </>
   );
 }

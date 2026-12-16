@@ -38,6 +38,7 @@ import {
 import { GET as getAdminQuestions } from '../src/app/api/admin/questions/route';
 import { GET as getHealth } from '../src/app/api/health/route';
 import { GET as getQuizQuestions } from '../src/app/api/quiz/questions/route';
+import { GET as getWeakAreasQuiz } from '../src/app/api/quiz/weak-areas/route';
 import { POST as postPaymobCreateOrder } from '../src/app/api/payments/paymob/create-order/route';
 import { POST as postPaymobWebhook } from '../src/app/api/payments/paymob/webhook/route';
 import { POST as postGoogleAuth } from '../src/app/api/auth/google/route';
@@ -1792,6 +1793,160 @@ async function runTests() {
       } catch {}
     }
   }
+
+  // -------------------------------------------------------------
+  // 23. Smart Weak-Areas Adaptive Quiz Security & Isolation Tests
+  // -------------------------------------------------------------
+  console.log('\n🧪 Running Phase 23: Smart Weak-Areas Adaptive Quiz Tests...');
+
+  // 23a. Unauthenticated request is rejected with 401 AUTH_REQUIRED
+  const weakUnauthRes = await getWeakAreasQuiz(
+    new NextRequest('http://localhost:3000/api/quiz/weak-areas', {
+      method: 'GET',
+      headers: { 'x-forwarded-for': `10.23.0.1` },
+    })
+  );
+  const weakUnauthBody = await weakUnauthRes.json();
+  assert(
+    weakUnauthRes.status === 401 && weakUnauthBody.code === 'AUTH_REQUIRED',
+    'GET /api/quiz/weak-areas rejects unauthenticated request with 401 AUTH_REQUIRED'
+  );
+
+  // 23b. Unverified Lotus student is blocked with 403 LOTUS_VERIFICATION_REQUIRED
+  const unverifiedLotusWeakId = `u_lotus_unver_weak_${uniqueSuffix}`;
+  await db.profiles.create({
+    id: unverifiedLotusWeakId,
+    name: 'Unverified Lotus Weak Test',
+    email: `${unverifiedLotusWeakId}@example.com`,
+    role: 'student',
+    facultyType: 'applied_health_lotus',
+    departmentId: 'radiology_tech',
+    yearLevel: 2,
+    verificationStatus: 'pending',
+  });
+  const unverifiedLotusWeakToken = createToken({
+    userId: unverifiedLotusWeakId,
+    email: `${unverifiedLotusWeakId}@example.com`,
+    role: 'student',
+    deviceId: 'dev_lotus_weak_unver',
+  });
+  const weakUnverLotusRes = await getWeakAreasQuiz(
+    new NextRequest('http://localhost:3000/api/quiz/weak-areas', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${unverifiedLotusWeakToken}` },
+    })
+  );
+  const weakUnverLotusBody = await weakUnverLotusRes.json();
+  assert(
+    weakUnverLotusRes.status === 403 && weakUnverLotusBody.code === 'LOTUS_VERIFICATION_REQUIRED',
+    'GET /api/quiz/weak-areas blocks unverified Lotus students with 403 LOTUS_VERIFICATION_REQUIRED'
+  );
+
+  // 23c. Verified Lotus student gets clean emptyReason='no_track_questions' (0 fake questions!)
+  const verifiedLotusWeakId = `u_lotus_ver_weak_${uniqueSuffix}`;
+  await db.profiles.create({
+    id: verifiedLotusWeakId,
+    name: 'Verified Lotus Weak Test',
+    email: `${verifiedLotusWeakId}@example.com`,
+    role: 'student',
+    facultyType: 'applied_health_lotus',
+    departmentId: 'radiology_tech',
+    yearLevel: 2,
+    verificationStatus: 'verified',
+  });
+  const verifiedLotusWeakToken = createToken({
+    userId: verifiedLotusWeakId,
+    email: `${verifiedLotusWeakId}@example.com`,
+    role: 'student',
+    deviceId: 'dev_lotus_weak_ver',
+  });
+  const weakVerLotusRes = await getWeakAreasQuiz(
+    new NextRequest('http://localhost:3000/api/quiz/weak-areas', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${verifiedLotusWeakToken}` },
+    })
+  );
+  const weakVerLotusBody = await weakVerLotusRes.json();
+  assert(
+    weakVerLotusRes.status === 200 &&
+      weakVerLotusBody.emptyReason === 'no_track_questions' &&
+      Array.isArray(weakVerLotusBody.questions) &&
+      weakVerLotusBody.questions.length === 0,
+    'GET /api/quiz/weak-areas returns emptyReason=no_track_questions with 0 fake questions for verified Lotus track'
+  );
+
+  // 23d. Fresh Medicine student with no history gets emptyReason='insufficient_history'
+  const freshMedWeakId = `u_med_fresh_weak_${uniqueSuffix}`;
+  await db.profiles.create({
+    id: freshMedWeakId,
+    name: 'Fresh Med Weak Test',
+    email: `${freshMedWeakId}@example.com`,
+    role: 'student',
+    facultyType: 'medicine',
+    yearLevel: 2,
+  });
+  const freshMedWeakToken = createToken({
+    userId: freshMedWeakId,
+    email: `${freshMedWeakId}@example.com`,
+    role: 'student',
+    deviceId: 'dev_med_weak_fresh',
+  });
+  const weakFreshMedRes = await getWeakAreasQuiz(
+    new NextRequest('http://localhost:3000/api/quiz/weak-areas', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${freshMedWeakToken}` },
+    })
+  );
+  const weakFreshMedBody = await weakFreshMedRes.json();
+  assert(
+    weakFreshMedRes.status === 200 &&
+      weakFreshMedBody.emptyReason === 'insufficient_history' &&
+      Array.isArray(weakFreshMedBody.questions) &&
+      weakFreshMedBody.questions.length === 0,
+    'GET /api/quiz/weak-areas returns emptyReason=insufficient_history when student has no attempts yet'
+  );
+
+  // 23e. Medicine student with recorded mistakes gets prioritized weak questions, stripped answers, and 5-question free-trial cap
+  const sampleMedBatch = await db.questions.findMany({
+    subjectId: 'anatomy',
+    limit: 3,
+    offset: 0,
+    includeAnswers: false,
+    isAdmin: false,
+    excludeLotus: true,
+  });
+  const missedMedQ = sampleMedBatch.questions[0];
+  if (missedMedQ) {
+    await db.attempts.record({
+      userId: freshMedWeakId,
+      questionId: missedMedQ.id,
+      selectedAnswer: 0,
+      isCorrect: false,
+      mode: 'practice',
+    });
+  }
+  const weakActiveMedRes = await getWeakAreasQuiz(
+    new NextRequest('http://localhost:3000/api/quiz/weak-areas?count=15', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${freshMedWeakToken}` },
+    })
+  );
+  const weakActiveMedBody = await weakActiveMedRes.json();
+  const weakQs = Array.isArray(weakActiveMedBody.questions) ? weakActiveMedBody.questions : [];
+  const weakAnswersStripped = weakQs.every(
+    (q: any) => q.correctAnswer === -1 && q.explanation === undefined
+  );
+  const noLotusLeakInWeak = weakQs.every((q: any) => !String(q.subjectId || '').startsWith('lum-'));
+  assert(
+    weakActiveMedRes.status === 200 &&
+      weakQs.length > 0 &&
+      weakQs.length <= 5 &&
+      weakActiveMedBody.isFreeTrial === true &&
+      weakQs[0]?.id === missedMedQ?.id &&
+      weakAnswersStripped &&
+      noLotusLeakInWeak,
+    'GET /api/quiz/weak-areas prioritizes missed questions, enforces 5-question free trial cap, strips answers, and blocks cross-track leaks'
+  );
 
   // -------------------------------------------------------------
   // Summary

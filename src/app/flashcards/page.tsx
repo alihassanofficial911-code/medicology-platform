@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   Brain,
   Sparkles,
@@ -21,6 +22,8 @@ import {
   Award,
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
+import { useToast } from '@/context/ToastContext';
+import { FlashcardsSkeleton } from '@/components/ui/SkeletonLoaders';
 import { getFromStorage, saveToStorage } from '@/lib/utils';
 
 interface Flashcard {
@@ -250,12 +253,16 @@ const DEFAULT_FLASHCARDS: Flashcard[] = [
   },
 ];
 
-export default function FlashcardsPage() {
+function FlashcardsContent() {
   const { language } = useLanguage();
+  const toast = useToast();
+  const searchParams = useSearchParams();
+  const paramSubject = searchParams.get('subject') || '';
   const [cards, setCards] = useState<Flashcard[]>(DEFAULT_FLASHCARDS);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState<string>('all');
+  const [isHydrating, setIsHydrating] = useState(true);
   const [masteredIds, setMasteredIds] = useState<string[]>([]);
   const [reviewIds, setReviewIds] = useState<string[]>([]);
   const [swipeState, setSwipeState] = useState<'idle' | 'swipe-left' | 'swipe-right' | 'swipe-up'>('idle');
@@ -297,8 +304,28 @@ export default function FlashcardsPage() {
       }
     } catch (e) {
       console.warn('Error loading flashcards:', e);
+    } finally {
+      setIsHydrating(false);
     }
   }, [language]);
+
+  // Apply ?subject= filter from Command Palette / quick links when matching cards exist
+  useEffect(() => {
+    if (!paramSubject) return;
+    const normalized = paramSubject.toLowerCase().replace(/-/g, '_');
+    const matchedCard = cards.find((c) => {
+      const cid = c.subjectId.toLowerCase().replace(/-/g, '_');
+      return (
+        cid === normalized ||
+        (normalized === 'general_surgery' && cid === 'surgery') ||
+        (normalized === 'obgyn' && cid === 'obstetrics') ||
+        (normalized === 'internal_medicine' && (cid === 'internal_medicine' || cid === 'cardiology'))
+      );
+    });
+    if (matchedCard) {
+      setSelectedSubject(matchedCard.subjectId);
+    }
+  }, [paramSubject, cards]);
 
   // Filter cards by subject
   const filteredCards = useMemo(() => {
@@ -545,6 +572,7 @@ export default function FlashcardsPage() {
       return [...shuffled, ...nonFiltered];
     });
     setCurrentIndex(0);
+    toast.info(language === 'ar' ? 'تم خلط البطاقات عشوائياً' : 'Flashcards shuffled');
   };
 
   const handleMarkMastered = () => {
@@ -553,6 +581,7 @@ export default function FlashcardsPage() {
       setMasteredIds((prev) => Array.from(new Set([...prev, currentCard.id])));
       setReviewIds((prev) => prev.filter((id) => id !== currentCard.id));
     });
+    toast.success(language === 'ar' ? 'أحسنت! تم تعليم البطاقة كمحفوظة' : 'Marked as mastered!');
   };
 
   const handleMarkReview = () => {
@@ -561,6 +590,7 @@ export default function FlashcardsPage() {
       setReviewIds((prev) => Array.from(new Set([...prev, currentCard.id])));
       setMasteredIds((prev) => prev.filter((id) => id !== currentCard.id));
     });
+    toast.info(language === 'ar' ? 'تمت إضافة البطاقة لقائمة المراجعة' : 'Added to review queue');
   };
 
   const handleDeleteCard = (cardId: string) => {
@@ -575,6 +605,7 @@ export default function FlashcardsPage() {
     if (currentIndex >= updated.length) {
       setCurrentIndex(Math.max(0, updated.length - 1));
     }
+    toast.info(language === 'ar' ? 'تم حذف البطاقة المحفوظة' : 'Saved flashcard removed');
   };
 
   // Keyboard shortcut (Space to flip, Left/Right arrows to navigate)
@@ -613,6 +644,10 @@ export default function FlashcardsPage() {
   }, [cards]);
 
   const progressPercent = filteredCards.length > 0 ? Math.round(((currentIndex + 1) / filteredCards.length) * 100) : 0;
+
+  if (isHydrating) {
+    return <FlashcardsSkeleton />;
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 min-h-[85vh] flex flex-col justify-between">
@@ -1019,5 +1054,13 @@ export default function FlashcardsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function FlashcardsPage() {
+  return (
+    <Suspense fallback={<FlashcardsSkeleton />}>
+      <FlashcardsContent />
+    </Suspense>
   );
 }

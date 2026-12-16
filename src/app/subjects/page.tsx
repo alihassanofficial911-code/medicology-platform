@@ -31,6 +31,7 @@ import ProgressBar from '@/components/ui/ProgressBar';
 import TiltCard from '@/components/ui/TiltCard';
 import SubjectIcon from '@/components/ui/SubjectIcon';
 import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
+import { SubjectsPageSkeleton } from '@/components/ui/SkeletonLoaders';
 import { useLanguage } from '@/context/LanguageContext';
 import { useContent } from '@/context/ContentContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -609,7 +610,7 @@ function SubjectsContent() {
 
 export default function SubjectsPage() {
   return (
-    <Suspense fallback={<div className="max-w-6xl mx-auto p-12 text-center text-slate-500">جاري التحميل...</div>}>
+    <Suspense fallback={<SubjectsPageSkeleton />}>
       <SubjectsContent />
     </Suspense>
   );

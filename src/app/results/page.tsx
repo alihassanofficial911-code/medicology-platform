@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -25,10 +26,12 @@ import { useQuiz } from '@/context/QuizContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
 import { getQuestionById } from '@/lib/sample-data';
 import { subjects } from '@/lib/data/subjects';
-import ConfettiBurst from '@/components/ui/ConfettiBurst';
-import StoryShareModal from '@/components/quiz/StoryShareModal';
+
+const ConfettiBurst = dynamic(() => import('@/components/ui/ConfettiBurst'), { ssr: false });
+const StoryShareModal = dynamic(() => import('@/components/quiz/StoryShareModal'), { ssr: false });
 import {
   formatTime,
   getScoreColor,
@@ -45,6 +48,7 @@ export default function ResultsPage() {
   const { session, getResults, getQuestions, resetQuiz, startQuiz } = useQuiz();
   const { language, t } = useLanguage();
   const { user } = useAuth();
+  const toast = useToast();
   const { hasAccessToSubject } = useSubscription();
   const [showQuestions, setShowQuestions] = useState(true);
   const [filter, setFilter] = useState<'all' | 'correct' | 'wrong' | 'unanswered' | 'flagged'>('all');
@@ -62,6 +66,10 @@ export default function ResultsPage() {
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(challengeUrl).then(() => {
         setCopiedChallenge(true);
+        toast.success(
+          language === 'ar' ? 'تم نسخ رابط التحدي!' : 'Challenge link copied!',
+          language === 'ar' ? 'أرسله لصديقك الآن على واتساب أو تيليجرام' : 'Share it with your friend to compete'
+        );
         setTimeout(() => setCopiedChallenge(false), 3500);
       }).catch(() => {
         prompt(language === 'ar' ? 'انسخ رابط التحدي التالي وأرسله لصديقك:' : 'Copy this challenge link:', challengeUrl);
@@ -121,6 +129,13 @@ export default function ResultsPage() {
     if (!favorites.includes(questionId)) {
       favorites.push(questionId);
       saveToStorage('favorites', favorites);
+      toast.success(
+        language === 'ar' ? 'تمت إضافة السؤال إلى المفضلة ⭐' : 'Saved to Favorites ⭐'
+      );
+    } else {
+      toast.info(
+        language === 'ar' ? 'السؤال موجود بالفعل في المفضلة' : 'Already in Favorites'
+      );
     }
   };
 
@@ -662,17 +677,19 @@ export default function ResultsPage() {
         </>
       )}
 
-      {/* Story Share Modal */}
-      <StoryShareModal
-        isOpen={showStoryModal}
-        onClose={() => setShowStoryModal(false)}
-        score={results.score}
-        totalQuestions={results.totalQuestions}
-        correctAnswers={results.correctAnswers}
-        wrongAnswers={results.wrongAnswers}
-        timeTaken={results.timeTaken}
-        subjectName={subjectDisplayName}
-      />
+      {/* Lazy-Loaded Story Share Modal (only fetched & mounted when opened) */}
+      {showStoryModal && (
+        <StoryShareModal
+          isOpen={showStoryModal}
+          onClose={() => setShowStoryModal(false)}
+          score={results.score}
+          totalQuestions={results.totalQuestions}
+          correctAnswers={results.correctAnswers}
+          wrongAnswers={results.wrongAnswers}
+          timeTaken={results.timeTaken}
+          subjectName={subjectDisplayName}
+        />
+      )}
     </div>
     </>
   );

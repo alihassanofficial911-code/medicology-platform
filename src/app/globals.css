@@ -885,3 +885,8 @@ body {
     -webkit-backdrop-filter: blur(12px) !important;
   }
 }
+
+/* Quiz Focus Mode: hide distracting global chrome smoothly */
+html[data-quiz-focus='true'] [data-quiz-focus-hide='true'] {
+  display: none !important;
+}

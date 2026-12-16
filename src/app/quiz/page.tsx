@@ -40,6 +40,8 @@ import ResumeQuizBanner from '@/components/quiz/ResumeQuizBanner';
 import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
 import StreakAndCountdownWidget from '@/components/stats/StreakAndCountdownWidget';
 import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
+import WeakAreasCard from '@/components/quiz/WeakAreasCard';
+import { QuizSetupSkeleton } from '@/components/ui/SkeletonLoaders';
 
 function QuizSetupForm() {
   const searchParams = useSearchParams();
@@ -122,7 +124,12 @@ function QuizSetupForm() {
   const [isStartingChallenge, setIsStartingChallenge] = useState(false);
 
   // Top Segmented Control Tab
-  const [activeQuizTab, setActiveQuizTab] = useState<'custom' | 'board_mocks'>('custom');
+  const paramTab = searchParams.get('tab');
+  const [activeQuizTab, setActiveQuizTab] = useState<'custom' | 'weak_areas' | 'board_mocks'>(() => {
+    if (paramTab === 'weak_areas') return 'weak_areas';
+    if (paramTab === 'board_mocks') return 'board_mocks';
+    return 'custom';
+  });
 
   const [selectedSubject, setSelectedSubject] = useState(paramSubject);
   const [selectedChapters, setSelectedChapters] = useState<string[]>(
@@ -356,6 +363,13 @@ function QuizSetupForm() {
     }
   };
 
+  // Sync tab query param changes (e.g. from Command Palette)
+  useEffect(() => {
+    if (paramTab === 'weak_areas' || paramTab === 'board_mocks' || paramTab === 'custom') {
+      setActiveQuizTab(paramTab);
+    }
+  }, [paramTab]);
+
   // Sync state reactively when search params change (e.g. navigation from subject page)
   useEffect(() => {
     if (paramSubject) {
@@ -463,34 +477,50 @@ function QuizSetupForm() {
       <StreakAndCountdownWidget variant="countdown_only" className="mb-6 max-w-4xl mx-auto" />
 
       {/* Top Segmented Control */}
-      <div className="flex p-1.5 bg-slate-100 dark:bg-slate-800/90 rounded-2xl mb-6 max-w-lg mx-auto border border-slate-200/80 dark:border-slate-700/60 shadow-inner">
+      <div className="grid grid-cols-3 p-1.5 bg-slate-100 dark:bg-slate-800/90 rounded-2xl mb-6 max-w-xl mx-auto border border-slate-200/80 dark:border-slate-700/60 shadow-inner gap-1">
         <button
           type="button"
           onClick={() => setActiveQuizTab('custom')}
-          className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`py-2.5 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
             activeQuizTab === 'custom'
-              ? 'bg-white dark:bg-slate-900 text-primary-600 dark:text-primary-400 shadow-md font-black scale-[1.01]'
+              ? 'bg-white dark:bg-slate-900 text-primary-600 dark:text-primary-400 shadow-md font-black'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
-          <Target className="w-4 h-4" />
-          <span>{language === 'ar' ? 'اختبار مخصص' : 'Custom Practice'}</span>
+          <Target className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">{language === 'ar' ? 'اختبار مخصص' : 'Custom Quiz'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveQuizTab('weak_areas')}
+          className={`py-2.5 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            activeQuizTab === 'weak_areas'
+              ? 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-md font-black'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">{language === 'ar' ? 'نقاط الضعف (15)' : 'Weak Areas (15)'}</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveQuizTab('board_mocks')}
-          className={`flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`py-2.5 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
             activeQuizTab === 'board_mocks'
-              ? 'bg-white dark:bg-slate-900 text-teal-600 dark:text-teal-400 shadow-md font-black scale-[1.01]'
+              ? 'bg-white dark:bg-slate-900 text-teal-600 dark:text-teal-400 shadow-md font-black'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
-          <GraduationCap className="w-4 h-4" />
-          <span>{language === 'ar' ? 'امتحانات البورد (EMLE & USMLE)' : 'Board Mock Exams'}</span>
+          <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">{language === 'ar' ? 'البورد (EMLE)' : 'Board Mocks'}</span>
         </button>
       </div>
 
-      {activeQuizTab === 'board_mocks' ? (
+      {activeQuizTab === 'weak_areas' ? (
+        <div className="animate-fade-in">
+          <WeakAreasCard />
+        </div>
+      ) : activeQuizTab === 'board_mocks' ? (
         /* Tab 2: Board Mock Exams */
         <div className="rounded-3xl p-6 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xl border border-indigo-500/30 relative overflow-hidden animate-fade-in">
           <div className="absolute -top-16 -right-16 w-48 h-48 bg-teal-500/20 rounded-full blur-3xl pointer-events-none" />
@@ -1013,7 +1043,7 @@ function QuizSetupForm() {
 
 export default function QuizSetupPage() {
   return (
-    <Suspense fallback={<div className="max-w-2xl mx-auto p-12 text-center text-slate-500">جاري التحميل...</div>}>
+    <Suspense fallback={<QuizSetupSkeleton />}>
       <QuizSetupForm />
     </Suspense>
   );

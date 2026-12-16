@@ -37,12 +37,15 @@ import {
 } from '@/lib/sample-data';
 import FacultyTrackSelector from '@/components/auth/FacultyTrackSelector';
 import LotusVerificationBanner from '@/components/lotus/LotusVerificationBanner';
+import { AccountPageSkeleton, DevicesListSkeleton } from '@/components/ui/SkeletonLoaders';
+import { useToast } from '@/context/ToastContext';
 
 export default function AccountPage() {
   const router = useRouter();
   const { user, isLoggedIn, logout, updateProfile } = useAuth();
   const { language } = useLanguage();
   const isAr = language === 'ar';
+  const toast = useToast();
 
   const [devices, setDevices] = useState<DeviceSession[]>([]);
   const [loadingDevices, setLoadingDevices] = useState(true);
@@ -153,17 +156,20 @@ export default function AccountPage() {
         );
         setEditIdCardFile(null);
         setIsEditingAcademic(false);
-        setActionMessage(
+        const msg =
           data.message ||
-            (isAr
-              ? `تم تحديث ملفك الأكاديمي بنجاح!`
-              : `Academic profile updated successfully!`)
-        );
+          (isAr ? 'تم تحديث ملفك الأكاديمي بنجاح!' : 'Academic profile updated successfully!');
+        setActionMessage(msg);
+        toast.success(msg);
       } else {
-        setActionMessage(data.error || (isAr ? 'تعذر حفظ التعديلات' : 'Failed to save changes'));
+        const errMsg = data.error || (isAr ? 'تعذر حفظ التعديلات' : 'Failed to save changes');
+        setActionMessage(errMsg);
+        toast.error(errMsg);
       }
     } catch {
-      setActionMessage(isAr ? 'تعذر حفظ التعديلات حالياً' : 'Failed to save changes');
+      const errMsg = isAr ? 'تعذر حفظ التعديلات حالياً' : 'Failed to save changes';
+      setActionMessage(errMsg);
+      toast.error(errMsg);
     } finally {
       setSavingAcademic(false);
     }
@@ -173,25 +179,23 @@ export default function AccountPage() {
     try {
       const res = await fetch('/api/auth/revoke-all-devices', { method: 'POST' });
       if (res.ok) {
-        setActionMessage(
-          isAr
-            ? 'تم تسجيل الخروج من جميع الأجهزة بنجاح.'
-            : 'Signed out from all devices successfully.'
-        );
+        const msg = isAr
+          ? 'تم تسجيل الخروج من جميع الأجهزة بنجاح.'
+          : 'Signed out from all devices successfully.';
+        setActionMessage(msg);
+        toast.info(msg);
         logout();
         router.push('/login');
       }
     } catch {
-      setActionMessage(isAr ? 'فشل تنفيذ الطلب' : 'Failed to execute request');
+      const errMsg = isAr ? 'فشل تنفيذ الطلب' : 'Failed to execute request';
+      setActionMessage(errMsg);
+      toast.error(errMsg);
     }
   };
 
   if (!isLoggedIn || !user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-primary-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
+    return <AccountPageSkeleton />;
   }
 
   const isLotusUser = user.facultyType === 'applied_health_lotus';
@@ -457,9 +461,7 @@ export default function AccountPage() {
           </div>
 
           {loadingDevices ? (
-            <div className="py-8 text-center text-xs text-slate-400">
-              {isAr ? 'جاري تحميل الأجهزة...' : 'Loading devices...'}
-            </div>
+            <DevicesListSkeleton />
           ) : devices.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-500">
               {isAr ? 'الجهاز الحالي مسجل ويعمل بنجاح.' : 'Current device session is active.'}

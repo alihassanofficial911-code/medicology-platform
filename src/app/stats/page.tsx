@@ -24,6 +24,8 @@ import StreakAndCountdownWidget from '@/components/stats/StreakAndCountdownWidge
 import StudyPlanWidget from '@/components/stats/StudyPlanWidget';
 import MedicalSchoolsLeaderboard from '@/components/stats/MedicalSchoolsLeaderboard';
 import DailyGoalWidget from '@/components/quiz/DailyGoalWidget';
+import WeakAreasCard from '@/components/quiz/WeakAreasCard';
+import { StatsPageSkeleton } from '@/components/ui/SkeletonLoaders';
 import dynamic from 'next/dynamic';
 
 // Dynamically import Recharts to avoid SSR issues
@@ -75,13 +77,23 @@ export default function StatsPage() {
   const { language } = useLanguage();
   const { user, isLoggedIn } = useAuth();
   const [remoteSessions, setRemoteSessions] = useState<any[]>([]);
-  const localHistory = getFromStorage<any[]>('quiz-history', []);
-  const mistakes = getFromStorage<string[]>('mistakes', []);
-  const favorites = getFromStorage<string[]>('favorites', []);
+  const [loadingRemote, setLoadingRemote] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [localHistory, setLocalHistory] = useState<any[]>([]);
+  const [mistakes, setMistakes] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
+
+  useEffect(() => {
+    setLocalHistory(getFromStorage<any[]>('quiz-history', []));
+    setMistakes(getFromStorage<string[]>('mistakes', []));
+    setFavorites(getFromStorage<string[]>('favorites', []));
+    setHydrated(true);
+  }, []);
 
   // Fetch live sessions from Supabase via /api/stats/progress safely (only when authenticated)
   useEffect(() => {
     if (!user && !isLoggedIn) return;
+    setLoadingRemote(true);
     fetch('/api/stats/progress')
       .then((r) => {
         if (!r.ok) return null;
@@ -92,7 +104,8 @@ export default function StatsPage() {
           setRemoteSessions(data.sessions);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingRemote(false));
   }, [user, isLoggedIn]);
 
   const history = useMemo(() => {
@@ -138,6 +151,10 @@ export default function StatsPage() {
 
   const isEmpty = history.length === 0;
 
+  if (!hydrated || (loadingRemote && localHistory.length === 0)) {
+    return <StatsPageSkeleton />;
+  }
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-8" dir={language === 'ar' ? 'rtl' : 'ltr'}>
       <div className="text-center mb-8">
@@ -150,7 +167,10 @@ export default function StatsPage() {
       </div>
 
       {/* Daily Study Goal & Streak Shield Tracker Widget */}
-      <DailyGoalWidget mode="full" className="mb-8" />
+      <DailyGoalWidget mode="full" className="mb-6" />
+
+      {/* Smart Weak-Areas Adaptive Quiz Card */}
+      <WeakAreasCard compact className="mb-8" />
 
       {/* Guest Welcome Banner for Visitors */}
       {!user && (

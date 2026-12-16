@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
   ChevronRight,
@@ -32,20 +33,23 @@ import {
   Keyboard,
   Wifi,
   WifiOff,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { useQuiz } from '@/context/QuizContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useToast } from '@/context/ToastContext';
 import { formatTime, getDifficultyLabel, getDifficultyColor, getQuestionTypeLabel, cn, cleanQuestionText } from '@/lib/utils';
 import ProgressBar from '@/components/ui/ProgressBar';
-import ImageLightbox from '@/components/ui/ImageLightbox';
-import ReportQuestionModal from '@/components/quiz/ReportQuestionModal';
 import QuestionNoteWidget from '@/components/quiz/QuestionNoteWidget';
-import LabValuesModal from '@/components/quiz/LabValuesModal';
-import ClinicalCalculatorsModal from '@/components/quiz/ClinicalCalculatorsModal';
 import ClinicalMediaViewer from '@/components/quiz/ClinicalMediaViewer';
-import KeyboardShortcutsModal from '@/components/quiz/KeyboardShortcutsModal';
 import { recordQuestionForDailyGoal } from '@/components/quiz/DailyGoalWidget';
 import { recordQuestionAttempt } from '@/lib/spaced-repetition';
+
+const ReportQuestionModal = dynamic(() => import('@/components/quiz/ReportQuestionModal'), { ssr: false });
+const LabValuesModal = dynamic(() => import('@/components/quiz/LabValuesModal'), { ssr: false });
+const ClinicalCalculatorsModal = dynamic(() => import('@/components/quiz/ClinicalCalculatorsModal'), { ssr: false });
+const KeyboardShortcutsModal = dynamic(() => import('@/components/quiz/KeyboardShortcutsModal'), { ssr: false });
 
 // Clinical Vitals and Lab Values Regex for neat chip badges
 const CLINICAL_VITALS_LABS_REGEX = /(\b(?:BP|blood pressure)\s*[:=]?\s*\d{2,3}\/\d{2,3}\s*(?:mm\s*Hg)?\b|\b\d{2,3}\/\d{2,3}\s*mm\s*Hg\b|\b(?:HR|pulse|heart rate)\s*[:=]?\s*\d{2,3}\s*(?:bpm|beats\/min|\/min)?\b|\b\d{2,3}\s*(?:bpm|beats\/min)\b|\b(?:RR|respiratory rate)\s*[:=]?\s*\d{1,2}\s*(?:breaths\/min|\/min)?\b|\b\d{1,2}\s*(?:breaths\/min)\b|\b(?:Temp|temperature)\s*[:=]?\s*\d{2}(?:\.\d)?\s*°[CF]\b|\b\d{2}(?:\.\d)?\s*°[CF]\b|\b(?:SpO2|SaO2|O2 sat(?:uration)?)\s*[:=]?\s*\d{2,3}%\b|\b(?:Hb|hemoglobin)\s*[:=]?\s*\d+(?:\.\d+)?\s*g\/dL\b|\b(?:WBC|white blood cells?)\s*[:=]?\s*[\d,]+(?:\s*\/\s*(?:mm3|μL|uL))?\b|\b(?:platelets)\s*[:=]?\s*[\d,]+(?:\s*\/\s*(?:mm3|μL|uL))?\b|\b(?:pH)\s*[:=]?\s*\d+\.\d{1,2}\b|\b\d+(?:,\d+)?(?:\.\d+)?\s*(?:mg\/dL|mEq\/L|mOsm\/kg|g\/dL|mcg\/dL|U\/L|ng\/mL|pg\/mL|\/mm3)\b)/gi;
@@ -162,7 +166,8 @@ function renderStructuredReasoning(
   reasoning: string,
   actualCorrectIndex: number,
   letterMap: string[],
-  language: string
+  language: string,
+  textSizeClass: string = 'text-sm md:text-base'
 ) {
   if (!reasoning) return null;
 
@@ -203,7 +208,7 @@ function renderStructuredReasoning(
     return (
       <div className="space-y-3">
         {lines.map((p, i) => (
-          <p key={i} className="leading-relaxed text-sm md:text-base text-slate-800 dark:text-slate-200">
+          <p key={i} className={cn('leading-relaxed text-slate-800 dark:text-slate-200', textSizeClass)}>
             {formatMedicalKeywords(p)}
           </p>
         ))}
@@ -216,7 +221,7 @@ function renderStructuredReasoning(
       {blocks.map((b, i) => {
         if (!b.isOption) {
           return (
-            <p key={i} className="leading-relaxed text-sm md:text-base text-slate-800 dark:text-slate-200">
+            <p key={i} className={cn('leading-relaxed text-slate-800 dark:text-slate-200', textSizeClass)}>
               {formatMedicalKeywords(b.text)}
             </p>
           );
@@ -245,7 +250,7 @@ function renderStructuredReasoning(
                 </span>
               )}
             </div>
-            <div className="text-sm leading-relaxed">
+            <div className={cn('leading-relaxed', textSizeClass)}>
               {formatMedicalKeywords(b.text)}
             </div>
           </div>
@@ -493,6 +498,7 @@ async function flushOfflineSyncQueue(): Promise<number> {
 export default function QuizSessionPage() {
   const router = useRouter();
   const { language, t } = useLanguage();
+  const toast = useToast();
   const {
     session,
     isSessionLoaded,
@@ -533,10 +539,83 @@ export default function QuizSessionPage() {
   const [questionSeconds, setQuestionSeconds] = useState(0);
 
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [vignetteFontSize, setVignetteFontSize] = useState<'sm' | 'md' | 'lg'>('md');
   const [isOffline, setIsOffline] = useState<boolean>(() => {
     return typeof navigator !== 'undefined' ? !navigator.onLine : false;
   });
   const [showSyncSuccess, setShowSyncSuccess] = useState<boolean>(false);
+
+  // Hydrate font size preference from localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('med_quiz_font_size');
+      if (saved === 'sm' || saved === 'md' || saved === 'lg') {
+        setVignetteFontSize(saved);
+      }
+    } catch {}
+  }, []);
+
+  const handleChangeFontSize = (nextSize: 'sm' | 'md' | 'lg') => {
+    setVignetteFontSize(nextSize);
+    try {
+      localStorage.setItem('med_quiz_font_size', nextSize);
+    } catch {}
+  };
+
+  // Sync Focus Mode state with root dataset to hide global Navbar / Footer / Support button
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (focusMode) {
+      document.documentElement.dataset.quizFocus = 'true';
+    } else {
+      delete document.documentElement.dataset.quizFocus;
+    }
+    return () => {
+      delete document.documentElement.dataset.quizFocus;
+    };
+  }, [focusMode]);
+
+  const handleToggleFocusMode = () => {
+    setFocusMode((prev) => {
+      const next = !prev;
+      toast.info(
+        next
+          ? language === 'ar'
+            ? 'تم تفعيل وضع التركيز (اضغط F أو Esc للخروج)'
+            : 'Focus Mode enabled (press F or Esc to exit)'
+          : language === 'ar'
+          ? 'تم الخروج من وضع التركيز'
+          : 'Exited Focus Mode'
+      );
+      return next;
+    });
+  };
+
+  const fontSizeClasses = useMemo(() => {
+    if (vignetteFontSize === 'sm') {
+      return {
+        vignette: 'text-xs sm:text-sm md:text-base leading-[1.7]',
+        leadIn: 'text-xs sm:text-sm md:text-base leading-relaxed',
+        option: 'text-xs md:text-sm',
+        explanation: 'text-xs sm:text-sm',
+      };
+    }
+    if (vignetteFontSize === 'lg') {
+      return {
+        vignette: 'text-base sm:text-lg md:text-xl leading-[1.85]',
+        leadIn: 'text-base sm:text-lg md:text-xl lg:text-2xl leading-relaxed',
+        option: 'text-sm sm:text-base md:text-lg',
+        explanation: 'text-base md:text-lg',
+      };
+    }
+    return {
+      vignette: 'text-sm leading-[1.75] md:text-lg',
+      leadIn: 'text-sm sm:text-base md:text-lg lg:text-xl leading-relaxed',
+      option: 'text-xs sm:text-sm md:text-base',
+      explanation: 'text-sm md:text-base',
+    };
+  }, [vignetteFontSize]);
 
   const navButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const explanationRef = useRef<HTMLDivElement | null>(null);
@@ -1548,6 +1627,11 @@ export default function QuizSessionPage() {
           setShowVoiceSettings(false);
           return;
         }
+        if (focusMode) {
+          e.preventDefault();
+          setFocusMode(false);
+          return;
+        }
       }
 
       // ? or / -> Toggle Keyboard Shortcuts Cheat-Sheet Modal
@@ -1651,8 +1735,16 @@ export default function QuizSessionPage() {
         e.preventDefault();
         handleToggleAudio();
       }
-      // f / F -> Flag question
+      // f / F -> Toggle Focus Mode; Shift+F or m / M -> Flag question
       else if (key.toLowerCase() === 'f') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          toggleFlag(currentQuestionIndex);
+        } else {
+          handleToggleFocusMode();
+        }
+      }
+      else if (key.toLowerCase() === 'm') {
         e.preventDefault();
         toggleFlag(currentQuestionIndex);
       }
@@ -1693,6 +1785,7 @@ export default function QuizSessionPage() {
     showShortcutsModal,
     showVoiceSettings,
     showAttendingTip,
+    focusMode,
     activeOptions,
     isPacing,
     isCheckingExplanation,
@@ -1863,7 +1956,7 @@ export default function QuizSessionPage() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-32">
       {/* Top Bar */}
       <div className="sticky top-0 z-30 glass border-b border-slate-200 dark:border-slate-700 safe-top">
-        <div className="max-w-3xl mx-auto px-4 py-2.5 sm:py-3">
+        <div className={cn('mx-auto px-4 py-2.5 sm:py-3 transition-all', focusMode ? 'max-w-5xl' : 'max-w-3xl')}>
           <div className="flex items-center justify-between gap-1 sm:gap-2 mb-2">
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <span className="text-xs sm:text-sm font-bold whitespace-nowrap">
@@ -1871,12 +1964,17 @@ export default function QuizSessionPage() {
                   ? `السؤال ${currentQuestionIndex + 1} / ${totalQuestions}`
                   : `Q ${currentQuestionIndex + 1} / ${totalQuestions}`}
               </span>
-              {isPracticeMode && (
+              {focusMode && (
+                <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs bg-teal-100 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-300/70 dark:border-teal-800 px-2 py-0.5 rounded-full font-bold">
+                  {language === 'ar' ? 'وضع التركيز' : 'Focus Mode'}
+                </span>
+              )}
+              {!focusMode && isPracticeMode && (
                 <span className="text-[11px] sm:text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-semibold">
                   {language === 'ar' ? 'تدريب' : 'Practice'}
                 </span>
               )}
-              {isPracticeMode && practiceStreak >= 2 && (
+              {!focusMode && isPracticeMode && practiceStreak >= 2 && (
                 <div
                   key={`streak-${practiceStreak}`}
                   className="animate-3d-pop inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500/15 via-orange-500/20 to-red-500/15 border border-orange-500/40 text-orange-600 dark:text-orange-400 font-extrabold text-[11px] sm:text-xs shadow-xs select-none"
@@ -1907,6 +2005,72 @@ export default function QuizSessionPage() {
               ) : null}
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2">
+              {/* Clinical Vignette Font Size Control (A- / A / A+) */}
+              <div
+                className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/90 p-0.5 shrink-0"
+                role="group"
+                aria-label={language === 'ar' ? 'حجم خط الحالة الإكلينيكية' : 'Clinical vignette font size'}
+              >
+                {([
+                  { key: 'sm', label: 'A-' },
+                  { key: 'md', label: 'A' },
+                  { key: 'lg', label: 'A+' },
+                ] as const).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => handleChangeFontSize(item.key)}
+                    className={cn(
+                      'px-1.5 sm:px-2 py-1 rounded-md text-[11px] font-extrabold transition-colors cursor-pointer leading-none',
+                      vignetteFontSize === item.key
+                        ? 'bg-teal-600 text-white shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700'
+                    )}
+                    title={
+                      item.key === 'sm'
+                        ? language === 'ar' ? 'تصغير الخط' : 'Smaller text'
+                        : item.key === 'lg'
+                        ? language === 'ar' ? 'تكبير الخط' : 'Larger text'
+                        : language === 'ar' ? 'الحجم الافتراضي للخط' : 'Default text size'
+                    }
+                    aria-pressed={vignetteFontSize === item.key}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Focus Mode Toggle Button */}
+              <button
+                type="button"
+                onClick={handleToggleFocusMode}
+                className={cn(
+                  'inline-flex items-center gap-1 sm:gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold transition-all border shrink-0 cursor-pointer shadow-xs',
+                  focusMode
+                    ? 'bg-teal-600 hover:bg-teal-700 text-white border-teal-500 ring-2 ring-teal-400/40'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700'
+                )}
+                title={
+                  focusMode
+                    ? language === 'ar' ? 'خروج من وضع التركيز (اختصار F أو Esc)' : 'Exit Focus Mode (F or Esc)'
+                    : language === 'ar' ? 'تفعيل وضع التركيز (اختصار F)' : 'Enter Focus Mode (Hotkey F)'
+                }
+              >
+                {focusMode ? (
+                  <>
+                    <Minimize2 className="w-3.5 h-3.5" />
+                    <span>{language === 'ar' ? 'خروج من التركيز' : 'Exit Focus'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    <span className="hidden lg:inline">{language === 'ar' ? 'تركيز' : 'Focus'}</span>
+                  </>
+                )}
+              </button>
+
+              {!focusMode && (
+                <>
               {/* USMLE Prometric Interactive Highlighter Tool (Desktop Only) */}
               <button
                 type="button"
@@ -2143,6 +2307,8 @@ export default function QuizSessionPage() {
                   ?
                 </kbd>
               </button>
+                </>
+              )}
 
               {session.mode === 'exam' && (
                 <div className={`flex items-center gap-1 text-xs sm:text-sm font-mono font-bold ${
@@ -2180,7 +2346,8 @@ export default function QuizSessionPage() {
           </div>
           <ProgressBar value={progressPercent} size="sm" />
 
-          {/* Interactive Question Navigator Strip */}
+          {/* Interactive Question Navigator Strip (hidden in Focus Mode) */}
+          {!focusMode && (
           <div className="mt-2.5 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
             <div className="no-scrollbar overflow-x-auto flex items-center gap-1.5 py-1 px-0.5 scroll-smooth">
               {questions.map((q, idx) => {
@@ -2230,11 +2397,12 @@ export default function QuizSessionPage() {
               })}
             </div>
           </div>
+          )}
         </div>
       </div>
 
       {/* Question Area (Dual-Card Stacked Deck Architecture) */}
-      <div className="max-w-3xl mx-auto px-3 sm:px-4 py-4 sm:py-6 relative">
+      <div className={cn('mx-auto px-3 sm:px-4 py-4 sm:py-6 relative transition-all', focusMode ? 'max-w-5xl' : 'max-w-3xl')}>
         {/* 1:1 Interactive Finger-Tracked Question Carousel Stack (Solid 100% Background, Zero Bleed) */}
         <div className="relative mb-4 overflow-x-clip">
           {/* Incoming Next Question Card Stacked in Background (100% Pixel-for-Pixel Identical) */}
@@ -2310,7 +2478,7 @@ export default function QuizSessionPage() {
                 }`}
               >
                 {/* Patient Story / Vignette Body */}
-                <div className="text-sm leading-[1.75] md:text-lg font-normal text-slate-900 dark:text-slate-100">
+                <div className={cn('font-normal text-slate-900 dark:text-slate-100', fontSizeClasses.vignette)}>
                   {renderVignetteWithHighlights(
                     body,
                     userHighlights[currentQuestion?.id] || [],
@@ -2322,7 +2490,7 @@ export default function QuizSessionPage() {
 
                 {/* Bold Question Stem Lead-in */}
                 {leadIn && (
-                  <div className="mt-3 pt-2.5 md:mt-3.5 md:pt-3 border-t border-slate-200/80 dark:border-slate-800 font-extrabold text-slate-900 dark:text-white text-sm sm:text-base md:text-lg lg:text-xl leading-relaxed">
+                  <div className={cn('mt-3 pt-2.5 md:mt-3.5 md:pt-3 border-t border-slate-200/80 dark:border-slate-800 font-extrabold text-slate-900 dark:text-white', fontSizeClasses.leadIn)}>
                     {renderVignetteWithHighlights(
                       leadIn,
                       userHighlights[currentQuestion?.id] || [],
@@ -2445,7 +2613,8 @@ export default function QuizSessionPage() {
 
                     <span
                       className={cn(
-                        'flex-1 leading-relaxed text-xs sm:text-sm md:text-base transition-all',
+                        'flex-1 leading-relaxed transition-all',
+                        fontSizeClasses.option,
                         isEnglishQuestion ? 'text-left' : 'text-right',
                         isEliminated
                           ? 'line-through opacity-40 text-slate-500 dark:text-slate-400 decoration-2 decoration-red-500/80 font-normal'
@@ -2685,7 +2854,13 @@ export default function QuizSessionPage() {
                 <span>{language === 'ar' ? '1. التفسير السريري والتشخيص التفريقي (Clinical Reasoning):' : '1. Clinical Reasoning & Differential Diagnosis:'}</span>
               </div>
               <div className="bg-white/70 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-200/70 dark:border-slate-800 shadow-xs">
-                {renderStructuredReasoning(parsedExplanation.reasoning, actualCorrectIndex, letterMap, language)}
+                {renderStructuredReasoning(
+                  parsedExplanation.reasoning,
+                  actualCorrectIndex,
+                  letterMap,
+                  language,
+                  fontSizeClasses.explanation
+                )}
               </div>
             </div>
 
@@ -2698,7 +2873,7 @@ export default function QuizSessionPage() {
                     {language === 'ar' ? 'الخلاصة الامتحانية (Educational Objective / Bottom Line)' : 'Educational Objective (Bottom Line):'}
                   </h4>
                 </div>
-                <p className="text-sm font-semibold leading-relaxed text-emerald-950 dark:text-emerald-100">
+                <p className={cn('font-semibold leading-relaxed text-emerald-950 dark:text-emerald-100', fontSizeClasses.explanation)}>
                   {parsedExplanation.educationalObjective}
                 </p>
               </div>
@@ -2752,13 +2927,15 @@ export default function QuizSessionPage() {
           </div>
         )}
 
-        {/* Report Question Error Modal */}
-        <ReportQuestionModal
-          questionId={currentQuestion.id}
-          subjectId={session.subjectId}
-          isOpen={showReportModal}
-          onClose={() => setShowReportModal(false)}
-        />
+        {/* Report Question Error Modal (lazy-mounted on demand) */}
+        {showReportModal && (
+          <ReportQuestionModal
+            questionId={currentQuestion.id}
+            subjectId={session.subjectId}
+            isOpen={showReportModal}
+            onClose={() => setShowReportModal(false)}
+          />
+        )}
 
         {/* Question Navigator */}
         <div className="mb-4">
@@ -2813,7 +2990,7 @@ export default function QuizSessionPage() {
 
       {/* Bottom Navigation */}
       <div className="fixed bottom-0 inset-x-0 glass border-t border-slate-200 dark:border-slate-700 safe-bottom z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div className={cn('mx-auto px-4 py-3 flex items-center justify-between gap-3 transition-all', focusMode ? 'max-w-5xl' : 'max-w-3xl')}>
           <button
             onClick={handlePreviousQuestion}
             disabled={currentQuestionIndex === 0}
@@ -2924,24 +3101,28 @@ export default function QuizSessionPage() {
         </div>
       )}
 
-      {/* Reference Lab Values Modal */}
-      <LabValuesModal
-        isOpen={showLabModal}
-        onClose={() => setShowLabModal(false)}
-      />
+      {/* Lazy-Loaded Heavy Quiz Modals (only fetched & mounted when opened) */}
+      {showLabModal && (
+        <LabValuesModal
+          isOpen={showLabModal}
+          onClose={() => setShowLabModal(false)}
+        />
+      )}
 
-      {/* Clinical Calculators Modal */}
-      <ClinicalCalculatorsModal
-        isOpen={showCalcModal}
-        onClose={() => setShowCalcModal(false)}
-      />
+      {showCalcModal && (
+        <ClinicalCalculatorsModal
+          isOpen={showCalcModal}
+          onClose={() => setShowCalcModal(false)}
+        />
+      )}
 
-      {/* Power-User Keyboard Shortcuts HUD Modal */}
-      <KeyboardShortcutsModal
-        isOpen={showShortcutsModal}
-        onClose={() => setShowShortcutsModal(false)}
-        language={language}
-      />
+      {showShortcutsModal && (
+        <KeyboardShortcutsModal
+          isOpen={showShortcutsModal}
+          onClose={() => setShowShortcutsModal(false)}
+          language={language}
+        />
+      )}
 
       {/* Flashcard Saved Toast Notification */}
       {showFlashcardToast && (

@@ -129,6 +129,7 @@ export default function FloatingSupportButton() {
     <>
       {/* Floating Trigger Button: Positioned above mobile bottom nav on mobile, bottom left on desktop */}
       <div
+        data-quiz-focus-hide="true"
         className="fixed bottom-20 md:bottom-6 left-3.5 md:left-5 z-40 print:hidden select-none"
         dir={language === 'ar' ? 'rtl' : 'ltr'}
       >

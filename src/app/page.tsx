@@ -39,6 +39,11 @@ import TiltCard from '@/components/ui/TiltCard';
 import SubjectIcon from '@/components/ui/SubjectIcon';
 import InstallAppPrompt from '@/components/layout/InstallAppPrompt';
 import { DAILY_CLINICAL_QUESTIONS } from '@/lib/data/dailyQuestions';
+import dynamic from 'next/dynamic';
+
+const WeakAreasCard = dynamic(() => import('@/components/quiz/WeakAreasCard'), {
+  ssr: false,
+});
 
 
 export default function HomePage() {
@@ -178,6 +183,7 @@ export default function HomePage() {
       {/* Resume Active Quiz Banner if student has an incomplete session */}
       <div className="max-w-5xl mx-auto px-4">
         <ResumeQuizBanner className="mb-3 sm:mb-4" />
+        {user && <WeakAreasCard compact className="mb-3 sm:mb-4" />}
       </div>
       {/* ======================================================== */}
       {/* 1. Calm, Modern Hero Section (AMBOSS & Linear Inspired)   */}

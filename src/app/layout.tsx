@@ -7,6 +7,7 @@ import { SubscriptionProvider } from '@/context/SubscriptionContext';
 import { ContentProvider } from '@/context/ContentContext';
 import { QuizProvider } from '@/context/QuizContext';
 import { LanguageProvider, Language } from '@/context/LanguageContext';
+import { ToastProvider } from '@/context/ToastContext';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import RouteProgressBar from '@/components/layout/RouteProgressBar';
@@ -39,17 +40,20 @@ export const metadata: Metadata = {
   keywords: ['Medicology', 'Medical School', 'Egypt', 'USMLE', 'EMLE', 'Clinical Cases', 'MCQ', 'Question Bank', 'قصر العيني', 'عين شمس'],
   authors: [{ name: 'Medicology' }],
   openGraph: {
-    title: 'Medicology | Smart Medical Platform',
-    description: '+4,800 clinical vignettes • 16 medical courses • interactive explanations & exam simulation for medical students in Egypt.',
+    title: 'Medicology | المنصة الطبية الذكية — Smart Medical Platform',
+    description:
+      '+4,800 clinical vignettes • 16 medical courses • Smart Weak-Areas training & EMLE/USMLE explanations | المنصة الطبية الذكية وبنك الأسئلة الإكلينيكي لطلاب الطب في مصر.',
     url: 'https://med-question-bank.vercel.app',
     type: 'website',
-    locale: 'en_US',
+    locale: 'ar_EG',
+    alternateLocale: ['en_US'],
     siteName: 'Medicology',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Medicology | Smart Medical Platform',
-    description: '+4,800 clinical vignettes • 16 medical courses • interactive explanations & exam simulation for medical students in Egypt.',
+    title: 'Medicology | المنصة الطبية الذكية — Smart Medical Platform',
+    description:
+      '+4,800 clinical vignettes • 16 medical courses • Smart Weak-Areas training & EMLE/USMLE explanations.',
   },
 };
 
@@ -160,23 +164,25 @@ export default function RootLayout({
       >
         <LanguageProvider initialLang={initialLang}>
           <ThemeProvider>
-            <AuthProvider>
-              <SubscriptionProvider>
-                <ContentProvider>
-                  <QuizProvider>
-                    <MedicalIntroSplash />
-                    <div className="flex flex-col min-h-screen bg-slate-50/70 dark:bg-slate-950">
-                      <RouteProgressBar />
-                      <Navbar />
-                      <main className="flex-1 pb-24 md:pb-0">{children}</main>
-                      <Footer />
-                      <MobileBottomNav />
-                      <FloatingSupportButton />
-                    </div>
-                  </QuizProvider>
-                </ContentProvider>
-              </SubscriptionProvider>
-            </AuthProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <SubscriptionProvider>
+                  <ContentProvider>
+                    <QuizProvider>
+                      <MedicalIntroSplash />
+                      <div className="flex flex-col min-h-screen bg-slate-50/70 dark:bg-slate-950">
+                        <RouteProgressBar />
+                        <Navbar />
+                        <main className="flex-1 pb-24 md:pb-0">{children}</main>
+                        <Footer />
+                        <MobileBottomNav />
+                        <FloatingSupportButton />
+                      </div>
+                    </QuizProvider>
+                  </ContentProvider>
+                </SubscriptionProvider>
+              </AuthProvider>
+            </ToastProvider>
           </ThemeProvider>
         </LanguageProvider>
       </body>

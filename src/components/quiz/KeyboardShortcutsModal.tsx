@@ -65,6 +65,14 @@ const SHORTCUTS: ShortcutItem[] = [
   },
   {
     keys: ['F'],
+    labelAr: 'وضع التركيز الكامل (Focus Mode)',
+    labelEn: 'Toggle Focus Mode',
+    descAr: 'إخفاء الهيدر والعناصر المشتتة وتوسيع مساحة الحالة الإكلينيكية',
+    descEn: 'Hide header and distractions to expand the clinical vignette area',
+    category: 'general',
+  },
+  {
+    keys: ['Shift+F', 'M'],
     labelAr: 'تعليم بعلم للمراجعة',
     labelEn: 'Flag for Review',
     descAr: 'وضع علامة تمييز على السؤال لمراجعته لاحقاً في قائمة الأسئلة',

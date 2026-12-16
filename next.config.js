@@ -22,6 +22,9 @@ if (process.env.NODE_ENV === 'production') {
 const nextConfig = {
   reactStrictMode: true,
   optimizeFonts: false,
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'recharts'],
+  },
   images: {
     domains: ['localhost', 'i.ytimg.com'],
   },
